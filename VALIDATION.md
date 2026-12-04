@@ -1,3 +1,9 @@
+# v99 focus rounds and keep-awake
+
+- 229 Node tests pass, plus the sittings and nightly flow checks. New: which questions count; focused-round rule; earned length up and down with limits; leaving before or part-way; grown-up summary and learn-first rule; two-device merge; movement break shape; keep-awake takes the lock on a tap, lets go after 10 idle minutes, takes it again on return, respects the grown-up switch, reports unsupported/refused, never asks twice at once.
+- Browser (tablet and phone widths, wake lock faked): path appears in an addition lesson and in the Sound quest; reminder after a drift; fourth answer opens the break with the question timer paused and the Sound quest waiting; "Another round" starts a new path; going home mid-round records it as left; learn-first prompt and lock badges; grown-ups section through the grown-up check. No page errors, no sideways scroll.
+- Not checked on Jonah's tablet: whether its system grants the wake lock (iPad Home Screen apps need iPadOS 18.4+).
+
 # v98 earned steps
 
 - 219 Node tests pass, plus the sittings and nightly flow checks. New tests: nine-step ladder changes one thing per step; replay by question shape; help with bare numbers does not demote a picture step; tiny facts cannot earn a step at 10; letter choices 2→3→4 with a look-alike only after two finds; new letters need all-but-one found twice; home summary.

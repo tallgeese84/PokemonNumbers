@@ -15,7 +15,9 @@ test('Jonah can open maths directly from the home screen', () => {
   assert.match(homeChoices[1], /id="gamesBtn"/, 'Games should remain in the home choices');
   assert.doesNotMatch(adventure, /append\(\$\('gamesBtn'\)\)/, 'Games must not be moved into the Grown-ups panel');
   assert.doesNotMatch(adventure, /Grown-up choice: maths games/, 'The obsolete gated maths panel should be absent');
-  assert.match(html, /adventure\.js\?v=97\.4/, 'the page should request the restored home code');
-  assert.match(worker, /\.\/adventure\.js\?v=97\.4/, 'the offline cache should save the restored home code');
+  // The restored home code arrived in v97.4; later releases may stamp a newer version.
+  const pageV = html.match(/adventure\.js\?v=([0-9.]+)/)?.[1], cacheV = worker.match(/\.\/adventure\.js\?v=([0-9.]+)/)?.[1];
+  assert.ok(pageV && Number(pageV) >= 97.4, 'the page should request the restored home code');
+  assert.equal(cacheV, pageV, 'the offline cache should save the same home code the page requests');
   assert.match(worker, /const CACHE = 'pokemath-v97'/, 'existing sound and picture downloads should be reused');
 });

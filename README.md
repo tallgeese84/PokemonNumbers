@@ -1,3 +1,13 @@
+## v99 · Screen stays on, and focus rounds
+
+- **Screen stays on while the app is in use.** The app asks the tablet not to lock (Screen Wake Lock) on each tap and when it comes back to the front, and lets go after 10 minutes without a tap so a forgotten tablet still sleeps. Works in Android Chrome, iPad Safari, and on an iPad Home Screen app from iPadOS 18.4. Grown-ups › Focus & screen shows whether it is on.
+- **Focus rounds.** Lessons (Sound quest, adding, taking away, counting, maths path and the maths games) are split into short rounds shown as a path of stones with Fox walking along it and "3 more" beside it. Teaching steps, the English check and reading with a grown-up are not counted.
+- **Round length is earned:** 4 → 5 → 6 → 8 → 10 → 12 questions. Two focused rounds in a row add a step; two unfocused or unfinished rounds in a row take one away. Focused means finished with at most one reminder and at most one burst of rushed taps; right answers are not part of it.
+- **Gentle reminders:** after 25 s without a tap on a question, "Eyes back on your question!" (shown at the bottom, spoken once, at most twice per question). Two wrong taps within 1.5 s: "Slow down. Look first, then tap."
+- **Fox says movement break** between rounds (about 25 s): four moves, one of them a trick where he should stay still. The question timer pauses during it. Then "Another round" or "All done".
+- **Learn first, then play** (off by default, Grown-ups): Games, My Pokémon and Fox open after one finished round each day.
+- Grown-ups › Focus & screen: round length, rounds today and over 7 days, reminders and rushed taps per round. The focus state travels with the learning history.
+
 ## v98 · Earned steps in maths and a solo Sound quest
 
 Based on Jonah's history from 18 Oct to 13 Nov: reading practice was listening-only (hundreds of A–Z taps, no answers, no grown-up sessions), bare-number missing-part sums were being guessed, and graded practice was a few minutes a week.

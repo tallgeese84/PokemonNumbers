@@ -1,0 +1,38 @@
+/* Focus rounds: a calm path of stones in the top bar, gentle reminders, the movement break. */
+.focus-bar{display:flex;align-items:center;gap:12px;margin:0 auto;padding:14px 16px 6px;min-height:52px;border-radius:24px;background:#eef5fd;border:1px solid #c9dcf2}
+.focus-bar[hidden]{display:none}
+.focus-stones{display:flex;align-items:flex-end;gap:10px}
+.focus-stones .stone{position:relative;display:inline-block;width:28px;height:28px;border-radius:50%;background:#d8e4f1;border:2px solid #b7cbe2;transition:background .3s,border-color .3s}
+.focus-stones .stone.done{background:#2f9e6e;border-color:#23805a}
+.focus-stones .stone.now{border-color:#2466bd;box-shadow:0 0 0 3px #2466bd33}
+.focus-stones .stone.pop{animation:stonepop .5s ease-out}
+.focus-stones .stone-fox{position:absolute;left:50%;bottom:8px;width:44px;height:auto;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 2px 2px #0002)}
+.focus-left{font-size:19px;font-weight:800;color:#173b67;min-width:3.6em;white-space:nowrap}
+.focus-bar.nudge{animation:focusnudge .8s ease-in-out 2}
+@keyframes stonepop{0%{transform:scale(1)}50%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes focusnudge{0%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}60%{transform:translateY(2px)}}
+.focus-cue{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);padding:12px 20px;border-radius:20px;background:#fff8e1;border:2px solid #e0a400;color:#173b67;font-size:clamp(20px,3vw,26px);font-weight:800;text-align:center;box-shadow:0 8px 24px #0002}
+.focus-cue.rush{background:#ffefe8;border-color:#d9653b}
+.focus-cue[hidden]{display:none}
+/* Reading's own small dots step aside while the bigger path is showing. */
+body.focus-on #rdPips{visibility:hidden}
+.focus-dialog{text-align:center}
+.focus-dialog .focus-hero{display:block;width:112px;height:auto;margin:0 auto 6px}
+.focus-dialog h2{font-size:clamp(28px,4vw,36px);margin:4px 0 8px}
+.focus-dialog p{font-size:20px;line-height:1.4;margin:0 0 12px}
+.focus-move{margin:10px 0 14px;padding:16px;border-radius:22px;background:#eef8f2;border:2px solid #9fd3b6}
+.focus-move.trick{background:#fff4e6;border-color:#f0b46a}
+.focus-move-label{font-size:16px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2f7a55}
+.focus-move-text{font-size:clamp(26px,4vw,34px);font-weight:800;line-height:1.25;margin:8px 0;color:#173b67}
+.focus-move-dots{display:flex;justify-content:center;gap:8px}
+.focus-move-dots span{width:12px;height:12px;border-radius:50%;background:#cfe3d7}.focus-move-dots span.on{background:#2f9e6e}.focus-move-dots span.now{background:#2466bd}
+.focus-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.focus-actions[hidden],.focus-move[hidden]{display:none}
+.focus-actions .btn{min-height:60px;font-size:22px}
+/* Locked play buttons when "learn first, then play" is on. */
+.home-art-choice.focus-locked{position:relative;opacity:.7}
+.home-art-choice.focus-locked::after{content:'';position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#173b67 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='6' y='11' width='12' height='9' rx='2'/%3E%3Cpath d='M9 11V8a3 3 0 0 1 6 0v3'/%3E%3C/svg%3E") center/16px no-repeat}
+.focus-panel table{width:100%;border-collapse:collapse;font-size:15px;text-align:left;margin:8px 0}.focus-panel td{border-top:1px solid #e1e9e1;padding:7px 6px;vertical-align:top}
+.focus-toggle{display:flex;gap:10px;align-items:flex-start;font-size:16px;font-weight:700;margin:10px 0 4px}.focus-toggle input{width:22px;height:22px;flex:none;margin-top:1px}
+@media(max-width:520px){.focus-stones{gap:5px}.focus-stones .stone{width:18px;height:18px}.focus-stones .stone-fox{width:30px;bottom:6px}.focus-left{font-size:15px}.focus-bar{gap:6px;padding:12px 8px 4px;min-height:44px}}
+@media(prefers-reduced-motion:reduce){.focus-bar.nudge,.focus-stones .stone.pop{animation:none}}
