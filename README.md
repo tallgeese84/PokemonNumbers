@@ -1,3 +1,12 @@
+## v100 · Buddy is a great white shark
+
+- **Buddy is now a great white shark**: the free Sketchfab model "shark low poly" chosen by Jonah's dad, slimmed from 130,640 to 26,122 triangles with no visible change (meshoptimizer gltfpack), then given a skeleton, a **lower jaw that opens** and its animations by `tools/shark/rig_great_white.py`. `assets/shark.glb` is 2 MB (the fox was 9 MB).
+- **Underwater den:** sunlit water, sand, seaweed, coral and rising bubbles. He floats and bobs gently; drag to turn him, tap to play.
+- **Nine tricks**, earned at the same milestones as before: nod, look around, shake head, barrel roll, zoom, tail wave, chomp, back flip, shark dance. The chomp and the dance open and snap the jaw.
+- **Shells instead of leaves** (same earning and the same saved total). Treats are shrimp, squid, fish and cake (he chomps them); the ball makes him flip, bubbles make him roll. The scarf, bell, flower crown and top hat are refitted to his shape.
+- Home button "My shark", the focus path walker and break screen, and "Shark says" movement breaks use the new shark. Saved progress, purchases and the name carry over (storage keys still say fox).
+- The offline copy now drops files a release has retired (the old fox model) and older `?v=` copies, freeing about 9 MB on the tablet.
+
 ## v99 · Screen stays on, and focus rounds
 
 - **Screen stays on while the app is in use.** The app asks the tablet not to lock (Screen Wake Lock) on each tap and when it comes back to the front, and lets go after 10 minutes without a tap so a forgotten tablet still sleeps. Works in Android Chrome, iPad Safari, and on an iPad Home Screen app from iPadOS 18.4. Grown-ups › Focus & screen shows whether it is on.

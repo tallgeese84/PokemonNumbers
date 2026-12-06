@@ -1,0 +1,48 @@
+/* Buddy the shark: a great white (free Sketchfab model chosen by Jonah's dad), slimmed and rigged for this app by
+   tools/shark/rig_great_white.py → assets/shark.glb: a bone chain, a lower jaw that opens (morph target "mouthOpen")
+   and its animations (Shark_Idle, Shark_Swim and nine tricks). Things to wear are fixed to the head and body bones.
+   Positions below are in the model's own units: nose at z = 1, tail tip at z = -1.25, y up. */
+function loadSharkModel(THREE,url){
+ 'use strict';
+ return new Promise((resolve,reject)=>new THREE.GLTFLoader().load(url,gltf=>{
+  const LENGTH=2.3;                                     // nose to tail tip in scene units (a slender great white)
+  const root=new THREE.Group(),inner=gltf.scene;root.add(inner);
+  const jaw=[];   // the skin and the inner cheeks share the one jaw morph
+  inner.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=true;}if(o.isSkinnedMesh&&o.morphTargetInfluences)jaw.push(o);
+   if(o.material&&o.material.map){o.material.map.anisotropy=8;}});
+  const bones={};inner.traverse(o=>{if(o.isBone)bones[o.name]=o;});
+  // the model is about 2.25 units long; scale it to a known length
+  const box=new THREE.Box3().setFromObject(inner),s=LENGTH/Math.max(.01,box.max.z-box.min.z);
+  inner.scale.multiplyScalar(s);inner.updateMatrixWorld(true);
+  // centre him so he turns around his middle when dragged
+  const c=new THREE.Box3().setFromObject(inner).getCenter(new THREE.Vector3());inner.position.sub(c);inner.updateMatrixWorld(true);
+
+  /* ---- animations ---- */
+  const mixer=new THREE.AnimationMixer(inner);const clips=Object.fromEntries(gltf.animations.map(c=>[c.name,c]));
+  const act=n=>clips[n]?mixer.clipAction(clips[n]):null;
+  const idle=act('Shark_Idle');idle.play();let current=idle;
+  function play(name,{once=true,fade=.25}={}){const a=act(name);if(!a||a===current)return;a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
+   current.crossFadeTo(a,fade,false);a.play();current=a;
+   if(once){const back=e=>{if(e.action!==a)return;mixer.removeEventListener('finished',back);if(current===a){idle.reset().play();a.crossFadeTo(idle,.35,false);current=idle;}};mixer.addEventListener('finished',back);}}
+
+  /* ---- things he can wear (hidden unless bought). Positions are in the model's own units. ---- */
+  const std=(c,o={})=>new THREE.MeshStandardMaterial({roughness:.6,...o,color:new THREE.Color(c).convertSRGBToLinear(),...(o.emissive!==undefined?{emissive:new THREE.Color(o.emissive).convertSRGBToLinear()}:{})});
+  const at=(bone,obj,x,y,z)=>{obj.position.copy(inner.localToWorld(new THREE.Vector3(x,y,z)));obj.scale.multiplyScalar(s);root.add(obj);root.updateMatrixWorld(true);bone.attach(obj);};
+  const acc={};
+  // on top of the head, between the eyes and the gills (the head slopes down to the nose, so tilt forward a little)
+  acc.crown=new THREE.Group();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,f=new THREE.Mesh(new THREE.SphereGeometry(.03,18,12),std(i%2?0xF7A8C4:0xFFFFFF));f.position.set(Math.cos(a)*.1,0,Math.sin(a)*.1);acc.crown.add(f);}acc.crown.rotation.x=.21;at(bones.Head,acc.crown,0,.085,.665);
+  acc.hat=new THREE.Group();{const m=std(0x1f1f1f),b=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.014,40),m),t=new THREE.Mesh(new THREE.CylinderGeometry(.072,.072,.14,40),m),band=new THREE.Mesh(new THREE.CylinderGeometry(.074,.074,.026,40),std(0x3CC7B4));t.position.y=.075;band.position.y=.026;acc.hat.add(b,t,band);}acc.hat.rotation.x=.21;at(bones.Head,acc.hat,0,.082,.65);
+  // a scarf and a collar hug the body behind the gills (there it is about 0.175 wide and 0.18 tall each side of y -0.05)
+  const neck=(r,tube,col,rough)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,tube,16,72),std(col,{roughness:rough}));m.scale.y=1.04;return m;};
+  acc.scarf=new THREE.Group();{acc.scarf.add(neck(.182,.028,0x2F6FB0,.85));const e=new THREE.Mesh(new THREE.BoxGeometry(.05,.13,.022),std(0x2F6FB0,{roughness:.85}));e.position.set(.07,-.2,.02);e.rotation.z=.35;acc.scarf.add(e);}
+  at(bones.Body,acc.scarf,0,-.052,.45);
+  acc.bell=new THREE.Group();{acc.bell.add(neck(.18,.011,0xC23B3B,.6));const b=new THREE.Mesh(new THREE.SphereGeometry(.03,28,20),std(0xF2C94C,{metalness:.8,roughness:.25}));b.position.set(0,-.215,.01);acc.bell.add(b);}
+  at(bones.Body,acc.bell,0,-.052,.45);
+  Object.values(acc).forEach(a=>a.visible=false);
+
+  function update(dt){mixer.update(dt);}
+  function mouth(k){jaw.forEach(m=>m.morphTargetInfluences[0]=k);}
+  resolve({root,parts:{acc,head:bones.Head,jaw},play,update,mouth,mixer,clips:Object.keys(clips),scale:s});
+ },undefined,reject));
+}
+if(typeof module==='object'&&module.exports)module.exports={loadSharkModel};

@@ -1,10 +1,10 @@
 /* Focus training on screen: a short path of stones for each round, a gentle reminder when his eyes
-   wander, a "slow down" when taps get rushed, a Fox-says movement break between rounds, an optional
+   wander, a "slow down" when taps get rushed, a Shark-says movement break between rounds, an optional
    "learn first, then play" rule, and keeping the tablet awake. Rules are in focus-core.js. */
 function createFocus(){
  'use strict';
  const F=PokeFocus,L=PokeLearning,$=id=>document.getElementById(id),KEY='pokemath_focus_v1',SET='pokemath_focus_settings';
- const FOX='assets/home/fox-v80.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
+ const FOX='assets/home/shark-v100.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
  const LEAVE=['home','games','team','cards','badges'];
  let settings={awake:true,rounds:true,firstThen:false};
  try{settings={...settings,...JSON.parse(localStorage.getItem(SET)||'{}')};}catch(e){}
@@ -142,7 +142,7 @@ function createFocus(){
    [...dots.children].forEach((d,k)=>d.className=k<i?'on':k===i?'now':'');
    speak(m.text);
    i++;openBreak.t=setTimeout(()=>{
-    if(!m.fox){$('focusMoveText').textContent='Fox didn’t say! Did you stay still?';speak('Fox did not say! Did you stay still?');openBreak.t=setTimeout(step,3500);}
+    if(!m.fox){$('focusMoveText').textContent='Shark didn’t say! Did you stay still?';speak('Shark did not say! Did you stay still?');openBreak.t=setTimeout(step,3500);}
     else step();
    },m.fox?6000:3500);
   };
@@ -176,7 +176,7 @@ function createFocus(){
  panel.innerHTML='<summary>Focus &amp; screen</summary><div class="parent-settings-content">'+
   '<label class="focus-toggle"><input type="checkbox" id="focusAwake"> Keep the screen on while the app is in use</label><p class="muted" id="focusAwakeStatus"></p>'+
   '<label class="focus-toggle"><input type="checkbox" id="focusRounds"> Focus rounds in lessons (path of stones, reminders, movement break)</label>'+
-  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games, My Pokémon and Fox open after one finished round each day</label>'+
+  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games, My Pokémon and Shark open after one finished round each day</label>'+
   '<div id="focusStats"></div></div>';
  $('learningDashboard').before(panel);
  panel.addEventListener('toggle',()=>{if(panel.open)renderPanel();});

@@ -1,6 +1,6 @@
-/* Jonah's fox, Buddy. Growth comes only from learning: nine milestones each teach him a trick.
-   Pure rules here; the 3D model is in fox-ui.js. The fox is never hungry,
-   sad or in need: care is optional fun, and growth comes only from learning. */
+/* Jonah's shark, Buddy. Growth comes only from learning: nine milestones each teach him a trick.
+   Pure rules here; the den is fox-ui.js and the 3D model shark-model.js (file names kept from the fox,
+   so saved progress carries over). The shark is never hungry, sad or in need: care is optional fun. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.PokeFox=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const MAX_POINTS=34;              // 18 reading routes + 2 per maths Gym badge (8 Gyms)
@@ -12,8 +12,8 @@ function nextTail(p){const n=TAIL_AT.find(at=>at>p);return n===undefined?null:{a
 /* 0 = cub … 1 = grown: body size follows learning progress, tails follow milestones. */
 const growth=p=>Math.min(1,p/MAX_POINTS);
 const SHOP=[
- {id:'berries',kind:'treat',emoji:'🫐',cost:10,label:'Berries'},
- {id:'onigiri',kind:'treat',emoji:'🍙',cost:15,label:'Rice ball'},
+ {id:'berries',kind:'treat',emoji:'🦐',cost:10,label:'Shrimp'},
+ {id:'onigiri',kind:'treat',emoji:'🦑',cost:15,label:'Squid'},
  {id:'fish',kind:'treat',emoji:'🐟',cost:20,label:'Fish'},
  {id:'cake',kind:'treat',emoji:'🍰',cost:30,label:'Cake'},
  {id:'ball',kind:'toy',emoji:'⚽',cost:40,label:'Ball'},
@@ -37,8 +37,10 @@ function mergeState(a,b){a={...freshState(),...(a||{})};b={...freshState(),...(b
  const newer=(a.at||0)>=(b.at||0)?a:b;
  return {v:1,earned:Math.max(a.earned,b.earned),spent:Math.max(a.spent,b.spent),owned:[...new Set([...a.owned,...b.owned])],wearing:newer.wearing,name:newer.name||a.name||b.name,
   tailsSeen:Math.max(a.tailsSeen,b.tailsSeen),fed:Math.max(a.fed,b.fed),played:Math.max(a.played,b.played),at:Math.max(a.at||0,b.at||0)};}
-/* One trick per milestone, from the model's own animations. */
-const TRICKS=[{clip:'Fox_Sit_Yes',name:'Nod'},{clip:'Fox_Sit_Idle_Break',name:'Look around'},{clip:'Fox_Sit_No',name:'Shake head'},{clip:'Fox_Jump_Pivot_InPlace',name:'Spin jump'},{clip:'Fox_Walk_InPlace',name:'Walk'},{clip:'Fox_Attack_Tail',name:'Tail swish'},{clip:'Fox_Run_InPlace',name:'Run'},{clip:'Fox_Attack_Paws',name:'Pounce'},{clip:'Fox_Somersault_InPlace',name:'Somersault'}];
+/* One trick per milestone, from the shark model's own animations (ids kept in this order). */
+const TRICKS=[{clip:'Shark_Nod',name:'Nod'},{clip:'Shark_LookAround',name:'Look around'},{clip:'Shark_Shake',name:'Shake head'},{clip:'Shark_Spin',name:'Barrel roll'},{clip:'Shark_Dash',name:'Zoom'},{clip:'Shark_TailWave',name:'Tail wave'},{clip:'Shark_Chomp',name:'Chomp'},{clip:'Shark_Flip',name:'Back flip'},{clip:'Shark_Dance',name:'Shark dance'}];
+/* Clips the shop uses: eating a treat, catching the ball, popping bubbles. */
+const CLIPS={treat:'Shark_Chomp',ball:'Shark_Flip',bubbles:'Shark_Spin'};
 const tricks=p=>TRICKS.slice(0,tails(p));
-return {MAX_POINTS,TAIL_AT,TRICKS,tricks,points,tails,nextTail,growth,SHOP,BY,freshState,balance,buy,mergeState};
+return {MAX_POINTS,TAIL_AT,TRICKS,CLIPS,tricks,points,tails,nextTail,growth,SHOP,BY,freshState,balance,buy,mergeState};
 });

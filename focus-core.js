@@ -45,13 +45,13 @@ function merge(a,b){
   for(const r of [...(a.rounds||[]),...(b.rounds||[])])if(r&&Number.isFinite(r.at))seen.set(r.at,r);
   return {v:1,step:clampStep(newer.step),ok:newer.ok|0,miss:newer.miss|0,rounds:[...seen.values()].sort((x,y)=>x.at-y.at).slice(-60),updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)};
 }
-/* Short "Fox says" movement break between rounds: listening, moving and one trick where he must stay still. */
-const MOVES=['jump three times','touch your toes','stand on one foot','reach up high like a tall tree','wiggle like a fox tail','march on the spot','clap two times','spin around once'];
+/* Short "Shark says" movement break between rounds: listening, moving and one trick where he must stay still. */
+const MOVES=['jump three times','touch your toes','stand on one foot','reach up high like a tall tree','wiggle like a shark tail','march on the spot','clap two times','spin around once'];
 const TRICKS=['wave your hands','touch your nose','hop like a bunny'];
 function moveBreak(rnd=Math.random){
   const pool=MOVES.slice(),pick=()=>pool.splice(Math.floor(rnd()*pool.length),1)[0];
   const say=[pick(),pick()],trick=TRICKS[Math.floor(rnd()*TRICKS.length)];
-  return [{text:'Fox says: '+say[0]+'!',fox:true},{text:'Fox says: '+say[1]+'!',fox:true},{text:trick[0].toUpperCase()+trick.slice(1)+'!',fox:false},{text:'Fox says: sit down and take one big breath.',fox:true}];
+  return [{text:'Shark says: '+say[0]+'!',fox:true},{text:'Shark says: '+say[1]+'!',fox:true},{text:trick[0].toUpperCase()+trick.slice(1)+'!',fox:false},{text:'Shark says: sit down and take one big breath.',fox:true}];
 }
 return {LENGTHS,DRIFT_MS,RUSH_MS,MAX_CUES_PER_QUESTION,COUNTED,counts,fresh,length,start,isFocused,finish,summary,earnedPlay,merge,moveBreak};
 });

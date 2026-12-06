@@ -43,3 +43,13 @@ test('installing this cache fix reuses existing downloads and refreshes entry pa
  assert.deepEqual(h.precache.sort(),['./','./index.html','./manifest.json'].sort());
  assert.equal(h.ctx.activated,true);
 });
+test('activating clears retired and superseded app files but keeps art, entry pages and current files',async()=>{
+ const h=harness(),deleted=[];const paths=vm.runInContext('CORE',h.ctx);
+ const keys=['assets/fox.glb?v=97','fox-model.js?v=97','fox-ui.js?v=97','index.html','','?parent=1','assets/everyday/a-apple.png','assets/everyday/a-apple.png?x=1','https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',...paths];
+ h.ctx.caches={keys:async()=>[CACHE_NAME()],delete:async()=>{},open:async()=>({keys:async()=>keys.map(k=>({url:h.key(k)})),delete:async r=>{deleted.push(r.url);return true;}})};
+ function CACHE_NAME(){return vm.runInContext('CACHE',h.ctx);}
+ h.ctx.self.clients={claim:async()=>{}};let work;h.events.activate({waitUntil:p=>work=p});await work;
+ assert.deepEqual(deleted.sort(),[h.key('assets/fox.glb?v=97'),h.key('fox-model.js?v=97'),h.key('fox-ui.js?v=97')].sort());
+ assert.ok(paths.includes('./assets/shark.glb?v=100')&&paths.includes('./shark-model.js?v=100'));
+ assert.ok(!paths.some(p=>/fox\.glb|fox-model|fox-v80/.test(p)),'the retired fox files are no longer saved');
+});

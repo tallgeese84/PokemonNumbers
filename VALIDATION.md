@@ -1,3 +1,11 @@
+# v100 great white shark
+
+- 231 Node tests pass, plus the sittings and nightly flow checks. New: every trick and shop action names an animation the shark model has, the head and body bones that things to wear hang on, and the jaw morph; activating the new service worker clears retired fox files and superseded `?v=` copies while keeping Pokémon art, entry pages and current files; "Shark says" movement breaks.
+- Model checked with the Khronos glTF validator (0 errors, 0 warnings). Slimmed and original renders compared side by side: no visible difference.
+- Jaw checked from the side, three-quarter and front: the lower jaw and lower teeth swing down, inner cheeks fill the sides of the open mouth, upper teeth stay put.
+- Browser (tablet width, software WebGL): den loads with no errors; shells shown; shrimp, ball and bubbles each play their animation; scarf, bell, flower crown and top hat sit on the body and head; drag turns him and a tap plays a trick; home button and focus path/break screens show the shark.
+- Not checked on Jonah's tablet: frame rate of the new den (the model is far lighter than the fox's).
+
 # v99 focus rounds and keep-awake
 
 - 229 Node tests pass, plus the sittings and nightly flow checks. New: which questions count; focused-round rule; earned length up and down with limits; leaving before or part-way; grown-up summary and learn-first rule; two-device merge; movement break shape; keep-awake takes the lock on a tap, lets go after 10 idle minutes, takes it again on return, respects the grown-up switch, reports unsupported/refused, never asks twice at once.

@@ -17,3 +17,14 @@ test('fox state merges across tablets without losing leaves, purchases or seen t
  const a={earned:100,spent:40,owned:['bell'],wearing:'bell',tailsSeen:3,at:5},b={earned:120,spent:30,owned:['hat'],wearing:'hat',tailsSeen:2,at:9,name:'Kit'};
  const m=X.mergeState(a,b);assert.equal(m.earned,120);assert.equal(m.spent,40);assert.deepEqual(m.owned.sort(),['bell','hat']);assert.equal(m.wearing,'hat');assert.equal(m.tailsSeen,3);assert.equal(m.name,'Kit');
 });
+test('every trick and shop action plays an animation that the shark model actually has',()=>{
+ const fs=require('node:fs'),buf=fs.readFileSync(require('node:path').join(__dirname,'../assets/shark.glb'));
+ assert.equal(buf.toString('ascii',0,4),'glTF');const len=buf.readUInt32LE(12);const gltf=JSON.parse(buf.toString('utf8',20,20+len));
+ const names=gltf.animations.map(a=>a.name);
+ for(const t of X.TRICKS)assert.ok(names.includes(t.clip),t.clip);
+ for(const c of Object.values(X.CLIPS))assert.ok(names.includes(c),c);
+ assert.ok(names.includes('Shark_Idle'));assert.equal(new Set(X.TRICKS.map(t=>t.clip)).size,9);
+ const bones=gltf.nodes.map(n=>n.name);for(const b of ['Head','Body'])assert.ok(bones.includes(b),b);
+ assert.ok(gltf.meshes.some(m=>m.primitives.some(p=>p.targets&&p.targets.length)),'mouth can open');
+ const chomp=gltf.animations.find(a=>a.name==='Shark_Chomp');assert.ok(chomp.channels.some(c=>c.target.path==='weights'),'the chomp opens the jaw');
+});

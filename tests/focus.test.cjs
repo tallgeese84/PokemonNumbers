@@ -59,7 +59,7 @@ test('two devices merge: newer ladder position wins and rounds from both are kep
 });
 test('the movement break has listening, moving and exactly one stay-still trick',()=>{
   for(let i=0;i<50;i++){const b=F.moveBreak();assert.equal(b.length,4);assert.equal(b.filter(x=>!x.fox).length,1);
-    assert.ok(b.filter(x=>x.fox).every(x=>x.text.startsWith('Fox says')));assert.ok(!b.find(x=>!x.fox).text.includes('Fox says'));
+    assert.ok(b.filter(x=>x.fox).every(x=>x.text.startsWith('Shark says')));assert.ok(!b.find(x=>!x.fox).text.includes('Shark says'));
     assert.notEqual(b[0].text,b[1].text);}
 });
 

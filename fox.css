@@ -1,11 +1,11 @@
 /* Fox den */
 .fox-den{max-width:640px;margin:auto;text-align:center}
-.fox-stage{position:relative;border-radius:26px;overflow:hidden;background:#a9c79a;border:1px solid #d8e3d9;box-shadow:var(--shadow)}
+.fox-stage{position:relative;border-radius:26px;overflow:hidden;background:#3fa6d4;border:1px solid #cfe6f2;box-shadow:var(--shadow)}
 #foxCanvas{display:block;width:100%;touch-action:none;cursor:grab}
 .fox-picture{display:block;width:100%;max-height:540px;object-fit:contain;padding:24px;box-sizing:border-box}
 .fox-fx{position:absolute;inset:0;pointer-events:none}.fox-heart{position:absolute;bottom:35%;font-size:30px;animation:fox-float 1.6s ease-out forwards}
 @keyframes fox-float{from{transform:translateY(0) scale(.6);opacity:0}20%{opacity:1}to{transform:translateY(-170px) scale(1.15);opacity:0}}
-.fox-note{position:absolute;left:0;right:0;bottom:12px;font-weight:700;color:#4b6a5d}
+.fox-note{position:absolute;left:0;right:0;bottom:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #0b3d63}
 .fox-bar{display:flex;justify-content:space-between;align-items:center;margin:12px 4px 6px}.fox-name{font-size:24px;font-weight:800;color:#26433a}.fox-leaves{font-size:22px;background:#eef6e6;border:1px solid #cfe2c6;border-radius:999px;padding:4px 14px}
 .fox-tails{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;margin:6px 0 14px}.fox-tailicon svg{width:26px;height:26px;fill:#e2e7df;stroke:#b8c4b9;stroke-width:1}.fox-tailicon.on svg{fill:#E9A23B;stroke:#3CC7B4;stroke-width:1.6}
 .fox-next{flex:1 0 100%;max-width:260px;height:10px;margin:6px auto 0;border-radius:6px;background:#e6ece3;overflow:hidden}.fox-next span{display:block;height:100%;background:linear-gradient(90deg,#E9A23B,#3CC7B4)}
