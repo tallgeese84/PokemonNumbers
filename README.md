@@ -1,3 +1,11 @@
+## v108 · Buddy stays in 3D on Android tablets
+
+- **The 3D safety switch no longer gets stuck.** It was added for iPads, which can close the app if 3D uses too much memory: if the app closed while Buddy's 3D was starting, Buddy became a flat picture from then on. On Jonah's Android tablet it tripped by mistake (the tablet closes apps in the background, and can take graphics memory back), so Buddy stayed a picture. Now only time on screen counts, it takes two crashes in a row, a picture day ends and 3D is tried again the next day, and the old stuck setting is cleared, so Buddy comes back in 3D after this update.
+- **Graphics taken back are given back.** Buddy holds still on his last picture until the tablet returns the graphics; if it does not within 3 seconds, a new drawing surface is made.
+- **3D comes back after a picture shown while offline**, without restarting the app. Grown-ups → Jonah's buddy explains why Buddy is a picture, if he is, and "Try 3D again" works straight away.
+- Big screens draw at most about 2 million dots, to spare memory.
+- He grows a little as Jonah learns again (up to 15% bigger in his home): the line was switched off by a slip in v104. The home screen and lesson corner look as before.
+
 ## v107 · Learning with Buddy: he asks, and a finished day brings a surprise
 
 - **Buddy asks to learn together.** Until today's learning is done, a glowing book sits at the top of his home. The first time each day he says “I want to watch you learn! Tap the book, and let's do a quest together.” Tapping the book goes straight to a Sound quest. Buddy is never locked.

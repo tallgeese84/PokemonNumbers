@@ -75,3 +75,24 @@ test('choosing a buddy: four animals with their pictures, words and credits; no 
  assert.equal(B.look(B.get('fox'),{id:'fish',emoji:'🐟',label:'Fish'}).label,'Fish','fish is a treat for everyone');
  assert.equal(X.freshState().animal,'');
 });
+test('3D safety switch: backgrounding is not a crash, two crashes in a row make a picture day, and 3D is tried again the next day',()=>{
+ const vm=require('node:vm'),src=fs.readFileSync(path.join(__dirname,'../buddy-stage.js'),'utf8');
+ const el=()=>new Proxy({style:{},classList:{add(){},remove(){},toggle(){}},dataset:{}},{get:(o,k)=>k in o?o[k]:()=>el()});
+ function open(store,hidden=false){
+  const L={};const doc={hidden,createElement:el,addEventListener:(t,f)=>(L['d'+t]=f),body:el(),querySelector:()=>null};
+  const win={addEventListener:(t,f)=>(L['w'+t]=f),devicePixelRatio:2};
+  const ls={getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=String(v);},removeItem:k=>{delete store[k];}};
+  const ctx=vm.createContext({window:win,document:doc,localStorage:ls,performance:{now:()=>0},matchMedia:()=>({matches:false}),requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout,Math,JSON,Date,Object,Array});
+  vm.runInContext(src,ctx);const s=ctx.createBuddyStage({buddy:()=>({world:'sea',move:{}}),growth:()=>0,wearing:()=>'',on(){}});return {s,L,doc};}
+ const K='pokemath_fox_3d_guard_v2',g=st=>JSON.parse(st[K]);
+ let st={pokemath_fox_3d_guard_v1:JSON.stringify({state:'picture',at:Date.now()})};
+ assert.equal(open(st).s.failed,false,'the old stuck marker is ignored');assert.equal(st.pokemath_fox_3d_guard_v1,undefined);
+ st={[K]:JSON.stringify({state:'starting',strikes:0,at:1})};assert.equal(open(st).s.failed,false,'one crash: 3D is tried again');assert.equal(g(st).strikes,1);
+ st={[K]:JSON.stringify({state:'starting',strikes:1,at:1})};let o=open(st);assert.equal(o.s.failed,true,'two in a row: a picture');assert.equal(o.s.why,'crash');assert.equal(g(st).state,'picture');
+ st={[K]:JSON.stringify({state:'picture',why:'crash',at:Date.now()-2*3600e3})};assert.equal(open(st).s.failed,true,'still the same day');
+ st={[K]:JSON.stringify({state:'picture',why:'crash',at:Date.now()-21*3600e3})};assert.equal(open(st).s.failed,false,'the next day 3D is tried again');assert.equal(g(st).strikes,1);
+ st={[K]:JSON.stringify({state:'starting',strikes:0,at:1})};o=open(st);st[K]=JSON.stringify({state:'starting',strikes:1,at:2});o.doc.hidden=true;o.L.dvisibilitychange();
+ assert.equal(g(st).state,'ok','going to the background is not a crash');
+ const code=src.split('\n').map(l=>l.replace(/\/\/.*$/,'')).join('\n');assert.match(code,/root\.scale\.setScalar\(s\)/,'he grows as Jonah learns (not commented out)');
+ assert.doesNotMatch(src,/webglcontextlost',e=>\{e\.preventDefault\(\);fail\(/,'graphics taken back is not a picture day');
+});

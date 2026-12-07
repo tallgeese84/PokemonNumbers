@@ -7,47 +7,74 @@
    Views: 'den' (his whole home), 'home' and 'corner' (just Buddy, on a transparent background). */
 function createBuddyStage(opt){
  'use strict';
- const GUARD='pokemath_fox_3d_guard_v1';
+ const GUARD='pokemath_fox_3d_guard_v2';
+ try{localStorage.removeItem('pokemath_fox_3d_guard_v1');}catch(e){}   // v108: the old marker could stay stuck on Android tablets
  const guardGet=()=>{try{return JSON.parse(localStorage.getItem(GUARD)||'null');}catch(e){return null;}};
  const guardSet=v=>{try{if(v)localStorage.setItem(GUARD,JSON.stringify(v));else localStorage.removeItem(GUARD);}catch(e){}};
- /* v90 crash guard, kept: iPad Safari ends a page whose 3D drawing uses too much memory. A marker is saved while 3D
-    starts; if the page dies before it settles, Buddy is shown as a picture from then on. Grown-ups can retry. */
- const pictureOnly=()=>{const g=guardGet();return !!g&&(g.state==='picture'||g.state==='starting');};
- window.addEventListener('pagehide',()=>{const g=guardGet();if(g&&g.state==='starting')guardSet(null);});
+ /* Crash guard (since v90): iPad Safari ends a page whose 3D drawing uses too much memory. A marker says 'starting'
+    while 3D settles in (4 seconds on screen); if the page dies then, that is a crash. v108: only time on screen counts
+    (a tablet closing the app in the background is not a crash), two crashes in a row are needed before Buddy becomes a
+    picture, and a picture day ends: the next day 3D is tried again. */
+ const RETRY_MS=20*3600e3;
+ function guardStart(){   // when the app opens: should Buddy start as a picture?
+  const g=guardGet();if(!g)return false;
+  if(g.state==='starting'){const strikes=(g.strikes||0)+1;
+   if(strikes>=2){guardSet({state:'picture',why:'crash',strikes,at:Date.now()});return true;}
+   guardSet({state:'ok',strikes,at:Date.now()});return false;}
+  if(g.state==='picture'){if(Date.now()-(g.at||0)>RETRY_MS){guardSet({state:'ok',strikes:1,at:Date.now()});return false;}return true;}
+  return false;}
+ const mark=()=>{if(document.hidden)return;const g=guardGet()||{};guardSet({state:'starting',strikes:g.strikes||0,at:Date.now()});};
+ const unmark=()=>{const g=guardGet();if(g&&g.state==='starting')guardSet({state:'ok',strikes:g.strikes||0,at:Date.now()});};
+ window.addEventListener('pagehide',unmark);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){unmark();return;}
+  if(lost)lostAt=performance.now();                       // give the tablet a moment to hand the graphics back
+  if(raf&&!settled&&!failed){startedAt=performance.now();mark();}});
  const reduce=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
  const emit=(ev,data)=>{try{opt.on&&opt.on(ev,data);}catch(e){}};
  const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
  /* WebGL draws into one hidden canvas; each place Buddy appears has its own plain picture canvas that the frame is copied
     onto. Moving a live WebGL canvas between parts of the page is not dependable on every tablet browser. */
- const glc=document.createElement('canvas'),outs={};let canvas=null,ctx2=null;
+ let glc=document.createElement('canvas');const outs={};let canvas=null,ctx2=null;
  function outFor(v){if(outs[v])return outs[v];const c=document.createElement('canvas');c.className='buddy-canvas';c.setAttribute('aria-label','Buddy. Tap him to play.');
   c.addEventListener('pointerdown',onDown);c.addEventListener('pointermove',onMove);c.addEventListener('pointerup',onUp);return outs[v]={c,x:c.getContext('2d')};}
  const fx=document.createElement('div');fx.className='buddy-fx';fx.setAttribute('aria-hidden','true');
  let T=null,renderer=null,scene=null,camera=null,lights=null,world=null,model=null,modelId='',root=null,loading=null;
  const camLook={x:0,y:0,z:0};
- let view=null,slot=null,raf=0,lastT=0,frame=0,settled=false,startedAt=0,failed=pictureOnly(),   // a crash last time: pictures from the start
-  forestBg=null,roomBg={};
+ let view=null,slot=null,raf=0,lastT=0,frame=0,settled=false,startedAt=0,failed=guardStart(),failWhy=failed?((guardGet()||{}).why||'crash'):'',   // crashes last time: pictures from the start
+  forestBg=null,roomBg={},lost=false,lostAt=0,rebuilds=0;
 
  function script(src){return new Promise((ok,fail)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=fail;document.head.append(s);});}
  async function loadThree(){if(!window.THREE)await script('assets/vendor/three-r128.min.js?v=97');if(!THREE.GLTFLoader)await script('assets/vendor/three-GLTFLoader-r128.js?v=97');}
- function fail(why){failed=true;if(raf){cancelAnimationFrame(raf);raf=0;}T=null;guardSet({state:'picture',why,at:Date.now()});emit('picture',why);}
+ function fail(why,keep=true){failed=true;failWhy=why;if(raf){cancelAnimationFrame(raf);raf=0;}T=null;
+  if(keep)guardSet({state:'picture',why,strikes:(guardGet()||{}).strikes||0,at:Date.now()});else unmark();emit('picture',why);}
+ /* The drawing surface. Android can take the graphics memory back (often when the app goes to the background): Buddy
+    then holds still on his last picture until it is given back, and if it is not, a new surface is made. */
+ function newRenderer(){
+  if(renderer){try{renderer.dispose();}catch(e){}renderer=null;glc=document.createElement('canvas');}
+  const dpr=window.devicePixelRatio||1,c=glc;
+  renderer=new THREE.WebGLRenderer({canvas:c,antialias:dpr<2,alpha:true,powerPreference:'low-power'});
+  c.addEventListener('webglcontextlost',e=>{e.preventDefault();if(c!==glc)return;lost=true;lostAt=performance.now();},false);
+  c.addEventListener('webglcontextrestored',()=>{if(c!==glc)return;lost=false;setup();if(view)size();},false);
+  lost=false;setup();
+ }
+ function setup(){renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.NoToneMapping;renderer.setClearColor(0,0);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;}
  async function boot(){
   if(T)return true;if(failed)return false;
   try{await loadThree();}catch(e){emit('offline');return false;}
-  guardSet({state:'starting',at:Date.now()});
-  const dpr=window.devicePixelRatio||1;
-  try{renderer=new THREE.WebGLRenderer({canvas:glc,antialias:dpr<2,alpha:true,powerPreference:'low-power'});}catch(e){fail('no-webgl');return false;}
-  glc.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('context-lost');},false);
-  renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.NoToneMapping;renderer.setClearColor(0,0);
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(36,1,.1,80);
-  const hemi=new THREE.HemisphereLight(0xffffff,0x888888,.7);scene.add(hemi);
-  const key=new THREE.DirectionalLight(0xffffff,1.25);key.position.set(-3,7,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.radius=4;key.shadow.bias=-.0006;
-  Object.assign(key.shadow.camera,{left:-4.5,right:4.5,top:4.5,bottom:-3,near:.5,far:20});scene.add(key);scene.add(key.target);
-  const fill=new THREE.DirectionalLight(0xdfe8ff,.35);fill.position.set(4,2,3);scene.add(fill);
-  const rim=new THREE.DirectionalLight(0xffffff,.4);rim.position.set(0,3,-5);scene.add(rim);
-  lights={hemi,key,fill,rim};ag.pos=new THREE.Vector3(0,0,.3);ag.target=new THREE.Vector3();T=true;return true;
+  mark();
+  try{newRenderer();}catch(e){fail('no-webgl');return false;}
+  if(!scene){
+   scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(36,1,.1,80);
+   const hemi=new THREE.HemisphereLight(0xffffff,0x888888,.7);scene.add(hemi);
+   const key=new THREE.DirectionalLight(0xffffff,1.25);key.position.set(-3,7,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.radius=4;key.shadow.bias=-.0006;
+   Object.assign(key.shadow.camera,{left:-4.5,right:4.5,top:4.5,bottom:-3,near:.5,far:20});scene.add(key);scene.add(key.target);
+   const fill=new THREE.DirectionalLight(0xdfe8ff,.35);fill.position.set(4,2,3);scene.add(fill);
+   const rim=new THREE.DirectionalLight(0xffffff,.4);rim.position.set(0,3,-5);scene.add(rim);
+   lights={hemi,key,fill,rim};ag.pos=new THREE.Vector3(0,0,.3);ag.target=new THREE.Vector3();}
+  T=true;return true;
  }
  function dispose(o){if(!o)return;o.traverse(n=>{if(n.geometry)n.geometry.dispose();(Array.isArray(n.material)?n.material:n.material?[n.material]:[]).forEach(m=>{Object.values(m).forEach(v=>{if(v&&v.isTexture)v.dispose();});m.dispose();});});}
 
@@ -98,7 +125,7 @@ function createBuddyStage(opt){
 
  /* ---------- where it is drawn ---------- */
  function size(){if(!renderer||!slot)return;const w=Math.max(40,slot.clientWidth|0),h=Math.max(40,slot.clientHeight|0);const dpr=window.devicePixelRatio||1;
-  renderer.setPixelRatio(view==='den'?Math.min(2,dpr):Math.min(1.5,dpr));renderer.setSize(w,h,false);canvas.width=glc.width;canvas.height=glc.height;camera.aspect=w/h;camera.updateProjectionMatrix();}
+  renderer.setPixelRatio(Math.max(.75,Math.min(view==='den'?2:1.5,dpr,Math.sqrt(2.2e6/(w*h)))));/* big screens: about 2 million dots at most */renderer.setSize(w,h,false);canvas.width=glc.width;canvas.height=glc.height;camera.aspect=w/h;camera.updateProjectionMatrix();}
  window.addEventListener('resize',()=>{if(view)size();});
  async function mount(v,el){
   view=v;slot=el;if(!el)return false;
@@ -110,18 +137,19 @@ function createBuddyStage(opt){
   if(view!==v)return true;
   dress();size();place();
   if(v!=='den')greet();
-  if(!raf){settled=false;startedAt=performance.now();guardSet({state:'starting',at:Date.now()});lastT=0;raf=requestAnimationFrame(loop);}
+  if(!raf){settled=false;startedAt=performance.now();mark();lastT=0;raf=requestAnimationFrame(loop);}
   return true;
  }
- function unmount(v){if(v&&view!==v)return;view=null;if(raf){cancelAnimationFrame(raf);raf=0;}const g=guardGet();if(g&&g.state==='starting')guardSet(null);}
+ function unmount(v){if(v&&view!==v)return;view=null;if(raf){cancelAnimationFrame(raf);raf=0;}unmark();}
  // Switching animal: a new model, and a new home if the den is showing.
  async function setBuddy(){if(!T)return false;if(view==='den')ensureWorld();const ok=await ensureModel();if(ok&&view){dress();place();if(view!=='den')greet();}return ok;}
  function place(){   // put Buddy where this view wants him
-  if(!root)return;const b=opt.buddy(),sea=b.world==='sea',g=opt.growth(),s=sea?1.25+.3*g:.8+.3*g;   // the orcas fill their tank; both grow as Jonah learnsroot.scale.setScalar(s);
+  if(!root)return;const b=opt.buddy(),sea=b.world==='sea',g=opt.growth(),s=1+.15*g;root.scale.setScalar(s);   // he grows a little as Jonah learns (v108: this line had been switched off by a slip since v104)
   if(view==='den'){root.position.copy(ag.pos);model.eyes(!ag.asleep);return;}
   if(ag.asleep||ag.state==='sleep'){ag.asleep=false;ag.state='pause';ag.hold=0;}zzz(false);model.eyes(true);   // he comes along awake
   root.position.set(0,0,0);root.rotation.set(0,view==='home'?.75:-.75,0);
-  const r=Math.max(model.size.x,model.size.y,model.size.z)*s*.5,cy=sea?0:model.size.y*s*.48,d=r/Math.sin(THREE.MathUtils.degToRad(30)/2)*(sea?.8:.95);
+  const sf=s*(sea?1.25:.8);   // framing as Jonah has seen him since v104
+  const r=Math.max(model.size.x,model.size.y,model.size.z)*sf*.5,cy=sea?0:model.size.y*sf*.48,d=r/Math.sin(THREE.MathUtils.degToRad(30)/2)*(sea?.8:.95);
   camera.fov=30;camera.position.set(0,cy+r*.35,d);camera.lookAt(0,cy,0);camera.updateProjectionMatrix();
  }
 
@@ -195,6 +223,12 @@ function createBuddyStage(opt){
  function loop(t){
   if(!view||!T||!root){raf=0;lastT=0;return;}raf=requestAnimationFrame(loop);
   if(document.hidden){lastT=0;return;}
+  if(!lost&&renderer.getContext().isContextLost()){lost=true;lostAt=performance.now();}   // noticed before the event arrives
+  if(lost){   // graphics taken back: keep the last picture; if they are not given back within 3 seconds, start a new surface
+   if(performance.now()-lostAt<3000)return;
+   if(++rebuilds>3){fail('context-lost',false);return;}
+   try{newRenderer();size();}catch(e){fail('no-webgl',false);return;}
+  }
   frame++;if(view!=='den'&&frame%2)return;            // home and lessons: 30 frames a second is plenty
   const dt=lastT?Math.min(.1,(t-lastT)/1000):0;lastT=t;const time=t/1000;
   if(view==='den'){step(dt,t);world.update(time,dt);
@@ -205,7 +239,7 @@ function createBuddyStage(opt){
   model.update(reduce()?dt*.5:dt);
   sprites=sprites.filter(sp=>{const k=(t-sp.t0)/sp.dur;if(k>=1){(sp.parent||scene).remove(sp.obj);dispose(sp.obj);return false;}sp.step(k,sp.obj);return true;});
   renderer.render(scene,camera);ctx2.clearRect(0,0,canvas.width,canvas.height);ctx2.drawImage(glc,0,0);
-  if(!settled&&t-startedAt>4000){settled=true;guardSet({state:'ok',at:Date.now()});}
+  if(!settled&&t-startedAt>4000){settled=true;rebuilds=0;guardSet({state:'ok',strikes:0,at:Date.now()});}
  }
  let sprites=[];
 
@@ -266,7 +300,7 @@ function createBuddyStage(opt){
  function greet(){const now=performance.now();setTimeout(()=>{if(view&&view!=='den')clip(opt.buddy().move.wave,performance.now());},500);}
 
  return {surprise,get canvas(){return canvas;},fx,mount,unmount,setBuddy,wear,feed,play,bath,bathDone,nap,wake,trick,bubbles,cheer,hearts,
-  get view(){return view;},get ok(){return !!T&&!!root;},get failed(){return failed;},retry(){failed=false;guardSet(null);},guard:guardGet,
-  get asleep(){return ag.asleep;},get state(){return ag.state;},_ag:ag,_world:()=>world,_dbg:()=>({cam:camera&&camera.position.toArray(),bg:!!(scene&&scene.background),raf,frame,root:root&&root.position.toArray(),scale:root&&root.scale.x})};
+  get view(){return view;},get ok(){return !!T&&!!root;},get failed(){return failed;},get why(){return failWhy;},get lost(){return lost;},retry(){failed=false;failWhy='';rebuilds=0;guardSet(null);},guard:guardGet,
+  get asleep(){return ag.asleep;},get state(){return ag.state;},_ag:ag,_world:()=>world,_gl:()=>renderer,_dbg:()=>({cam:camera&&camera.position.toArray(),bg:!!(scene&&scene.background),raf,frame,root:root&&root.position.toArray(),scale:root&&root.scale.x})};
 }
 if(typeof module==='object'&&module.exports)module.exports={createBuddyStage};

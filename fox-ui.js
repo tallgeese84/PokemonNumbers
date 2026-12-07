@@ -145,6 +145,7 @@ function createFox(){
    if(!img){img=document.createElement('img');img.className='buddy-picture';img.alt='';img.onclick=()=>{if(id==='homeBuddy')open();else stage.hearts(3);};el.prepend(img);}img.src=src;}
   root.classList.add('picture-mode');
  }
+ function hidePictures(){root.classList.remove('picture-mode');for(const img of document.querySelectorAll('.buddy-picture'))img.remove();}   // 3D is back
 
  /* ---------- den UI ---------- */
  function drawUI(){
@@ -199,11 +200,12 @@ function createFox(){
  async function viewFor(name){
   screenNow=name;lessonSlot.hidden=!LESSONS.includes(name);
   if(stage.failed){showPictures();return;}
-  if(name==='fox'){await stage.mount('den',$('foxStage'));}
-  else if(name==='home'){if(BB.chosen(state.animal)||1)await stage.mount('home',homeSlot);}
-  else if(LESSONS.includes(name)){await stage.mount('corner',lessonSlot);}
+  let ok=false;
+  if(name==='fox'){ok=await stage.mount('den',$('foxStage'));}
+  else if(name==='home'){ok=await stage.mount('home',homeSlot);}
+  else if(LESSONS.includes(name)){ok=await stage.mount('corner',lessonSlot);}
   else stage.unmount();
-  if(stage.failed)showPictures();
+  if(stage.failed)showPictures();else if(ok&&stage.ok)hidePictures();   // a picture shown while offline goes once 3D works
  }
  const _show=window.show;
  window.show=function(name){_show(name);clearTimeout(bootTimer);
@@ -235,9 +237,11 @@ function createFox(){
  ($('mathPathPanel')||$('learningDashboard')).after(panel);
  panel.addEventListener('toggle',()=>{if(!panel.open)return;$('foxNameIn').value=state.name||'';$('foxAnimalIn').value=state.animal||'';const p=progress(),nt=X.nextTail(p.points),pt=pet();
   $('foxStatus').textContent=`${X.tails(p.points)} of 9 tricks · ${p.routes} reading routes + ${p.badges} Gym badges = ${p.points} of ${X.MAX_POINTS} points${nt?` · next trick at ${nt.at}`:''} · ${X.balance(state)} ${cur().many} to spend (${state.earned} earned) · friendship ${pt.bond} · cared for today: ${pt.routine.done.length} of 4.`;});
- const show3d=()=>{const g=stage.guard(),on=!!g&&g.state==='picture';$('fox3dStatus').textContent=on?'Buddy is showing as a picture on this tablet because 3D stopped unexpectedly'+(g.why==='context-lost'?' (graphics memory).':'.')+' Close other Safari tabs, then try again.':'';$('fox3dRetry').hidden=!on;};
+ const WHY={crash:'3D closed the app twice in a row while starting',['no-webgl']:'this tablet’s browser would not start 3D',['context-lost']:'the tablet kept taking the graphics memory back'};
+ const show3d=()=>{const g=stage.guard()||{},on=stage.failed||g.state==='picture',why=stage.why||g.why||'crash';
+  $('fox3dStatus').textContent=on?'Buddy is a picture on this tablet for now because '+(WHY[why]||WHY.crash)+'. The app tries 3D again by itself the next day, or tap Try 3D again. If it keeps happening, close other apps first.':'';$('fox3dRetry').hidden=!on;};
  panel.addEventListener('toggle',()=>{if(panel.open)show3d();});
- $('fox3dRetry').onclick=()=>{stage.retry();show3d();$('foxStatus').textContent='3D will be tried again. Reload the app first if it was just closed.';};
+ $('fox3dRetry').onclick=()=>{stage.retry();hidePictures();show3d();$('foxStatus').textContent='3D is on again. Buddy appears in 3D on the home screen and in his home.';};
  $('foxNameSave').onclick=()=>{const was=state.animal;state.name=$('foxNameIn').value.trim().slice(0,14);state.animal=BB.chosen($('foxAnimalIn').value)?$('foxAnimalIn').value:'';save();updateHomeBadge();if(was!==state.animal)swapTo();$('foxStatus').textContent='Saved.';};
  return {_stage:stage,open,leave,earn,updateHomeBadge,ensureChosen,pick:openPick,buddy,care:careBtn,get state(){return state;},payload:()=>state,
   applyState(m){if(m){const was=state.animal;state=X.mergeState(state,m);save();updateHomeBadge();if(was!==state.animal)swapTo();}}};

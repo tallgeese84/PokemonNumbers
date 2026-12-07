@@ -1,3 +1,7 @@
+# v108 3D safety switch on Android
+
+- 239 Node tests pass (new: the old stuck marker is ignored; backgrounding is not a crash; one crash tries 3D again; two in a row make a picture day; a day later 3D is tried again; graphics taken back never make a picture day; the size line is live code). Browser (software WebGL): old v1 marker → 3D on the home screen; one stale start → 3D; two → pictures, the Grown-ups panel explains and Try 3D again brings 3D back at once; picture from 21 h ago → 3D; going to the background while starting leaves no crash marker; graphics taken back → Buddy holds his last frame, and after restore (or a new surface when not restored) the tank draws again with shadows; home-screen framing of the fox and orca matches v107; a fully grown shark and fox fit their homes; no page errors.
+
 # v107 Learn together and daily surprises
 
 - 238 Node tests pass (new: finished days and shown surprises merge across tablets). Browser, orca and fox: with no learning today the book shows and Buddy asks once; after two finished rounds the buddy button sparkles, the book goes, the tenth surprise appears with its spoken name, and all ten show in each home; no page errors.
