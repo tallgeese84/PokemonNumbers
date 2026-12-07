@@ -20,7 +20,10 @@ test('fox state merges across tablets without losing leaves, purchases or seen t
  const m=X.mergeState(a,{...b,animal:'fox'});assert.equal(m.animal,'fox');assert.equal(X.mergeState({...a,animal:'orca2'},{earned:1}).animal,'orca2','an older tablet without a choice keeps it');assert.equal(m.earned,120);assert.equal(m.spent,40);assert.deepEqual(m.owned.sort(),['bell','hat']);assert.equal(m.wearing,'hat');assert.equal(m.tailsSeen,3);assert.equal(m.name,'Kit');
 });
 test('every buddy\'s tricks, shop actions, nap and idle are animations its model actually has',()=>{
- for(const b of B.LIST){const g=glb(b.model),names=g.animations.map(a=>a.name);
+ const rigged=fs.readFileSync(path.join(__dirname,'../rigged-model.js'),'utf8'),made=[...rigged.matchAll(/(Buddy_[A-Za-z]+):\[/g)].map(m=>m[1]).concat(['Buddy_Idle','Buddy_Swim']);
+ for(const b of B.LIST){const g=glb(b.model);let names=g.animations.map(a=>a.name);
+  if(b.loader==='rigged'){assert.ok(names.includes(b.rig.swim),b.id+' keeps its own swim');const nodes=g.nodes.map(n=>n.name);
+   for(const k of ['head','jaw','body'])assert.ok(nodes.includes(b.rig[k]),b.id+' bone '+b.rig[k]);for(const h of b.rig.hide||[])assert.ok(nodes.includes(h),b.id+' piece '+h);names=made;}
   for(const t of b.tricks)assert.ok(names.includes(t.clip),b.id+' '+t.clip);
   for(const c of Object.values(b.clips))assert.ok(names.includes(c),b.id+' '+c);
   assert.equal(new Set(b.tricks.map(t=>t.clip)).size,9,b.id);
@@ -59,9 +62,9 @@ test('each orca says where hats and collars go, and its teeth, tongue and cheeks
   for(const m of ['Teeth','Mouth','Eye'])assert.ok(g.materials.some(x=>x.name===m),m);
   assert.match(g.asset.copyright,new RegExp(b.credit.by),'the creator is credited inside the file');}
 });
-test('choosing a buddy: three animals with their pictures, words and credits; no choice yet means the orca by default',()=>{
- assert.deepEqual(B.ids,['fox','orca','orca2']);assert.equal(B.chosen(''),false);assert.equal(B.chosen('shark'),false,'the retired shark is not a choice');
- assert.equal(B.get('').id,B.DEFAULT);assert.equal(B.get('fox').noun,'fox');assert.equal(B.choices(),'the fox, the orca, or the big orca');
+test('choosing a buddy: four animals with their pictures, words and credits; no choice yet means the orca by default',()=>{
+ assert.deepEqual(B.ids,['fox','orca','hammerhead','shark']);assert.equal(B.get('orca2').id,'orca','the retired big orca becomes the orca');assert.equal(B.chosen('orca2'),true);assert.equal(B.chosen(''),false);assert.equal(B.chosen('dragon'),false);
+ assert.equal(B.get('').id,B.DEFAULT);assert.equal(B.get('fox').noun,'fox');assert.equal(B.choices(),'the fox, the orca, the hammerhead, or the shark');assert.equal(B.get('hammerhead').credit.license,'CC BY-NC 4.0');
  for(const b of B.LIST){for(const f of [b.pic,b.shut,b.open])assert.ok(fs.existsSync(path.join(__dirname,'..',f)),f);
   assert.ok(b.credit.url.startsWith('https://')&&b.credit.by);assert.ok(['forest','sea'].includes(b.world));assert.ok(b.sounds.length&&b.slow&&b.says&&b.go&&b.going);}
  assert.deepEqual(B.look(B.get('fox'),{id:'berries',emoji:'🦐',label:'Shrimp'}).label,'Berries');assert.equal(B.look(B.get('orca'),X.BY.onigiri).label,'Squid');

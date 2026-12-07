@@ -56,7 +56,7 @@ function createBuddyStage(opt){
   const b=opt.buddy();if(model&&modelId===b.id)return true;
   if(loading&&loading.id===b.id)return loading.p;
   const p=(async()=>{
-   const m=b.loader==='fox'?await loadFoxModel(THREE,b.model):await loadSeaModel(THREE,b.model,{length:b.length});
+   const m=b.loader==='fox'?await loadFoxModel(THREE,b.model):b.loader==='rigged'?await loadRiggedSea(THREE,b.model,{length:b.length,rig:b.rig}):await loadSeaModel(THREE,b.model,{length:b.length});
    if(opt.buddy().id!==b.id){dispose(m.root);return false;}
    if(root){scene.remove(root);dispose(root);}
    model=m;root=m.root;modelId=b.id;root.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(root);wear();

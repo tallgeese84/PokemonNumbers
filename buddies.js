@@ -17,6 +17,9 @@ const ORCA_MOVE={walk:'Buddy_Swim',run:'Buddy_Swim',idle:'Buddy_Idle',sleep:'Bud
 /* Care, in pictures for a boy who cannot read yet: each need and its button share one picture. */
 const CARE_FOX={food:'🥣',bath:'🛁',play:'⚽',nap:'🌙',trick:'⭐',love:'💛',foodItem:'🍖'};
 const CARE_ORCA={food:'🐟',bath:'🧽',play:'🏐',nap:'🌙',trick:'⭐',love:'💛',foodItem:'🐟'};
+/* The sharks keep swimming all the time (they have their own swim from their creators); tricks are added over it. */
+const SHARK_MOVE={walk:'Buddy_Swim',run:'Buddy_Swim',idle:'Buddy_Idle',sleep:'Buddy_Idle',eat:'Buddy_Chomp',kick:'Buddy_Nod',wave:'Buddy_TailWave',happy:'Buddy_Spin',shake:'Buddy_Shake',wake:'Buddy_Nod',
+ speed:{walk:.85,run:1.7,walkClip:.9,runClip:.9},turn:1.6};
 const ORCA={world:'sea',go:'swim',going:'swimming',slow:'Slow fins!',sounds:['Splash!','Chomp chomp!'],says:'Orca says',tail:'an orca tail',
  cur:{emoji:'🐚',one:'shell',many:'shells'},tricks:ORCA_TRICKS,clips:{idle:'Buddy_Idle',nap:'Buddy_Idle',treat:'Buddy_Chomp',ball:'Buddy_Flip',bubbles:'Buddy_Spin'},look:SEA_LOOK,move:ORCA_MOVE,care:CARE_ORCA,
  home:'tank',eat:'Gulp! Yummy fish!',clean:'So clean and shiny!',rub:'Rub Buddy with your finger to scrub him!'};
@@ -29,17 +32,23 @@ const LIST=[
  {id:'orca',noun:'orca',name:'the orca',...ORCA,model:'assets/orca.glb?v=103',loader:'sea',length:2.2,
   pic:'assets/home/orca-v103.png',shut:'assets/home/orca-shut-v103.png',open:'assets/home/orca-open-v103.png',
   credit:{title:'Killer Whale',by:'Trouvaille',url:'https://skfb.ly/6SI7C',changed:'made smoother, with clean white patches, and given eyes, a skeleton, an opening mouth with teeth, tricks and things to wear'}},
- {id:'orca2',noun:'orca',name:'the big orca',...ORCA,model:'assets/orca2.glb?v=103',loader:'sea',length:2.45,
-  pic:'assets/home/orca2-v103.png',shut:'assets/home/orca2-shut-v103.png',open:'assets/home/orca2-open-v103.png',
-  credit:{title:'Low poly Killer Whale (Orca)',by:'ButterStudio',url:'https://skfb.ly/o9NtU',changed:'made lighter, and given eyes, a skeleton, an opening mouth with teeth, tricks and things to wear'}}
+ {id:'hammerhead',noun:'hammerhead',name:'the hammerhead',...ORCA,says:'Hammerhead says',tail:'a shark tail',sounds:['Swish!','Chomp chomp!'],eat:'Chomp! Yummy fish!',clean:'So clean and smooth!',
+  move:SHARK_MOVE,model:'assets/hammerhead.glb?v=105',loader:'rigged',length:2.3,rig:{swim:'Action',head:'head_37',body:'body.002_25',jaw:'jaw_33',jawSign:-1,jawOpen:.5},
+  pic:'assets/home/hammerhead-v105.png',shut:'assets/home/hammerhead-shut-v105.png',open:'assets/home/hammerhead-open-v105.png',
+  credit:{title:'Model 73A - Great Hammerhead Shark',by:'DigitalLife3D',url:'https://skfb.ly/6VoZC',license:'CC BY-NC 4.0',licenseUrl:'https://creativecommons.org/licenses/by-nc/4.0/',changed:'made lighter (smaller pictures on his skin), with tricks and things to wear added; used only in this family app, never sold'}},
+ {id:'shark',noun:'shark',name:'the shark',...ORCA,says:'Shark says',tail:'a shark tail',sounds:['Swish!','Chomp chomp!'],eat:'Chomp! Yummy fish!',clean:'So clean and shiny!',
+  move:SHARK_MOVE,model:'assets/whiteshark.glb?v=105',loader:'rigged',length:2.4,rig:{swim:'Shark Rig|swimming_skeletal.3',head:'Head.5_02',body:'Spine2.14_00',jaw:'Jaw.6_03',jawSign:-1,jawOpen:.42,hide:['Object_19','Object_20','Object_24','Object_22','Object_26']},
+  pic:'assets/home/shark-v105.png',shut:'assets/home/shark-shut-v105.png',open:'assets/home/shark-open-v105.png',
+  credit:{title:'Realistic Shark',by:'MotionStreamStudios',url:'https://skfb.ly/psNP6',changed:'made lighter (fewer triangles; the separate eye and teeth pieces are left out), with tricks and things to wear added'}}
 ];
 const DEFAULT='orca';
-const ids=LIST.map(b=>b.id);
-const chosen=id=>ids.includes(id);
-function get(id){return LIST.find(b=>b.id===id)||LIST.find(b=>b.id===DEFAULT);}
+const ALIAS={orca2:'orca'};       // the big orca (v103–v104) was retired in v105; Jonah keeps an orca
+const ids=LIST.map(b=>b.id),real=id=>ALIAS[id]||id;
+const chosen=id=>ids.includes(real(id));
+function get(id){return LIST.find(b=>b.id===real(id))||LIST.find(b=>b.id===DEFAULT);}
 /* A shop item or focus treat as this buddy shows it. */
 function look(b,item){const l=item&&b.look[item.id];return l?{...item,...l}:item;}
-/* Spoken when the chooser opens: "The fox, the orca, or the big orca?" */
+/* Spoken when the chooser opens: "The fox, the orca, the hammerhead, or the shark?" */
 function choices(){const n=LIST.map(b=>b.name);return n.slice(0,-1).join(', ')+', or '+n[n.length-1];}
 return {LIST,DEFAULT,ids,chosen,get,look,choices};
 });

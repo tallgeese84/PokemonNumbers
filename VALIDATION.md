@@ -1,3 +1,9 @@
+# v105 Hammerhead and great white
+
+- 237 Node tests pass. Updated: every buddy's tricks and care clips exist (the sharks' own swim, head, jaw and body bones are in their files; their tricks come from rigged-model.js); four animals with pictures, words and credits, including the hammerhead's NC licence; a saved big orca opens as the orca; the cache saves the new loader and pictures and the two shark models on first use, and still clears the retired v100–v102 shark files.
+- Browser (software WebGL): a save with the big orca opens the orca; the spoken chooser lists four; the hammerhead and the shark each load, swim round the tank, go to the food and eat with a chomp, do a trick at the glass and wear the crown; no page errors.
+- Not checked on Jonah's iPad: frame rate with the shark models' skeletons (45 and 42 bones).
+
 # v104 Buddy is Jonah's pet
 
 - 237 Node tests pass, plus the sittings and nightly flow checks. New: needs never fall below their floors however long he is away, a long absence is a nap, care is free, feeding when full is politely refused, a bath, play and cuddles each fill and light their daily picture, a new day brings fresh pictures without losing friendship, friendship grows at most 12 a day, and care merges across tablets.

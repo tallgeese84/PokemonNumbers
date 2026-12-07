@@ -1,3 +1,10 @@
+## v105 · A hammerhead and a great white join the fox and the orca
+
+- **Four buddies to choose from:** the fox, the orca, **the hammerhead** (“Model 73A - Great Hammerhead Shark” by DigitalLife3D, CC BY-NC 4.0) and **the shark** (“Realistic Shark” by MotionStreamStudios, CC BY 4.0), both chosen by Jonah's dad and credited in Grown-ups › Jonah's buddy. The big orca is retired; if Jonah had picked it, he keeps the orca.
+- Both sharks arrive with their creators' own skeletons and swimming, which are kept. `rigged-model.js` measures each from its posed skin, sizes it for the tank, and adds Buddy's nine tricks, the chomp (their own jaw bone), head turns and things to wear on top, so they swim, eat, play, nap and do tricks in the tank like the orca.
+- Made lighter for the iPad: the hammerhead's 4K skin pictures are 1K (1.7 MB file); the great white is reduced from 424,000 to about 25,000 triangles (1.5 MB) and its separate eye and teeth pieces, which come out misplaced outside the creator's viewer, are left out (its eyes and mouth are painted on).
+- The hammerhead's licence is non-commercial: fine for this family app, which is never sold.
+
 ## v104 · Buddy is Jonah's pet, like Mochi
 
 - **Always open.** Buddy no longer naps after 5 minutes and is no longer locked behind "learn first" (Games and My Pokémon still are).
