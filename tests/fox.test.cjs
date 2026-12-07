@@ -30,16 +30,26 @@ test('every buddy\'s tricks, shop actions, nap and idle are animations its model
    const chomp=g.animations.find(a=>a.name===b.clips.treat);assert.ok(chomp.channels.some(c=>c.target.path==='weights'),'eating a treat opens the jaw');}
  }
 });
-test('den time: 5 minutes of play, then a nap until the next finished round, 30 minutes, or a new day',()=>{
- const day='2026-12-07',min=60000;let d=null,r;
- for(let t=1;t<300;t++){r=X.denTick(d,{now:t*1000,day,rounds:1,dt:1000});d=r.den;assert.equal(r.nap,false);}
- r=X.denTick(d,{now:5*min,day,rounds:1,dt:1000});assert.equal(r.nap,true,'nap after 300 one-second ticks');d=r.den;
- assert.equal(X.denCheck(d,{now:6*min,day,rounds:1}).napping,true,'reopening the den does not wake him');
- assert.equal(X.denTick(d,{now:7*min,day,rounds:1,dt:min}).nap,false,'no second nap while asleep');
- let c=X.denCheck(d,{now:8*min,day,rounds:2});assert.equal(c.napping,false);assert.equal(c.woke,true);assert.equal(c.den.used,0,'a finished round wakes him with fresh play time');
- assert.equal(X.denCheck(d,{now:5*min+X.WAKE_MS,day,rounds:1}).napping,false,'or 30 minutes');
- assert.equal(X.denCheck(d,{now:6*min,day:'2026-12-08',rounds:0}).napping,false,'or a new day');
- r=X.denTick(null,{now:1,day,rounds:0,dt:3600000});assert.equal(r.den.used,5000,'a long gap never counts as play');
+test('pet care: needs drift only to a cosy floor, away time is a nap, and care is free',()=>{
+ const day='2026-12-07',h=3600000;let p=X.petFresh(0);
+ const far=X.petAdvance(p,h*24*40,day);for(const k of X.NEEDS)assert.ok(far.needs[k]>=X.FLOOR[k],k+' never below its floor');
+ assert.equal(far.needs.energy,100,'a long time away is a long nap');assert.ok(['cosy','content'].includes(X.mood(far)));
+ assert.ok(X.wish(far),'one gentle wish');assert.equal(typeof X.wish(far),'string');
+ let r=X.petAct(far,'feed',{now:h*24*40,day});assert.ok(r.ok&&r.done&&r.stamp);assert.equal(r.pet.routine.done[0],'meal');
+ r=X.petAct(r.pet,'feed',{now:h*24*40,day});r=X.petAct(r.pet,'feed',{now:h*24*40,day});assert.equal(r.ok,false);assert.equal(r.why,'full');
+ let q=r.pet;for(let i=0;i<8;i++)q=X.petAct(q,'bath',{now:h*24*40,day,amount:1}).pet;assert.equal(q.needs.clean,100);assert.ok(q.routine.done.includes('bath'));
+ for(let i=0;i<8;i++)q=X.petAct(q,'play',{now:h*24*40,day,amount:1}).pet;assert.equal(q.needs.fun,100);assert.ok(q.routine.done.includes('play'));
+ for(let i=0;i<10;i++)q=X.petAct(q,'pet',{now:h*24*40,day}).pet;assert.ok(q.routine.done.includes('cuddle'));
+ assert.equal(X.petAdvance(q,h*24*41,'2026-12-08').routine.done.length,0,'a fresh set of stamps each day, nothing lost');
+ assert.equal(X.petAdvance(q,h*24*41,'2026-12-08').bond,q.bond,'friendship never goes down');
+ let tired=X.petValidate({needs:{energy:20}},0);assert.equal(tired.needs.energy,X.FLOOR.energy,'even energy has a floor');
+ let b=X.petFresh(0);for(let i=0;i<200;i++)b=X.petAct(b,'treat',{now:0,day,cost:30}).pet;assert.equal(b.bond,X.BOND_PER_DAY,'friendship grows at most 12 a day');
+});
+test('pet care merges across tablets: newest needs, friendship and today\'s stamps kept',()=>{
+ const a={...X.petFresh(10),bond:9,routine:{day:'d',done:['meal']},needs:{tummy:90,energy:80,clean:60,fun:60,love:60}};
+ const b={...X.petFresh(20),bond:4,routine:{day:'d',done:['bath']},needs:{tummy:50,energy:90,clean:95,fun:60,love:60}};
+ const m=X.petMerge(a,b);assert.equal(m.bond,9);assert.equal(m.needs.clean,95);assert.deepEqual(m.routine.done.sort(),['bath','meal']);
+ assert.equal(X.mergeState({pet:a,at:1},{pet:b,at:2}).pet.bond,9);assert.equal(X.mergeState({},{}).pet,null);
 });
 test('each orca says where hats and collars go, and its teeth, tongue and cheeks open with the jaw',()=>{
  for(const b of B.LIST.filter(x=>x.loader==='sea')){const g=glb(b.model),A=g.asset.extras.anchors;

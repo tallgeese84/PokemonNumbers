@@ -1,3 +1,14 @@
+## v104 · Buddy is Jonah's pet, like Mochi
+
+- **Always open.** Buddy no longer naps after 5 minutes and is no longer locked behind "learn first" (Games and My Pokémon still are).
+- **A 3D home he moves around in by himself.** The orcas swim round a fish tank (sand with dancing light, rocks, coral, seaweed that sways, a treasure chest, bubbles, a little school of fish); the fox walks about a forest clearing with trees, mushrooms, fireflies, his bed and his bowl. He wanders, does a trick now and then, and naps by himself (more at night). The light follows the real clock: day, golden evening, night. Tap anywhere in his home and he swims or trots there; tap him for a cuddle.
+- **Free care, spoken, with picture buttons:** Feed (fish sink through the water, or food in the fox's bowl, and he goes to eat), Bath (he comes to the glass and Jonah rubs him with a finger until he sparkles), Play (a beach ball he chases and bumps), Nap (he goes to his spot and closes his eyes), Trick (his learned tricks in turn), and cuddles by tapping him. Five needs (tummy, energy, clean, play, cuddles) drift only to a comfortable level, so he is never hungry, sad or dirty; time away is a nap. One wish at a time shows as a picture bubble and a glowing button, and the speaker button says it. Four care pictures light up each day; friendship only grows.
+- **Learning still matters:** it makes him grow and teaches his nine tricks, and stars still give shells (leaves) for extra treats, bubbles and things to wear. The ball is now a free toy.
+- **On the home screen** the same 3D Buddy floats beside Jonah's picture, waves hello, turns his head towards Jonah's finger, and opens his home when tapped.
+- **Beside every question** Buddy sits in the corner (out of the way of taps), does a happy trick for a right answer and a kind nod for a try, and now and then cheers out loud after a run of right answers, only when the app is quiet.
+- One 3D Buddy serves all three places (one model, one drawing surface), paused when not on screen and drawn at a lower rate outside his home. The crash guard still falls back to his picture, and care still works with the picture.
+- `buddy-world.js` builds the tank and the clearing; `buddy-stage.js` moves and draws Buddy; the care rules are in `fox-core.js`.
+
 ## v103 · Jonah chooses his buddy: the fox or an orca
 
 - **A spoken buddy chooser.** The first time Jonah opens his buddy (or a locked game asks for a focus round first), Buddy asks out loud: "Who do you want as your buddy? The fox, the orca, or the big orca? Tap a picture." Three big pictures, a speaker button to hear it again, and a house to leave. Tapping one says its name ("The fox! Yip yip!") and goes straight on.

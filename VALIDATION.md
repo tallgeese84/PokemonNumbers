@@ -1,3 +1,10 @@
+# v104 Buddy is Jonah's pet
+
+- 237 Node tests pass, plus the sittings and nightly flow checks. New: needs never fall below their floors however long he is away, a long absence is a nap, care is free, feeding when full is politely refused, a bath, play and cuddles each fill and light their daily picture, a new day brings fresh pictures without losing friendship, friendship grows at most 12 a day, and care merges across tablets.
+- Browser (tablet width, software WebGL), orca and fox: the home screen shows the 3D Buddy beside Jonah's picture; the den opens with no lock (learn first on); he moves about by himself; Feed, Play, Bath (rubbing with the pointer), Nap and cuddles each play out and update the needs and pictures; back on the home screen he is awake beside Jonah; in a Sound quest he sits in the corner and cheers after right answers. Evening and night light checked by setting the clock. A crash marker from an earlier visit shows his picture everywhere and care still works. No page errors.
+- Not checked on Jonah's iPad: frame rate and memory with the tank, especially switching between the fox and an orca, and the frame copy from the 3D surface to each spot (very fast on a real graphics chip).
+- The aquarium model Jonah's dad offered as a reference ("Dolphin Aquarium" by Anushka) was looked at but not used: it is a round diorama of 250,000 triangles; the tank here is built for an orca to swim in.
+
 # v103 Jonah chooses his buddy
 
 - 236 Node tests pass, plus the sittings and nightly flow checks. New: every buddy's tricks, treat, ball, bubbles, nap and idle are animations in its own model file; each orca stores where things to wear go and every mouth part follows its one jaw; the creator is credited inside each orca file; all nine pictures exist; the choice merges across tablets (an older tablet with no choice keeps the newer one); "Fox says" / "Orca says" movement breaks; the shark files are cleared from the saved copy and the 3D models are saved on first use, then served offline.

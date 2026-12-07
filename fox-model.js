@@ -17,7 +17,7 @@ function loadFoxModel(THREE,url){
   const mixer=new THREE.AnimationMixer(inner);const clips=Object.fromEntries(gltf.animations.map(c=>[c.name,c]));
   const act=n=>clips[n]?mixer.clipAction(clips[n]):null;
   const idle=act('Fox_Idle');idle.play();let current=idle;
-  function play(name,{once=true,fade=.25}={}){const a=act(name);if(!a||a===current)return;a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
+  function play(name,{once=true,fade=.25}={}){const a=act(name);if(!a||a===current)return;a.timeScale=1;a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
    current.crossFadeTo(a,fade,false);a.play();current=a;
    if(once){const back=e=>{if(e.action!==a)return;mixer.removeEventListener('finished',back);if(current===a){idle.reset().play();a.crossFadeTo(idle,.35,false);current=idle;}};mixer.addEventListener('finished',back);}}
 
@@ -31,8 +31,16 @@ function loadFoxModel(THREE,url){
   acc.bell=new THREE.Group();{const c=new THREE.Mesh(new THREE.TorusGeometry(.29,.022,10,48),std(0xC23B3B));c.rotation.x=Math.PI/2+.5;acc.bell.add(c);const b=new THREE.Mesh(new THREE.SphereGeometry(.045,28,20),std(0xF2C94C,{metalness:.8,roughness:.25}));b.scale.setScalar(1.4);b.position.set(0,-.17,.3);acc.bell.add(b);}at(bones.Fox_Spine,acc.bell,0,9.0,4.9);
   Object.values(acc).forEach(a=>a.visible=false);
 
-  function update(dt){mixer.update(dt);}
-  resolve({fox,parts:{acc,head:bones.Fox_Head},play,update,mixer,clips:Object.keys(clips)});
+  // eyelids close for naps (set from their rest pose every frame), and the head can turn towards a finger
+  const lids=mesh.skeleton.bones.filter(b=>/Upper[LR]Eyelid/.test(b.name)).map(b=>({b,rest:b.rotation.y,sign:/UpperR/.test(b.name)?-1:1}));
+  let shut=0,shutTo=0;const look={y:0,x:0};
+  function update(dt){mixer.update(dt);shut+=(shutTo-shut)*Math.min(1,dt*6);lids.forEach(l=>{l.b.rotation.y=l.rest+l.sign*1.0*shut;});
+   if(look.y||look.x){bones.Fox_Head.rotateY(look.y*.55);bones.Fox_Head.rotateX(look.x*.4);}}
+  function eyes(open){shutTo=open?0:1;}
+  function speed(k){if(current)current.timeScale=k;}
+  const bb=new THREE.Box3().setFromObject(fox),size=bb.getSize(new THREE.Vector3());
+  resolve({fox,root:fox,parts:{acc,head:bones.Fox_Head},play,update,mouth(){},eyes,speed,look,mixer,clips:Object.keys(clips),dur:Object.fromEntries(gltf.animations.map(c=>[c.name,c.duration])),
+   current:()=>current&&current.getClip().name,scale:s,size,nose:bb.max.z});
  },undefined,reject));
 }
 if(typeof module==='object'&&module.exports)module.exports={loadFoxModel};

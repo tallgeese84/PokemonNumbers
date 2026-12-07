@@ -33,3 +33,39 @@
 .buddy-swap img{width:38px;height:30px;object-fit:contain;margin:0 -2px;pointer-events:none}
 @media(max-width:520px){.buddy-choices{gap:8px}.adventure-dialog .btn.buddy-choice{border-radius:18px;padding:5px}.buddy-swap img{width:30px;height:24px}}
 @media(prefers-reduced-motion:reduce){.adventure-dialog .btn.buddy-choice.picked{animation:none}}
+/* v104: Buddy is Jonah's pet. One 3D canvas moves between the den, the home screen and the lesson corner. */
+.fox-stage{height:clamp(300px,64vw,500px);background:#cfe6f2}
+.buddy-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+.buddy-fx{position:absolute;inset:0;pointer-events:none;z-index:2}
+.buddy-heart{position:absolute;font-size:28px;transform:translate(-50%,-50%);animation:fox-float 1.6s ease-out forwards}
+.buddy-foam{position:absolute;font-size:24px;transform:translate(-50%,-50%);animation:buddy-foam 1.4s ease-out forwards}
+@keyframes buddy-foam{from{opacity:.95;transform:translate(-50%,-50%) scale(.6)}to{opacity:0;transform:translate(-50%,-120%) scale(1.25)}}
+.buddy-ripple{position:absolute;width:22px;height:22px;border:3px solid #fff;border-radius:50%;transform:translate(-50%,-50%);animation:buddy-ripple .9s ease-out forwards}
+@keyframes buddy-ripple{to{width:80px;height:80px;opacity:0}}
+.buddy-zzz{position:absolute;font-size:34px;transform:translate(-50%,-100%);animation:foxzzz 2.4s ease-in-out infinite}
+.buddy-picture{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:14px;box-sizing:border-box}
+.picture-mode .buddy-canvas,.home-buddy:has(.buddy-picture) .buddy-canvas,.lesson-buddy:has(.buddy-picture) .buddy-canvas{display:none}
+.pet-wish{position:absolute;top:12px;left:12px;z-index:3;font-size:38px;line-height:1;padding:10px 12px 12px;border-radius:24px 24px 24px 6px;background:#fffffff0;box-shadow:0 3px 10px #0003;animation:pet-wish 2.2s ease-in-out infinite}
+@keyframes pet-wish{50%{transform:translateY(-6px)}}
+.fox-stage .btn.pet-say{position:absolute;left:12px;bottom:12px;z-index:3;width:54px;height:54px;min-height:0;padding:9px;border-radius:50%;background:#ffffffde;border:2px solid #fff;box-shadow:0 2px 8px #0003}
+.pet-say svg{width:32px;height:32px}
+.pet-needs{display:flex;justify-content:center;gap:10px;margin:12px 0 8px;flex-wrap:wrap}
+.pet-need{display:flex;align-items:center;gap:5px}.pet-need b{font-size:24px;line-height:1}
+.pet-need i{display:block;width:52px;height:10px;border-radius:6px;background:#e4ebe6;overflow:hidden}.pet-need s{display:block;height:100%;background:linear-gradient(90deg,#8fd18b,#3CC7B4);border-radius:6px}
+.pet-need.wish s{background:linear-gradient(90deg,#f7c66b,#F2B84B)}
+.pet-care{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:8px 0 10px}
+.pet-care .btn.pet-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 2px 8px;border-radius:20px;border:2px solid #d6e2d9;border-bottom-width:5px;background:#fff;touch-action:manipulation}
+.pet-ie{font-size:40px;line-height:1.15}.pet-btn small{font-size:13px;font-weight:800;color:#4b6a5d}
+.pet-care .btn.pet-btn.wish{border-color:#F2B84B;background:#fff6e3;animation:pet-glow 1.6s ease-in-out infinite}
+@keyframes pet-glow{50%{box-shadow:0 0 0 7px #f2b84b33}}
+.pet-stamps{display:flex;justify-content:center;gap:10px;margin:2px 0 8px}
+.pet-stamp{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:#eef2ef;border:2px dashed #c9d6cd;filter:grayscale(1);opacity:.5}
+.pet-stamp.on{filter:none;opacity:1;background:#fff6e3;border:2px solid #F2B84B}
+/* the same Buddy, waving beside Jonah on the home screen */
+.home-buddy{position:absolute;z-index:2;top:0;left:calc(50% - 345px);width:220px;height:190px;cursor:pointer}
+@media(max-width:700px){.home-buddy{left:0;width:160px;height:140px;top:20px}}
+/* and cheering beside the questions (never in the way of a tap) */
+.lesson-buddy{position:fixed;right:14px;bottom:10px;z-index:40;width:250px;height:210px;pointer-events:none}
+.lesson-buddy[hidden]{display:none}.lesson-buddy .buddy-canvas{cursor:default}
+@media(max-width:560px),(max-height:640px){.lesson-buddy{display:none}}
+@media(prefers-reduced-motion:reduce){.pet-wish,.pet-care .btn.pet-btn.wish,.buddy-zzz{animation:none}}

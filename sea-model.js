@@ -22,7 +22,7 @@ function loadSeaModel(THREE,url,opts){
   const mixer=new THREE.AnimationMixer(inner);const clips=Object.fromEntries(gltf.animations.map(c=>[c.name,c]));
   const act=n=>clips[n]?mixer.clipAction(clips[n]):null;
   const idle=act(Object.keys(clips).find(n=>/_Idle$/.test(n)));idle.play();let current=idle;
-  function play(name,{once=true,fade=.25}={}){const a=act(name);if(!a||a===current)return;a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
+  function play(name,{once=true,fade=.25}={}){const a=act(name);if(!a||a===current)return;a.timeScale=1;a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
    current.crossFadeTo(a,fade,false);a.play();current=a;
    if(once){const back=e=>{if(e.action!==a)return;mixer.removeEventListener('finished',back);if(current===a){idle.reset().play();a.crossFadeTo(idle,.35,false);current=idle;}};mixer.addEventListener('finished',back);}}
 
@@ -44,9 +44,16 @@ function loadSeaModel(THREE,url,opts){
   at(bones.Body,acc.bell,0,C.y,C.z);
   Object.values(acc).forEach(a=>a.visible=false);
 
-  function update(dt){mixer.update(dt);}
+  // eyes close for naps (the eyeballs hide inside the skin), and the head can turn towards a finger
+  const eyeMeshes=[];inner.traverse(o=>{if(o.isMesh&&o.material&&/^Eye/.test(o.material.name))eyeMeshes.push(o);});
+  let look={y:0,x:0};
+  function update(dt){mixer.update(dt);if(look.y||look.x){bones.Head.rotateY(look.y*.6);bones.Head.rotateX(look.x*.5);if(bones.Body)bones.Body.rotateY(look.y*.35);}}
   function mouth(k){jaw.forEach(m=>m.morphTargetInfluences[0]=k);}
-  resolve({root,parts:{acc,head:bones.Head,jaw},play,update,mouth,mixer,clips:Object.keys(clips),scale:s});
+  function eyes(open){eyeMeshes.forEach(m=>m.visible=open);}
+  function speed(k){if(current)current.timeScale=k;}
+  const bb=new THREE.Box3().setFromObject(root),size=bb.getSize(new THREE.Vector3());
+  resolve({root,parts:{acc,head:bones.Head,jaw},play,update,mouth,eyes,speed,look,mixer,clips:Object.keys(clips),dur:Object.fromEntries(gltf.animations.map(c=>[c.name,c.duration])),
+   current:()=>current&&current.getClip().name,scale:s,size,nose:bb.max.z});
  },undefined,reject));
 }
 if(typeof module==='object'&&module.exports)module.exports={loadSeaModel};

@@ -9,7 +9,7 @@ function createFocus(){
  /* The chosen buddy's pictures, words and treats (the default orca until Jonah chooses). */
  const BU=()=>{try{return fox.buddy();}catch(e){return PokeBuddies.get('');}};
  const SHUT=()=>BU().shut,OPEN=()=>BU().open,TR=id=>PokeBuddies.look(BU(),F.treat(id));
- const PLAYS=['gamesBtn','teamBtn','foxBtn'];
+ const PLAYS=['gamesBtn','teamBtn'];   // Buddy (the pet) is always open
  const LEAVE=['home','games','team','cards','badges'];
  let settings={awake:true,rounds:true,firstThen:true,treat:'fish',v:2};
  try{const saved=JSON.parse(localStorage.getItem(SET)||'null');if(saved){const m=F.migrateSettings(saved);settings={...settings,...m.settings};if(m.changed)localStorage.setItem(SET,JSON.stringify(settings));}}catch(e){}
@@ -282,7 +282,7 @@ function createFocus(){
  panel.innerHTML='<summary>Focus &amp; screen</summary><div class="parent-settings-content">'+
   '<label class="focus-toggle"><input type="checkbox" id="focusAwake"> Keep the screen on while the app is in use</label><p class="muted" id="focusAwakeStatus"></p>'+
   '<label class="focus-toggle"><input type="checkbox" id="focusRounds"> Focus rounds in lessons (path of stones, reminders, movement break)</label>'+
-  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games, My Pokémon and Buddy open after one finished round each day</label>'+
+  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games and My Pokémon open after one finished round each day (Buddy is always open)</label>'+
   '<button class="btn secondary" id="focusIntroAgain">Play Buddy’s spoken introduction for Jonah</button><div id="focusStats"></div></div>';
  $('learningDashboard').before(panel);
  panel.addEventListener('toggle',()=>{if(panel.open)renderPanel();});

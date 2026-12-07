@@ -50,7 +50,7 @@ test('activating clears retired and superseded app files but keeps art, entry pa
  function CACHE_NAME(){return vm.runInContext('CACHE',h.ctx);}
  h.ctx.self.clients={claim:async()=>{}};let work;h.events.activate({waitUntil:p=>work=p});await work;
  assert.deepEqual(deleted.sort(),['assets/fox.glb?v=97','fox-model.js?v=97','fox-ui.js?v=97','assets/shark.glb?v=102','shark-model.js?v=102','assets/home/shark-v102.png'].map(h.key).sort(),'old copies and the retired shark go; saved buddies stay');
- for(const f of ['buddies.js','fox-model.js','sea-model.js','fox-ui.js'])assert.ok(paths.some(p=>p.startsWith('./'+f+'?v=')),f+' is saved for offline use');
+ for(const f of ['buddies.js','fox-model.js','sea-model.js','buddy-world.js','buddy-stage.js','fox-ui.js'])assert.ok(paths.some(p=>p.startsWith('./'+f+'?v=')),f+' is saved for offline use');
  assert.ok(!paths.some(p=>/shark/.test(p)),'the retired shark files are no longer saved');
  assert.ok(!paths.some(p=>/\.glb/.test(p)),'no 3D model is downloaded at install');
 });

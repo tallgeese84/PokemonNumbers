@@ -9,11 +9,21 @@ const ORCA_TRICKS=[{clip:'Buddy_Nod',name:'Nod'},{clip:'Buddy_LookAround',name:'
 /* Shop and focus treats keep their saved ids; only how they look changes with the animal. */
 const SEA_LOOK={berries:{emoji:'🦐',label:'Shrimp'},onigiri:{emoji:'🦑',label:'Squid'}};
 const FOX_LOOK={berries:{emoji:'🫐',label:'Berries'},onigiri:{emoji:'🍙',label:'Rice ball'},shrimp:{emoji:'🫐',label:'Berries'},squid:{emoji:'🍙',label:'Rice ball'}};
+/* How each animal moves around his home, and the clips for care. Speeds are scene units per second. */
+const FOX_MOVE={walk:'Fox_Walk_InPlace',run:'Fox_Run_InPlace',idle:'Fox_Idle',sleep:'Fox_Sit2_Idle',eat:'Fox_Sit_Yes',kick:'Fox_Attack_Paws',wave:'Fox_Attack_Paws',happy:'Fox_Jump_Pivot_InPlace',shake:'Fox_Sit_No',wake:'Fox_Sit3_StandUp',
+ speed:{walk:.75,run:2.1,walkClip:.75,runClip:2.1},turn:2.4};
+const ORCA_MOVE={walk:'Buddy_Swim',run:'Buddy_Swim',idle:'Buddy_Idle',sleep:'Buddy_Idle',eat:'Buddy_Chomp',kick:'Buddy_Nod',wave:'Buddy_TailWave',happy:'Buddy_Spin',shake:'Buddy_Shake',wake:'Buddy_Nod',
+ speed:{walk:.85,run:1.7,walkClip:1.1,runClip:1.1},turn:1.5};
+/* Care, in pictures for a boy who cannot read yet: each need and its button share one picture. */
+const CARE_FOX={food:'🥣',bath:'🛁',play:'⚽',nap:'🌙',trick:'⭐',love:'💛',foodItem:'🍖'};
+const CARE_ORCA={food:'🐟',bath:'🧽',play:'🏐',nap:'🌙',trick:'⭐',love:'💛',foodItem:'🐟'};
 const ORCA={world:'sea',go:'swim',going:'swimming',slow:'Slow fins!',sounds:['Splash!','Chomp chomp!'],says:'Orca says',tail:'an orca tail',
- cur:{emoji:'🐚',one:'shell',many:'shells'},tricks:ORCA_TRICKS,clips:{idle:'Buddy_Idle',nap:'Buddy_Swim',treat:'Buddy_Chomp',ball:'Buddy_Flip',bubbles:'Buddy_Spin'},look:SEA_LOOK};
+ cur:{emoji:'🐚',one:'shell',many:'shells'},tricks:ORCA_TRICKS,clips:{idle:'Buddy_Idle',nap:'Buddy_Idle',treat:'Buddy_Chomp',ball:'Buddy_Flip',bubbles:'Buddy_Spin'},look:SEA_LOOK,move:ORCA_MOVE,care:CARE_ORCA,
+ home:'tank',eat:'Gulp! Yummy fish!',clean:'So clean and shiny!',rub:'Rub Buddy with your finger to scrub him!'};
 const LIST=[
  {id:'fox',noun:'fox',name:'the fox',world:'forest',go:'run',going:'running',slow:'Slow paws!',sounds:['Yip yip!'],says:'Fox says',tail:'a fox tail',
-  cur:{emoji:'🍃',one:'leaf',many:'leaves'},tricks:FOX_TRICKS,clips:{idle:'Fox_Idle',nap:'Fox_Sit2_Idle',treat:'Fox_Sit_Yes',ball:'Fox_Somersault_InPlace',bubbles:'Fox_Jump_Pivot_InPlace'},look:FOX_LOOK,
+  cur:{emoji:'🍃',one:'leaf',many:'leaves'},tricks:FOX_TRICKS,clips:{idle:'Fox_Idle',nap:'Fox_Sit2_Idle',treat:'Fox_Sit_Yes',ball:'Fox_Somersault_InPlace',bubbles:'Fox_Jump_Pivot_InPlace'},look:FOX_LOOK,move:FOX_MOVE,care:CARE_FOX,
+  home:'clearing',eat:'Crunch, crunch! Yummy!',clean:'So clean and fluffy!',rub:'Rub Buddy with your finger to wash him!',
   model:'assets/fox.glb?v=103',loader:'fox',pic:'assets/home/fox-v103.png',shut:'assets/home/fox-shut-v103.png',open:'assets/home/fox-open-v103.png',
   credit:{title:'Fox',by:'pxltiger',url:'https://sketchfab.com/3d-models/fox-39f97fe58f0b47ce80b6e02814001dd7',changed:'used as made, with its own animations; things to wear added'}},
  {id:'orca',noun:'orca',name:'the orca',...ORCA,model:'assets/orca.glb?v=103',loader:'sea',length:2.2,
