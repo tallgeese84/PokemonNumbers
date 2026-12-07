@@ -1,10 +1,12 @@
-// Jonah's fox: growth comes only from learning; the shop can never put him in debt.
-const {test}=require('node:test'),assert=require('node:assert/strict'),X=require('../fox-core.js');
+// Jonah's buddy (fox or orca): growth comes only from learning; the shop can never put him in debt.
+const {test}=require('node:test'),assert=require('node:assert/strict'),X=require('../fox-core.js'),B=require('../buddies.js');
+const fs=require('node:fs'),path=require('node:path');
+const glb=url=>{const buf=fs.readFileSync(path.join(__dirname,'..',url.split('?')[0]));assert.equal(buf.toString('ascii',0,4),'glTF');return JSON.parse(buf.toString('utf8',20,20+buf.readUInt32LE(12)));};
 test('milestones (tricks) grow from 1 to 9 with reading routes and Gym badges, never shrink and finish when both paths are done',()=>{
  let last=1;for(let p=0;p<=X.MAX_POINTS;p++){const t=X.tails(p);assert.ok(t>=last&&t<=9);last=t;}
  assert.equal(X.tails(0),1);assert.equal(X.tails(X.points(18,8)),9);assert.equal(X.tails(X.points(18,7)),8);
  assert.equal(X.points(30,20),X.MAX_POINTS);assert.equal(X.nextTail(X.MAX_POINTS),null);assert.deepEqual(X.nextTail(0),{at:2,need:2,tail:2});
- assert.equal(X.TRICKS.length,9);assert.equal(X.tricks(0).length,1);assert.equal(X.tricks(X.MAX_POINTS).length,9);
+ for(const b of B.LIST){assert.equal(b.tricks.length,X.TRICK_COUNT);assert.equal(X.tricks(0,b.tricks).length,1);assert.equal(X.tricks(X.MAX_POINTS,b.tricks).length,9);}
 });
 test('treats and toys spend leaves, things to wear are kept and toggled free, and nothing is bought without enough leaves',()=>{
  let s={...X.freshState(),earned:25};
@@ -15,18 +17,18 @@ test('treats and toys spend leaves, things to wear are kept and toggled free, an
 });
 test('fox state merges across tablets without losing leaves, purchases or seen tails',()=>{
  const a={earned:100,spent:40,owned:['bell'],wearing:'bell',tailsSeen:3,at:5},b={earned:120,spent:30,owned:['hat'],wearing:'hat',tailsSeen:2,at:9,name:'Kit'};
- const m=X.mergeState(a,b);assert.equal(m.earned,120);assert.equal(m.spent,40);assert.deepEqual(m.owned.sort(),['bell','hat']);assert.equal(m.wearing,'hat');assert.equal(m.tailsSeen,3);assert.equal(m.name,'Kit');
+ const m=X.mergeState(a,{...b,animal:'fox'});assert.equal(m.animal,'fox');assert.equal(X.mergeState({...a,animal:'orca2'},{earned:1}).animal,'orca2','an older tablet without a choice keeps it');assert.equal(m.earned,120);assert.equal(m.spent,40);assert.deepEqual(m.owned.sort(),['bell','hat']);assert.equal(m.wearing,'hat');assert.equal(m.tailsSeen,3);assert.equal(m.name,'Kit');
 });
-test('every trick and shop action plays an animation that the shark model actually has',()=>{
- const fs=require('node:fs'),buf=fs.readFileSync(require('node:path').join(__dirname,'../assets/shark.glb'));
- assert.equal(buf.toString('ascii',0,4),'glTF');const len=buf.readUInt32LE(12);const gltf=JSON.parse(buf.toString('utf8',20,20+len));
- const names=gltf.animations.map(a=>a.name);
- for(const t of X.TRICKS)assert.ok(names.includes(t.clip),t.clip);
- for(const c of Object.values(X.CLIPS))assert.ok(names.includes(c),c);
- assert.ok(names.includes('Shark_Idle'));assert.equal(new Set(X.TRICKS.map(t=>t.clip)).size,9);
- const bones=gltf.nodes.map(n=>n.name);for(const b of ['Head','Body'])assert.ok(bones.includes(b),b);
- assert.ok(gltf.meshes.some(m=>m.primitives.some(p=>p.targets&&p.targets.length)),'mouth can open');
- const chomp=gltf.animations.find(a=>a.name==='Shark_Chomp');assert.ok(chomp.channels.some(c=>c.target.path==='weights'),'the chomp opens the jaw');
+test('every buddy\'s tricks, shop actions, nap and idle are animations its model actually has',()=>{
+ for(const b of B.LIST){const g=glb(b.model),names=g.animations.map(a=>a.name);
+  for(const t of b.tricks)assert.ok(names.includes(t.clip),b.id+' '+t.clip);
+  for(const c of Object.values(b.clips))assert.ok(names.includes(c),b.id+' '+c);
+  assert.equal(new Set(b.tricks.map(t=>t.clip)).size,9,b.id);
+  if(b.loader==='sea'){assert.ok(names.some(n=>/_Idle$/.test(n)),'the sea loader finds the idle by its name');
+   const bones=g.nodes.map(n=>n.name);for(const x of ['Head','Body'])assert.ok(bones.includes(x),x);
+   assert.ok(g.meshes.some(m=>m.primitives.some(p=>p.targets&&p.targets.length)),'mouth can open');
+   const chomp=g.animations.find(a=>a.name===b.clips.treat);assert.ok(chomp.channels.some(c=>c.target.path==='weights'),'eating a treat opens the jaw');}
+ }
 });
 test('den time: 5 minutes of play, then a nap until the next finished round, 30 minutes, or a new day',()=>{
  const day='2026-12-07',min=60000;let d=null,r;
@@ -39,11 +41,20 @@ test('den time: 5 minutes of play, then a nap until the next finished round, 30 
  assert.equal(X.denCheck(d,{now:6*min,day:'2026-12-08',rounds:0}).napping,false,'or a new day');
  r=X.denTick(null,{now:1,day,rounds:0,dt:3600000});assert.equal(r.den.used,5000,'a long gap never counts as play');
 });
-test('the shark model says where hats and collars go, and its teeth open with the jaw',()=>{
- const fs=require('node:fs'),buf=fs.readFileSync(require('node:path').join(__dirname,'../assets/shark.glb'));
- const len=buf.readUInt32LE(12),gltf=JSON.parse(buf.toString('utf8',20,20+len)),A=gltf.asset.extras.anchors;
- assert.equal(A.headTop.length,3);assert.ok(A.headTop[1]>0.05,'on top of the head');assert.ok(A.collar.rx>0.1&&A.collar.ry>0.1);
- const body=gltf.meshes.find(m=>m.name==='SharkBody');assert.ok(body.primitives.length>=3,'skin, teeth and inner cheeks');
- assert.ok(body.primitives.every(p=>p.targets&&p.targets.length===1),'every part follows the one jaw');
- assert.ok(gltf.materials.some(m=>m.name==='Teeth'));
+test('each orca says where hats and collars go, and its teeth, tongue and cheeks open with the jaw',()=>{
+ for(const b of B.LIST.filter(x=>x.loader==='sea')){const g=glb(b.model),A=g.asset.extras.anchors;
+  assert.equal(A.headTop.length,3);assert.ok(A.headTop[1]>0.05,'on top of the head');assert.ok(A.collar.rx>0.1&&A.collar.ry>0.1);
+  const body=g.meshes.find(m=>m.name==='BuddyBody');assert.ok(body.primitives.length>=5,'skin, mouth, tongue, cheeks and teeth');
+  assert.ok(body.primitives.every(p=>p.targets&&p.targets.length===1),'every part follows the one jaw');
+  for(const m of ['Teeth','Mouth','Eye'])assert.ok(g.materials.some(x=>x.name===m),m);
+  assert.match(g.asset.copyright,new RegExp(b.credit.by),'the creator is credited inside the file');}
+});
+test('choosing a buddy: three animals with their pictures, words and credits; no choice yet means the orca by default',()=>{
+ assert.deepEqual(B.ids,['fox','orca','orca2']);assert.equal(B.chosen(''),false);assert.equal(B.chosen('shark'),false,'the retired shark is not a choice');
+ assert.equal(B.get('').id,B.DEFAULT);assert.equal(B.get('fox').noun,'fox');assert.equal(B.choices(),'the fox, the orca, or the big orca');
+ for(const b of B.LIST){for(const f of [b.pic,b.shut,b.open])assert.ok(fs.existsSync(path.join(__dirname,'..',f)),f);
+  assert.ok(b.credit.url.startsWith('https://')&&b.credit.by);assert.ok(['forest','sea'].includes(b.world));assert.ok(b.sounds.length&&b.slow&&b.says&&b.go&&b.going);}
+ assert.deepEqual(B.look(B.get('fox'),{id:'berries',emoji:'🦐',label:'Shrimp'}).label,'Berries');assert.equal(B.look(B.get('orca'),X.BY.onigiri).label,'Squid');
+ assert.equal(B.look(B.get('fox'),{id:'fish',emoji:'🐟',label:'Fish'}).label,'Fish','fish is a treat for everyone');
+ assert.equal(X.freshState().animal,'');
 });

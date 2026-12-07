@@ -73,7 +73,7 @@ function createAdventure() {
   const total=()=>dailyStatus().creditedMs;
   const parentOpen=()=>$('parentPanel').style.display==='flex';
   // The focus round's movement break and the learn-first prompt pause the question timer too.
-  const focusModal=()=>['focusBreak','focusGate','foxNap'].some(id=>{const e=$(id);return !!e&&!e.hidden;});
+  const focusModal=()=>['focusBreak','focusGate','foxNap','buddyPick'].some(id=>{const e=$(id);return !!e&&!e.hidden;});
   const blocked=()=>parentOpen() || modal || !$('adventureIdle').hidden || rewardPending() || !leaseOwned || focusModal();
   function save() {
     if(!tracker)return;
@@ -215,7 +215,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:102,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:103,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);

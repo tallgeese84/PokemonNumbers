@@ -1,4 +1,14 @@
-## v102 · A more realistic Buddy with a big toothy grin
+## v103 · Jonah chooses his buddy: the fox or an orca
+
+- **A spoken buddy chooser.** The first time Jonah opens his buddy (or a locked game asks for a focus round first), Buddy asks out loud: "Who do you want as your buddy? The fox, the orca, or the big orca? Tap a picture." Three big pictures, a speaker button to hear it again, and a house to leave. Tapping one says its name ("The fox! Yip yip!") and goes straight on.
+- **Switch any time** with the small fox-and-orcas button in the corner of the den. Tricks, savings, things to wear and the name stay with Jonah, whichever animal he picks. Grown-ups › Jonah's buddy can also set it, or set it back to "Let Jonah choose".
+- **The fox is back** (“Fox” by pxltiger, as before v100) in his forest clearing with fireflies, his own nine tricks, leaves to spend, berries and a rice ball.
+- **Two orcas** chosen by Jonah's dad: “Killer Whale” by Trouvaille and “Low poly Killer Whale (Orca)” by ButterStudio (both CC BY 4.0 on Sketchfab, credited and linked in Grown-ups). Each was given eyes, a skeleton, a lower jaw that opens with a dark mouth, tongue and two rows of teeth, and eleven animations with an up-and-down tail beat (whales swim that way): nod, look around, shake head, barrel roll, zoom, tail wave, chomp, back flip and orca dance. They live under the sea with shells to spend, shrimp and squid. Made by `tools/orca/rig_orca.py` from the downloads (see its header); 1.1 MB and 1.9 MB.
+- **The coaching follows the choice:** the path walker, reminders ("Slow paws!" / "Slow fins!"), break screen, treats, "Fox says" / "Orca says" movement breaks, nap screen, spoken introduction ("Hi Jonah! I am Buddy, your fox. When you answer a question, I run one stone.") and the home button picture.
+- **Offline:** the 3D buddies are saved the first time each one is opened instead of all at install (only one is used at a time); everything else is saved at install as before. The shark files are removed from the tablet's saved copy.
+- The realistic shark built in v102 was never released; the shark is retired.
+
+## v102 · A more realistic Buddy with a big toothy grin (not released)
 
 - Buddy restyled after the picture Jonah's dad chose: a smooth, sculpted body (one step of Loop subdivision on the skin, ~12,000 triangles), a slate-grey back with subtle mottling, a crisp white belly line that sweeps up under the eye, five carved-looking gill slits, glossy black eyes set in soft sockets that blink, a slightly thicker body and bigger head.
 - A new mouth: a wide grin from below the eye to under the snout with the corners curled up, matte dark red inside (darker towards the throat), and dense rows of white blade-shaped teeth along both lips. The lower teeth drop with the jaw when he chomps; he rests in a small grin. The model's own small, ragged mouth and teeth are gone.

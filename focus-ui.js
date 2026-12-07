@@ -1,11 +1,15 @@
-/* Focus training on screen, with Buddy the shark as the coach: a short path of stones for each round that
-   Buddy swims along towards the treat Jonah picked, Buddy's reminders when his eyes wander or taps get rushed,
-   a chomp and bonus shells for a focused round, a Shark-says movement break between rounds, "learn first,
+/* Focus training on screen, with Buddy (the fox or an orca, Jonah's choice: buddies.js) as the coach: a short path
+   of stones for each round that Buddy runs or swims along towards the treat Jonah picked, Buddy's reminders when his
+   eyes wander or taps get rushed, a chomp and bonus shells (leaves) for a focused round, a "Fox says" / "Orca says"
+   movement break between rounds, "learn first,
    then play" (on unless a grown-up turns it off), and keeping the tablet awake. Rules are in focus-core.js. */
 function createFocus(){
  'use strict';
  const F=PokeFocus,L=PokeLearning,$=id=>document.getElementById(id),KEY='pokemath_focus_v1',SET='pokemath_focus_settings';
- const SHUT='assets/home/shark-shut-v102.png',OPEN='assets/home/shark-open-v102.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
+ /* The chosen buddy's pictures, words and treats (the default orca until Jonah chooses). */
+ const BU=()=>{try{return fox.buddy();}catch(e){return PokeBuddies.get('');}};
+ const SHUT=()=>BU().shut,OPEN=()=>BU().open,TR=id=>PokeBuddies.look(BU(),F.treat(id));
+ const PLAYS=['gamesBtn','teamBtn','foxBtn'];
  const LEAVE=['home','games','team','cards','badges'];
  let settings={awake:true,rounds:true,firstThen:true,treat:'fish',v:2};
  try{const saved=JSON.parse(localStorage.getItem(SET)||'null');if(saved){const m=F.migrateSettings(saved);settings={...settings,...m.settings};if(m.changed)localStorage.setItem(SET,JSON.stringify(settings));}}catch(e){}
@@ -19,10 +23,12 @@ function createFocus(){
  /* Buddy's mouth: swap the open and shut pictures a few times. */
  function chomp(img,times=3,gap=170,done){
   if(!img){done&&done();return;}let k=0;clearInterval(img._chomp);
-  if(reduceMotion()){img.src=SHUT;done&&setTimeout(done,300);return;}
-  img._chomp=setInterval(()=>{img.src=k%2?SHUT:OPEN;if(++k>=times*2){clearInterval(img._chomp);img.src=SHUT;done&&done();}},gap);
+  if(reduceMotion()){img.src=SHUT();done&&setTimeout(done,300);return;}
+  const shut=SHUT(),open=OPEN();img._chomp=setInterval(()=>{img.src=k%2?shut:open;if(++k>=times*2){clearInterval(img._chomp);img.src=shut;done&&done();}},gap);
  }
- [SHUT,OPEN].forEach(u=>{const i=new Image();i.src=u;});   // ready before the first chomp
+ PokeBuddies.LIST.forEach(b=>[b.shut,b.open].forEach(u=>{const i=new Image();i.src=u;}));   // ready before the first chomp
+ /* Pictures already on screen follow the buddy Jonah has now. */
+ const pics=()=>document.querySelectorAll('img.buddy-pic').forEach(i=>{if(i.getAttribute('src')!==SHUT())i.src=SHUT();});
  const finishedToday=()=>(state.rounds||[]).filter(r=>r.day===today()&&r.complete).length;
 
  /* ---------- keep the screen awake ---------- */
@@ -45,7 +51,7 @@ function createFocus(){
 
  /* ---------- the path of stones ---------- */
  const bar=document.createElement('div');bar.id='focusBar';bar.className='focus-bar';bar.hidden=true;bar.setAttribute('role','status');
- bar.innerHTML='<span class="focus-track" id="focusTrack"><span class="focus-stones" id="focusStones"></span><img class="stone-fox" id="focusShark" alt="" src="'+SHUT+'"></span><span class="focus-left" id="focusLeft"></span>';
+ bar.innerHTML='<span class="focus-track" id="focusTrack"><span class="focus-stones" id="focusStones"></span><img class="stone-fox buddy-pic" id="focusShark" alt="" src="'+SHUT()+'"></span><span class="focus-left" id="focusLeft"></span>';
  $('backBtn').after(bar);
  const cue=document.createElement('div');cue.id='focusCue';cue.className='focus-cue';cue.hidden=true;cue.setAttribute('aria-live','assertive');
  document.body.append(cue);
@@ -59,17 +65,17 @@ function createFocus(){
    s.append(d);
   }
   // the treat Jonah picked waits at the end of the path
-  const t=F.treat(round.treat),goal=document.createElement('span');goal.className='stone goal'+(round.done>=round.target?' near':'');goal.textContent=t.emoji;goal.id='focusGoal';s.append(goal);
-  // Buddy swims to the stone of the question he is on, and to the treat after the last one
-  const sh=$('focusShark'),at=s.children[Math.min(round.done,round.target)];
+  const t=TR(round.treat),goal=document.createElement('span');goal.className='stone goal'+(round.done>=round.target?' near':'');goal.textContent=t.emoji;goal.id='focusGoal';s.append(goal);
+  // Buddy swims (or runs) to the stone of the question he is on, and to the treat after the last one
+  const sh=$('focusShark');if(!grow)pics();const at=s.children[Math.min(round.done,round.target)];
   sh.classList.toggle('instant',!grow);
   sh.style.left=(at.offsetLeft+at.offsetWidth/2)+'px';
   const left=round.target-round.done;$('focusLeft').textContent=left>0?left+' more':'';
-  bar.setAttribute('aria-label','Focus path: '+round.done+' of '+round.target+' done. Buddy is swimming to the '+t.label.toLowerCase()+'.');
+  bar.setAttribute('aria-label','Focus path: '+round.done+' of '+round.target+' done. Buddy is '+BU().going+' to the '+t.label.toLowerCase()+'.');
  }
  /* Buddy swims in with the reminder and "talks" it. */
  function showCue(text,kind){
-  cue.innerHTML='<img class="cue-shark" alt="" src="'+SHUT+'"><span class="cue-text"></span>';cue.querySelector('.cue-text').textContent=text;
+  cue.innerHTML='<img class="cue-shark" alt="" src="'+SHUT()+'"><span class="cue-text"></span>';cue.querySelector('.cue-text').textContent=text;
   cue.className='focus-cue '+kind;cue.hidden=false;void cue.offsetWidth;cue.classList.add('in');
   chomp(cue.querySelector('.cue-shark'),4,200);
   bar.classList.remove('nudge');void bar.offsetWidth;bar.classList.add('nudge');
@@ -108,7 +114,7 @@ function createFocus(){
   const now=Date.now();
   if(!correct){
    wrongAt.push(now);
-   if(!rushedQ&&wrongAt.length>=2&&now-wrongAt[wrongAt.length-2]<F.RUSH_MS){rushedQ=true;round.rushed++;showCue('Slow fins! Look first, then tap.','rush');speak('Slow fins! Look first, then tap.');}
+   if(!rushedQ&&wrongAt.length>=2&&now-wrongAt[wrongAt.length-2]<F.RUSH_MS){rushedQ=true;round.rushed++;showCue(BU().slow+' Look first, then tap.','rush');speak(BU().slow+' Look first, then tap.');}
    return;
   }
   round.done++;renderBar(true);
@@ -133,7 +139,7 @@ function createFocus(){
  /* ---------- end of a round: well done, a movement break, then choose ---------- */
  const brk=document.createElement('div');brk.id='focusBreak';brk.className='adventure-modal focus-break';brk.hidden=true;
  brk.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focusBreakTitle">'+
-  '<div class="focus-hero-wrap"><img class="focus-hero" id="focusHero" src="'+SHUT+'" alt="" width="140" height="102"><span class="focus-hero-treat" id="focusHeroTreat"></span></div><h2 id="focusBreakTitle"></h2><p id="focusBreakText"></p><p class="focus-shells" id="focusShells" hidden></p>'+
+  '<div class="focus-hero-wrap"><img class="focus-hero buddy-pic" id="focusHero" src="'+SHUT()+'" alt="" width="140" height="104"><span class="focus-hero-treat" id="focusHeroTreat"></span></div><h2 id="focusBreakTitle"></h2><p id="focusBreakText"></p><p class="focus-shells" id="focusShells" hidden></p>'+
   '<div class="focus-move" id="focusMove" hidden><div class="focus-move-label">Move break</div><div class="focus-move-text" id="focusMoveText"></div><div class="focus-move-dots" id="focusMoveDots"></div></div>'+
   '<div class="focus-next" id="focusActions" hidden><p class="focus-pick" id="focusPick">Another round? Pick Buddy’s treat:</p><div class="focus-treats" id="focusTreats"></div><div class="focus-row"><button class="btn secondary focus-home" id="focusDone" aria-label="All done, go home">'+(()=>{try{return PokeVisuals.icon('home');}catch(e){return '';}})()+'</button><button class="btn icon focus-listen-inline" id="focusListen" aria-label="Hear it again">'+(()=>{try{return PokeVisuals.icon('listen');}catch(e){return '';}})()+'</button></div></div></div>';
  document.body.append(brk);
@@ -148,21 +154,21 @@ function createFocus(){
  }
  /* The four treats as big buttons; picking one is also "go". */
  function treatButtons(box,onPick){
-  box.innerHTML=F.TREATS.map(t=>'<button class="btn focus-treat'+(t.id===settings.treat?' last':'')+'" data-treat="'+esc(t.id)+'" aria-label="'+esc(t.label)+'"><span class="tr-e" aria-hidden="true">'+t.emoji+'</span><span class="tr-l">'+esc(t.label)+'</span></button>').join('');
-  box.querySelectorAll('[data-treat]').forEach(b=>b.onclick=()=>{settings.treat=b.dataset.treat;saveSettings();onPick(F.treat(settings.treat));});
+  box.innerHTML=F.TREATS.map(x=>TR(x.id)).map(t=>'<button class="btn focus-treat'+(t.id===settings.treat?' last':'')+'" data-treat="'+esc(t.id)+'" aria-label="'+esc(t.label)+'"><span class="tr-e" aria-hidden="true">'+t.emoji+'</span><span class="tr-l">'+esc(t.label)+'</span></button>').join('');
+  box.querySelectorAll('[data-treat]').forEach(b=>b.onclick=()=>{settings.treat=b.dataset.treat;saveSettings();onPick(TR(settings.treat));});
  }
  function openBreak(out){
   breakOpen=true;brk.hidden=false;startAfterBreak=!!adventure.tracker?.question();
-  const r=out.round,next=F.length(state),t=F.treat(r.treat);
+  pics();const r=out.round,next=F.length(state),t=TR(r.treat),c=BU().cur;
   $('focusBreakTitle').textContent=r.focused?'Focus star! ★':'Round done!';
   $('focusBreakText').textContent='Buddy ate the '+t.label.toLowerCase()+'! '+(out.change>0?'You kept your eyes on it. Your next path is longer: '+next+' stones!':r.focused?'You kept your eyes on it!':'Next time, eyes on the question the whole way.');
-  $('focusShells').hidden=!out.shells;$('focusShells').textContent=out.shells?'🐚 +'+out.shells+' shells for Buddy':'';
-  speak('Buddy ate the '+t.label.toLowerCase()+'! '+(out.change>0?'Focus star! You earned a longer path.':r.focused?'Focus star! Buddy gets '+out.shells+' shells.':'Round done!'));
+  $('focusShells').hidden=!out.shells;$('focusShells').textContent=out.shells?c.emoji+' +'+out.shells+' '+c.many+' for Buddy':'';
+  speak('Buddy ate the '+t.label.toLowerCase()+'! '+(out.change>0?'Focus star! You earned a longer path.':r.focused?'Focus star! Buddy gets '+out.shells+' '+c.many+'.':'Round done!'));
   // the treat sits by Buddy's mouth and goes in three chomps
   const ht=$('focusHeroTreat');ht.textContent=t.emoji;ht.className='focus-hero-treat';
   setTimeout(()=>{ht.classList.add('eaten');chomp($('focusHero'),3,170);},500);
   $('focusMove').hidden=true;$('focusActions').hidden=true;
-  const moves=F.moveBreak();let i=0;
+  const moves=F.moveBreak(Math.random,{says:BU().says,tail:BU().tail});let i=0;
   const dots=$('focusMoveDots');dots.replaceChildren(...moves.map(()=>document.createElement('span')));
   clearTimeout(openBreak.t);
   const step=()=>{
@@ -179,7 +185,8 @@ function createFocus(){
    [...dots.children].forEach((d,k)=>d.className=k<i?'on':k===i?'now':'');
    speak(m.text);
    i++;openBreak.t=setTimeout(()=>{
-    if(!m.fox){$('focusMoveText').textContent='Shark didn’t say! Did you stay still?';speak('Shark did not say! Did you stay still?');openBreak.t=setTimeout(step,3500);}
+    const who=BU().says.replace(/ says$/,'');
+    if(!m.fox){$('focusMoveText').textContent=who+' didn’t say! Did you stay still?';speak(who+' did not say! Did you stay still?');openBreak.t=setTimeout(step,3500);}
     else step();
    },m.fox?6000:3500);
   };
@@ -200,9 +207,9 @@ function createFocus(){
  const gate=document.createElement('div');gate.id='focusGate';gate.className='adventure-modal focus-break';gate.hidden=true;
  gate.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focusGateTitle">'+
   '<button class="btn icon focus-listen" id="focusGateListen" aria-label="Hear it again">'+ico('listen')+'</button>'+
-  '<div class="focus-hero-wrap"><img class="focus-hero" id="focusGateHero" src="'+SHUT+'" alt="" width="140" height="102"><span class="focus-hero-treat" id="focusGateBubble" hidden></span></div>'+
+  '<div class="focus-hero-wrap"><img class="focus-hero buddy-pic" id="focusGateHero" src="'+SHUT()+'" alt="" width="140" height="104"><span class="focus-hero-treat" id="focusGateBubble" hidden></span></div>'+
   '<h2 id="focusGateTitle">Help Buddy swim to his treat!</h2><p id="focusGateText"></p>'+
-  '<div class="focus-demo" aria-hidden="true"><span class="focus-track"><span class="focus-stones" id="focusDemoStones"></span><img class="stone-fox" id="focusDemoShark" alt="" src="'+SHUT+'"></span></div>'+
+  '<div class="focus-demo" aria-hidden="true"><span class="focus-track"><span class="focus-stones" id="focusDemoStones"></span><img class="stone-fox buddy-pic" id="focusDemoShark" alt="" src="'+SHUT()+'"></span></div>'+
   '<div class="focus-next"><div class="focus-treats" id="focusGateTreats" hidden></div><button class="btn secondary focus-home" id="focusGateBack" aria-label="Back home">'+ico('home')+'</button></div></div>';
  document.body.append(gate);
  const locked=()=>settings.firstThen&&settings.rounds&&!F.earnedPlay(state,today());
@@ -239,18 +246,22 @@ function createFocus(){
   });
   box.querySelector('.last')?.focus();
  }
- function openGate(intro){
-  gate.hidden=false;$('focusGateTreats').hidden=true;$('focusGateBubble').hidden=true;
-  demoSetup(F.treat(settings.treat).emoji);
+ /* The first time, Jonah chooses his buddy (fox or orca) before Buddy explains the path. */
+ function openGate(intro){try{fox.ensureChosen(()=>openGateNow(intro));}catch(e){openGateNow(intro);}}
+ function openGateNow(intro){
+  const b=BU(),go=b.go;
+  gate.hidden=false;$('focusGateTreats').hidden=true;$('focusGateBubble').hidden=true;pics();
+  $('focusGateTitle').textContent='Help Buddy '+go+' to his treat!';
+  demoSetup(TR(settings.treat).emoji);
   const steps=intro?[
-   {text:'Hi Jonah! I am Buddy, your shark.',act:()=>chomp($('focusGateHero'),2,180)},
-   {text:'When you answer a question, I swim one stone.',act:()=>demoSwim(),ms:1800},
+   {text:'Hi Jonah! I am Buddy, your '+b.noun+'.',act:()=>chomp($('focusGateHero'),2,180)},
+   {text:'When you answer a question, I '+go+' one stone.',act:()=>demoSwim(),ms:1800},
    {text:'At the end, I eat my treat. Chomp!',act:()=>demoChomp()},
-   {text:'If your eyes wander, I swim over and say: eyes on your question!',act:()=>{const b=$('focusGateBubble');b.textContent='👀';b.className='focus-hero-treat look';b.hidden=false;chomp($('focusGateHero'),3,200);}},
-   {text:'Finish the stones, and I get shells. Then the games open!',act:()=>{const b=$('focusGateBubble');b.textContent='🐚';b.className='focus-hero-treat look';b.hidden=false;}},
+   {text:'If your eyes wander, I '+go+' over and say: eyes on your question!',act:()=>{const b=$('focusGateBubble');b.textContent='👀';b.className='focus-hero-treat look';b.hidden=false;chomp($('focusGateHero'),3,200);}},
+   {text:'Finish the stones, and I get '+b.cur.many+'. Then the games open!',act:()=>{const e=$('focusGateBubble');e.textContent=b.cur.emoji;e.className='focus-hero-treat look';e.hidden=false;}},
    {text:'Now tap the treat you want me to eat!',act:()=>{$('focusGateBubble').hidden=true;showTreats();}}
   ]:[
-   {text:'First, help Buddy swim to his treat. Then the games open!',act:()=>demoSwim(()=>demoChomp()),ms:800},
+   {text:'First, help Buddy '+go+' to his treat. Then the games open!',act:()=>demoSwim(()=>demoChomp()),ms:800},
    {text:'Tap the treat you want Buddy to eat!',act:showTreats}
   ];
   narrate(steps);
@@ -271,7 +282,7 @@ function createFocus(){
  panel.innerHTML='<summary>Focus &amp; screen</summary><div class="parent-settings-content">'+
   '<label class="focus-toggle"><input type="checkbox" id="focusAwake"> Keep the screen on while the app is in use</label><p class="muted" id="focusAwakeStatus"></p>'+
   '<label class="focus-toggle"><input type="checkbox" id="focusRounds"> Focus rounds in lessons (path of stones, reminders, movement break)</label>'+
-  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games, My Pokémon and Shark open after one finished round each day</label>'+
+  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games, My Pokémon and Buddy open after one finished round each day</label>'+
   '<button class="btn secondary" id="focusIntroAgain">Play Buddy’s spoken introduction for Jonah</button><div id="focusStats"></div></div>';
  $('learningDashboard').before(panel);
  panel.addEventListener('toggle',()=>{if(panel.open)renderPanel();});

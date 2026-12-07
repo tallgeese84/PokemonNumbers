@@ -45,11 +45,19 @@ test('installing this cache fix reuses existing downloads and refreshes entry pa
 });
 test('activating clears retired and superseded app files but keeps art, entry pages and current files',async()=>{
  const h=harness(),deleted=[];const paths=vm.runInContext('CORE',h.ctx);
- const keys=['assets/fox.glb?v=97','fox-model.js?v=97','fox-ui.js?v=97','index.html','','?parent=1','assets/everyday/a-apple.png','assets/everyday/a-apple.png?x=1','https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',...paths];
+ const keys=['assets/fox.glb?v=97','fox-model.js?v=97','fox-ui.js?v=97','assets/shark.glb?v=102','shark-model.js?v=102','assets/home/shark-v102.png','assets/orca.glb?v=103','assets/fox.glb?v=103','index.html','','?parent=1','assets/everyday/a-apple.png','assets/everyday/a-apple.png?x=1','https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',...paths];
  h.ctx.caches={keys:async()=>[CACHE_NAME()],delete:async()=>{},open:async()=>({keys:async()=>keys.map(k=>({url:h.key(k)})),delete:async r=>{deleted.push(r.url);return true;}})};
  function CACHE_NAME(){return vm.runInContext('CACHE',h.ctx);}
  h.ctx.self.clients={claim:async()=>{}};let work;h.events.activate({waitUntil:p=>work=p});await work;
- assert.deepEqual(deleted.sort(),[h.key('assets/fox.glb?v=97'),h.key('fox-model.js?v=97'),h.key('fox-ui.js?v=97')].sort());
- assert.ok(paths.some(p=>/^\.\/assets\/shark\.glb\?v=\d+$/.test(p))&&paths.some(p=>/^\.\/shark-model\.js\?v=\d+$/.test(p)),'the shark model and its loader are saved for offline use');
- assert.ok(!paths.some(p=>/fox\.glb|fox-model|fox-v80/.test(p)),'the retired fox files are no longer saved');
+ assert.deepEqual(deleted.sort(),['assets/fox.glb?v=97','fox-model.js?v=97','fox-ui.js?v=97','assets/shark.glb?v=102','shark-model.js?v=102','assets/home/shark-v102.png'].map(h.key).sort(),'old copies and the retired shark go; saved buddies stay');
+ for(const f of ['buddies.js','fox-model.js','sea-model.js','fox-ui.js'])assert.ok(paths.some(p=>p.startsWith('./'+f+'?v=')),f+' is saved for offline use');
+ assert.ok(!paths.some(p=>/shark/.test(p)),'the retired shark files are no longer saved');
+ assert.ok(!paths.some(p=>/\.glb/.test(p)),'no 3D model is downloaded at install');
+});
+test('a 3D buddy is saved the first time it is opened, then works offline',async()=>{
+ const h=harness(),lazy=vm.runInContext('LAZY',h.ctx);
+ assert.deepEqual(Array.from(lazy,p=>p.replace(/\?v=\d+$/,'')).sort(),['./assets/fox.glb','./assets/orca.glb','./assets/orca2.glb']);
+ assert.equal(await (await h.request('assets/orca.glb?v=103')).text(),'downloaded');
+ h.ctx.fetch=()=>assert.fail('a saved buddy waited for the network');
+ assert.equal(await (await h.request('assets/orca.glb?v=103')).text(),'downloaded');
 });

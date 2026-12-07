@@ -19,3 +19,17 @@
 .fox-zzz{position:absolute;right:4px;top:-6px;font-size:32px;animation:foxzzz 2.4s ease-in-out infinite}
 @keyframes foxzzz{50%{transform:translateY(-8px) scale(1.1)}}
 @media(prefers-reduced-motion:reduce){.fox-zzz{animation:none}}
+/* Choosing a buddy (v103): three big pictures, spoken; and the small switch button in the corner of the den */
+.adventure-dialog.buddy-pick{max-width:640px}
+.buddy-pick h2{margin:6px 64px 14px}
+.buddy-choices{display:flex;justify-content:center;gap:12px;margin:6px 0 16px}
+.adventure-dialog .btn.buddy-choice{position:relative;flex:1 1 0;min-width:0;max-width:190px;aspect-ratio:1.1;padding:0;border-radius:24px;background:#fff!important;border:2px solid #d6e2d9!important;border-bottom-width:6px!important;box-shadow:0 3px 0 #dbe5dd!important;overflow:hidden;touch-action:manipulation}
+.buddy-choice img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;pointer-events:none}
+.adventure-dialog .btn.buddy-choice.now{border-color:#3CC7B4!important;background:#effaf7!important}
+.adventure-dialog .btn.buddy-choice.picked{border-color:#F2B84B!important;background:#fff6e3!important;animation:buddy-pop .7s ease-out}
+@keyframes buddy-pop{35%{transform:scale(1.12) rotate(-3deg)}70%{transform:scale(.98) rotate(1deg)}}
+.buddy-pick .focus-home{display:flex;margin:0 auto}
+.fox-stage .btn.buddy-swap{position:absolute;top:10px;right:10px;z-index:3;display:flex;align-items:center;gap:0;min-height:0;padding:5px 8px;border-radius:20px;background:#ffffffde;border:2px solid #fff;box-shadow:0 2px 8px #0003}
+.buddy-swap img{width:38px;height:30px;object-fit:contain;margin:0 -2px;pointer-events:none}
+@media(max-width:520px){.buddy-choices{gap:8px}.adventure-dialog .btn.buddy-choice{border-radius:18px;padding:5px}.buddy-swap img{width:30px;height:24px}}
+@media(prefers-reduced-motion:reduce){.adventure-dialog .btn.buddy-choice.picked{animation:none}}

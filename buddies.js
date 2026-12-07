@@ -1,0 +1,35 @@
+/* Jonah's buddies: the animals he can choose as his focus buddy. Pure data, no screen code.
+   The den (fox-ui.js), the focus coaching (focus-ui.js) and the home button all read the chosen one from here.
+   Each buddy is named "Buddy" unless a grown-up renames him; only the animal changes. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.PokeBuddies=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+/* Nine tricks each, one per learning milestone, in the order they are learned. */
+const FOX_TRICKS=[{clip:'Fox_Sit_Yes',name:'Nod'},{clip:'Fox_Sit_Idle_Break',name:'Look around'},{clip:'Fox_Sit_No',name:'Shake head'},{clip:'Fox_Jump_Pivot_InPlace',name:'Spin jump'},{clip:'Fox_Walk_InPlace',name:'Walk'},{clip:'Fox_Attack_Tail',name:'Tail swish'},{clip:'Fox_Run_InPlace',name:'Run'},{clip:'Fox_Attack_Paws',name:'Pounce'},{clip:'Fox_Somersault_InPlace',name:'Somersault'}];
+const ORCA_TRICKS=[{clip:'Buddy_Nod',name:'Nod'},{clip:'Buddy_LookAround',name:'Look around'},{clip:'Buddy_Shake',name:'Shake head'},{clip:'Buddy_Spin',name:'Barrel roll'},{clip:'Buddy_Dash',name:'Zoom'},{clip:'Buddy_TailWave',name:'Tail wave'},{clip:'Buddy_Chomp',name:'Chomp'},{clip:'Buddy_Flip',name:'Back flip'},{clip:'Buddy_Dance',name:'Orca dance'}];
+/* Shop and focus treats keep their saved ids; only how they look changes with the animal. */
+const SEA_LOOK={berries:{emoji:'🦐',label:'Shrimp'},onigiri:{emoji:'🦑',label:'Squid'}};
+const FOX_LOOK={berries:{emoji:'🫐',label:'Berries'},onigiri:{emoji:'🍙',label:'Rice ball'},shrimp:{emoji:'🫐',label:'Berries'},squid:{emoji:'🍙',label:'Rice ball'}};
+const ORCA={world:'sea',go:'swim',going:'swimming',slow:'Slow fins!',sounds:['Splash!','Chomp chomp!'],says:'Orca says',tail:'an orca tail',
+ cur:{emoji:'🐚',one:'shell',many:'shells'},tricks:ORCA_TRICKS,clips:{idle:'Buddy_Idle',nap:'Buddy_Swim',treat:'Buddy_Chomp',ball:'Buddy_Flip',bubbles:'Buddy_Spin'},look:SEA_LOOK};
+const LIST=[
+ {id:'fox',noun:'fox',name:'the fox',world:'forest',go:'run',going:'running',slow:'Slow paws!',sounds:['Yip yip!'],says:'Fox says',tail:'a fox tail',
+  cur:{emoji:'🍃',one:'leaf',many:'leaves'},tricks:FOX_TRICKS,clips:{idle:'Fox_Idle',nap:'Fox_Sit2_Idle',treat:'Fox_Sit_Yes',ball:'Fox_Somersault_InPlace',bubbles:'Fox_Jump_Pivot_InPlace'},look:FOX_LOOK,
+  model:'assets/fox.glb?v=103',loader:'fox',pic:'assets/home/fox-v103.png',shut:'assets/home/fox-shut-v103.png',open:'assets/home/fox-open-v103.png',
+  credit:{title:'Fox',by:'pxltiger',url:'https://sketchfab.com/3d-models/fox-39f97fe58f0b47ce80b6e02814001dd7',changed:'used as made, with its own animations; things to wear added'}},
+ {id:'orca',noun:'orca',name:'the orca',...ORCA,model:'assets/orca.glb?v=103',loader:'sea',length:2.2,
+  pic:'assets/home/orca-v103.png',shut:'assets/home/orca-shut-v103.png',open:'assets/home/orca-open-v103.png',
+  credit:{title:'Killer Whale',by:'Trouvaille',url:'https://skfb.ly/6SI7C',changed:'made smoother, with clean white patches, and given eyes, a skeleton, an opening mouth with teeth, tricks and things to wear'}},
+ {id:'orca2',noun:'orca',name:'the big orca',...ORCA,model:'assets/orca2.glb?v=103',loader:'sea',length:2.45,
+  pic:'assets/home/orca2-v103.png',shut:'assets/home/orca2-shut-v103.png',open:'assets/home/orca2-open-v103.png',
+  credit:{title:'Low poly Killer Whale (Orca)',by:'ButterStudio',url:'https://skfb.ly/o9NtU',changed:'made lighter, and given eyes, a skeleton, an opening mouth with teeth, tricks and things to wear'}}
+];
+const DEFAULT='orca';
+const ids=LIST.map(b=>b.id);
+const chosen=id=>ids.includes(id);
+function get(id){return LIST.find(b=>b.id===id)||LIST.find(b=>b.id===DEFAULT);}
+/* A shop item or focus treat as this buddy shows it. */
+function look(b,item){const l=item&&b.look[item.id];return l?{...item,...l}:item;}
+/* Spoken when the chooser opens: "The fox, the orca, or the big orca?" */
+function choices(){const n=LIST.map(b=>b.name);return n.slice(0,-1).join(', ')+', or '+n[n.length-1];}
+return {LIST,DEFAULT,ids,chosen,get,look,choices};
+});

@@ -45,15 +45,15 @@ function merge(a,b){
   for(const r of [...(a.rounds||[]),...(b.rounds||[])])if(r&&Number.isFinite(r.at))seen.set(r.at,r);
   return {v:1,step:clampStep(newer.step),ok:newer.ok|0,miss:newer.miss|0,rounds:[...seen.values()].sort((x,y)=>x.at-y.at).slice(-60),updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)};
 }
-/* Short "Shark says" movement break between rounds: listening, moving and one trick where he must stay still. */
-const MOVES=['jump three times','touch your toes','stand on one foot','reach up high like a tall tree','wiggle like a shark tail','march on the spot','clap two times','spin around once'];
+/* Short "Fox says" / "Orca says" movement break between rounds: listening, moving and one trick where he must stay still. */
+const MOVES=['jump three times','touch your toes','stand on one foot','reach up high like a tall tree','wiggle like TAIL','march on the spot','clap two times','spin around once'];
 const TRICKS=['wave your hands','touch your nose','hop like a bunny'];
-function moveBreak(rnd=Math.random){
-  const pool=MOVES.slice(),pick=()=>pool.splice(Math.floor(rnd()*pool.length),1)[0];
+function moveBreak(rnd=Math.random,who={says:'Buddy says',tail:'a fish tail'}){
+  const pool=MOVES.map(m=>m.replace('TAIL',who.tail)),pick=()=>pool.splice(Math.floor(rnd()*pool.length),1)[0];
   const say=[pick(),pick()],trick=TRICKS[Math.floor(rnd()*TRICKS.length)];
-  return [{text:'Shark says: '+say[0]+'!',fox:true},{text:'Shark says: '+say[1]+'!',fox:true},{text:trick[0].toUpperCase()+trick.slice(1)+'!',fox:false},{text:'Shark says: sit down and take one big breath.',fox:true}];
+  return [{text:who.says+': '+say[0]+'!',fox:true},{text:who.says+': '+say[1]+'!',fox:true},{text:trick[0].toUpperCase()+trick.slice(1)+'!',fox:false},{text:who.says+': sit down and take one big breath.',fox:true}];
 }
-/* Buddy the shark is the goal at the end of every path: Jonah picks his treat before a round. */
+/* Buddy's treat is the goal at the end of every path (the fox sees berries and a rice ball in place of shrimp and squid): Jonah picks his treat before a round. */
 const TREATS=[{id:'fish',emoji:'🐟',label:'Fish'},{id:'shrimp',emoji:'🦐',label:'Shrimp'},{id:'squid',emoji:'🦑',label:'Squid'},{id:'cake',emoji:'🍰',label:'Cake'}];
 const treat=id=>TREATS.find(t=>t.id===id)||TREATS[0];
 /* A focused round also earns Buddy shells: this rewards staying with the task, not right answers. */

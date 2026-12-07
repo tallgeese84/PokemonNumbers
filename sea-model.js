@@ -1,11 +1,12 @@
-/* Buddy the shark: a great white ("Shark low poly" by Agher, free on Fab/Sketchfab, chosen by Jonah's dad), slimmed and rigged for this app by
-   tools/shark/rig_great_white.py → assets/shark.glb: a bone chain, a lower jaw that opens (morph target "mouthOpen")
-   and its animations (Shark_Idle, Shark_Swim and nine tricks). Things to wear are fixed to the head and body bones.
-   Positions below are in the model's own units: nose at z = 1, tail tip at z = -1.25, y up. */
-function loadSharkModel(THREE,url){
+/* Buddy as a sea animal: the two orcas Jonah's dad chose ("Killer Whale" by Trouvaille and "Low poly Killer Whale
+   (Orca)" by ButterStudio, both CC BY 4.0 on Sketchfab), rigged for this app by tools/orca/rig_orca.py → assets/orca.glb
+   and assets/orca2.glb: a bone chain, a lower jaw that opens (morph target "mouthOpen") and their animations
+   (Buddy_Idle, Buddy_Swim and nine tricks). Things to wear are fixed to the head and body bones where the builder
+   measured them (asset.extras.anchors). Positions are in the model's own units: nose at z = 1, tail tip at z = -1.25, y up. */
+function loadSeaModel(THREE,url,opts){
  'use strict';
  return new Promise((resolve,reject)=>new THREE.GLTFLoader().load(url,gltf=>{
-  const LENGTH=2.3;                                     // nose to tail tip in scene units (a slender great white)
+  const LENGTH=(opts&&opts.length)||2.3;                // nose to tail tip in scene units
   const root=new THREE.Group(),inner=gltf.scene;root.add(inner);
   const jaw=[];   // the skin and the inner cheeks share the one jaw morph
   inner.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=true;}if(o.isSkinnedMesh&&o.morphTargetInfluences)jaw.push(o);
@@ -20,7 +21,7 @@ function loadSharkModel(THREE,url){
   /* ---- animations ---- */
   const mixer=new THREE.AnimationMixer(inner);const clips=Object.fromEntries(gltf.animations.map(c=>[c.name,c]));
   const act=n=>clips[n]?mixer.clipAction(clips[n]):null;
-  const idle=act('Shark_Idle');idle.play();let current=idle;
+  const idle=act(Object.keys(clips).find(n=>/_Idle$/.test(n)));idle.play();let current=idle;
   function play(name,{once=true,fade=.25}={}){const a=act(name);if(!a||a===current)return;a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;
    current.crossFadeTo(a,fade,false);a.play();current=a;
    if(once){const back=e=>{if(e.action!==a)return;mixer.removeEventListener('finished',back);if(current===a){idle.reset().play();a.crossFadeTo(idle,.35,false);current=idle;}};mixer.addEventListener('finished',back);}}
@@ -48,4 +49,4 @@ function loadSharkModel(THREE,url){
   resolve({root,parts:{acc,head:bones.Head,jaw},play,update,mouth,mixer,clips:Object.keys(clips),scale:s});
  },undefined,reject));
 }
-if(typeof module==='object'&&module.exports)module.exports={loadSharkModel};
+if(typeof module==='object'&&module.exports)module.exports={loadSeaModel};

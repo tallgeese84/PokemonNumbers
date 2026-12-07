@@ -58,9 +58,11 @@ test('two devices merge: newer ladder position wins and rounds from both are kep
   assert.deepEqual(F.merge(null,undefined),{...F.fresh(),v:1});
 });
 test('the movement break has listening, moving and exactly one stay-still trick',()=>{
-  for(let i=0;i<50;i++){const b=F.moveBreak();assert.equal(b.length,4);assert.equal(b.filter(x=>!x.fox).length,1);
-    assert.ok(b.filter(x=>x.fox).every(x=>x.text.startsWith('Shark says')));assert.ok(!b.find(x=>!x.fox).text.includes('Shark says'));
-    assert.notEqual(b[0].text,b[1].text);}
+  for(const who of [{says:'Fox says',tail:'a fox tail'},{says:'Orca says',tail:'an orca tail'}])
+  for(let i=0;i<50;i++){const b=F.moveBreak(Math.random,who);assert.equal(b.length,4);assert.equal(b.filter(x=>!x.fox).length,1);
+    assert.ok(b.filter(x=>x.fox).every(x=>x.text.startsWith(who.says)),'the chosen buddy gives the moves');assert.ok(!b.find(x=>!x.fox).text.includes(' says'));
+    assert.ok(b.every(x=>!/TAIL|[Ss]hark/.test(x.text)));assert.notEqual(b[0].text,b[1].text);}
+  assert.ok(F.moveBreak().every(x=>!x.fox||x.text.startsWith('Buddy says')));
 });
 
 /* ---------- keeping the screen awake ---------- */
