@@ -1,3 +1,7 @@
+# v109 Feeding
+
+- Browser (software WebGL): six feeds in a row each for the orca, shark and fox all eaten in 0.5 to 3 seconds (v107: none in 15 seconds); four feeds each for the hammerhead and shark eaten in 0.5 to 2.5 seconds; the ball still gets 4 kicks from the hammerhead, shark and fox; pictures show the shark's nose at the food and the fox at his bowl; 239 Node tests pass; no page errors.
+
 # v108 3D safety switch on Android
 
 - 239 Node tests pass (new: the old stuck marker is ignored; backgrounding is not a crash; one crash tries 3D again; two in a row make a picture day; a day later 3D is tried again; graphics taken back never make a picture day; the size line is live code). Browser (software WebGL): old v1 marker → 3D on the home screen; one stale start → 3D; two → pictures, the Grown-ups panel explains and Try 3D again brings 3D back at once; picture from 21 h ago → 3D; going to the background while starting leaves no crash marker; graphics taken back → Buddy holds his last frame, and after restore (or a new surface when not restored) the tank draws again with shadows; home-screen framing of the fox and orca matches v107; a fully grown shark and fox fit their homes; no page errors.

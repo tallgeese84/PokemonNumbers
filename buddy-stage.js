@@ -160,6 +160,7 @@ function createBuddyStage(opt){
  function wander(){const B=world0().bounds,side=ag.pos.x>0?-1:1;setTarget(side*rnd(.6,B.x[1]),rnd(B.y[0],B.y[1]),rnd(B.z[0],B.z[1]));ag.state='wander';ag.run=false;}
  function come(after,keep=false){const f=world0().front;setTarget(f[0]+rnd(-.3,.3),f[1],f[2]);ag.state='come';ag.after=after||null;ag.keep=keep;ag.run=false;if(ag.asleep)wake(true);}
  function clip(name,t){if(!model||!name)return;model.play(name,{once:true,fade:.2});ag.busy=t+((model.dur&&model.dur[name])||1.5)*1000-200;}
+ function headTo(p){const a=ag.pos,b=nose(),ab=new THREE.Vector3().subVectors(b,a),k=clamp(new THREE.Vector3().subVectors(p,a).dot(ab)/Math.max(ab.lengthSq(),1e-6),0,1);return a.clone().addScaledVector(ab,k).distanceTo(p);}
  function nose(){const b=model?model.nose*root.scale.x:1;return new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch)).multiplyScalar(b*.85).add(ag.pos);}
  function faceCam(){const c=camera.position,side=opt.buddy().world==='sea'?1.05:.6;return Math.atan2(c.x-ag.pos.x,c.z-ag.pos.z)+(ag.pos.x>0?-side:side);}   // three-quarter view, so Jonah sees his whole body
  function sleepNow(own){ag.state='sleep';const n=world0().nest;setTarget(n[0],n[1],n[2]);ag.run=false;ag.own=!!own;}
@@ -171,9 +172,13 @@ function createBuddyStage(opt){
   // what he is doing
   if(ag.state==='eat'&&ag.food){const fp=ag.food.sprite.position;ag.target.set(fp.x,sea?fp.y:0,fp.z);if(!sea){const d=new THREE.Vector3().subVectors(ag.pos,fp).setY(0).normalize();ag.target.set(fp.x+d.x*.75*root.scale.x,0,fp.z+d.z*.75*root.scale.x);}}
   if(ag.state==='chase'&&W.ball&&W.ball.visible){const bp=W.ball.position;ag.target.set(bp.x,sea?bp.y:0,bp.z);}
-  const to=new THREE.Vector3().subVectors(ag.target,ag.pos);if(!sea)to.y=0;const dist=to.length();
+  // v109: in the tank, food and the ball are steered for with his nose, not his middle: before, he stopped a little short or
+  // circled round the food and never ate
+  const goal=sea&&ag.state==='eat'&&ag.food?ag.food.sprite.position:sea&&ag.state==='chase'&&W.ball&&W.ball.visible?W.ball.position:null;
+  const to=goal?new THREE.Vector3().subVectors(goal,nose()):new THREE.Vector3().subVectors(ag.target,ag.pos);if(!sea)to.y=0;const dist=to.length();
   const reach=ag.state==='chase'||ag.state==='eat'?Math.max(.35,(model?model.nose*root.scale.x:1)*.9):.32;
-  const arrived=dist<reach;
+  const head=goal?headTo(goal):Infinity;   // how far the food is from his head (anywhere from his middle to his nose)
+  const arrived=goal?(dist<.4||(ag.state==='eat'&&head<.45)):dist<reach;
   if(ag.state==='wander'&&arrived){ag.state='pause';ag.hold=now+rnd(1500,4000);}
   else if(ag.state==='pause'&&now>ag.hold){
    const e=opt.needs().energy,night=W.phase==='night';
@@ -184,7 +189,8 @@ function createBuddyStage(opt){
   else if(ag.state==='pose'){ag.face=faceCam();if(now>ag.hold&&!ag.keep)wander();}
   else if(ag.state==='eat'){
    const n=nose(),fp=ag.food&&ag.food.sprite.position;
-   if(fp&&n.distanceTo(sea?fp:new THREE.Vector3(fp.x,n.y,fp.z))<(sea?.5:.9)&&now>ag.busy){clip(M.eat,now);const fd=ag.food;ag.food=null;
+   const near=sea&&fp?Math.min(n.distanceTo(fp),headTo(fp)+.05):fp?n.distanceTo(new THREE.Vector3(fp.x,n.y,fp.z)):9,long=now-(ag.eatAt||now)>10000;   // after 10 s, close enough is close enough
+   if(fp&&(near<(sea?.5:.9)||(long&&near<(sea?1.1:1.3)))&&now>ag.busy){clip(M.eat,now);const fd=ag.food;ag.food=null;
     setTimeout(()=>{world&&world.group.remove(fd.sprite);dispose(fd.sprite);emit(fd.kind,fd);},500);ag.state='pose';ag.hold=now+3000;ag.face=faceCam();}}
   else if(ag.state==='chase'){
    if(!W.ball.visible){wander();}
@@ -195,13 +201,17 @@ function createBuddyStage(opt){
   if(ag.asleep&&now-ag.napTick>2500){ag.napTick=now;emit('nap',{own:ag.own});}
   // moving: nose first, turning at an animal's pace, slowing to arrive; the orca banks and climbs, the fox stays on the ground
   const moving=['wander','come','eat','chase','sleep'].includes(ag.state)&&!arrived&&!ag.asleep&&now>ag.busy-300;
-  const want=moving?(ag.run?M.speed.run:M.speed.walk)*clamp(dist/.9,.3,1):0;
+  const off=Math.abs(wrap(Math.atan2(to.x,to.z)-ag.yaw)),aim=goal&&Math.hypot(to.x,to.z)>.25?clamp(1-off/2.2,.15,1):1;   // food beside or behind: turn round slowly
+  const want=moving?(ag.run?M.speed.run:M.speed.walk)*clamp(dist/.9,.3,1)*aim:0;
   ag.speed+=(want-ag.speed)*Math.min(1,dt*(want>ag.speed?1.6:3));
-  let wantYaw=ag.yaw;if(moving&&dist>.05)wantYaw=Math.atan2(to.x,to.z);else if(ag.face!==null)wantYaw=ag.face;
+  const horiz=Math.hypot(to.x,to.z),dive=!!goal;   // going for food or the ball: he may dive or climb steeply, not circle round it
+  let wantYaw=ag.yaw;if(moving&&dist>.05){if(!(dive&&horiz<.25))wantYaw=Math.atan2(to.x,to.z);}
+  else if(ag.state==='eat'&&ag.food){const fp=ag.food.sprite.position;wantYaw=Math.atan2(fp.x-ag.pos.x,fp.z-ag.pos.z);}   // at the bowl: turn to it (v109)
+  else if(ag.face!==null)wantYaw=ag.face;
   const dy=wrap(wantYaw-ag.yaw),turn=clamp(dy,-M.turn*dt,M.turn*dt);ag.yaw=wrap(ag.yaw+turn);
   if(Math.abs(dy)>1.3&&!sea)ag.speed*=Math.pow(.25,dt);
-  const horiz=Math.hypot(to.x,to.z),wantPitch=sea&&moving?clamp(-Math.atan2(to.y,Math.max(horiz,.3)),-.4,.4):0;
-  ag.pitch+=(wantPitch-ag.pitch)*Math.min(1,dt*1.5);
+  const wantPitch=sea&&moving?(dive?clamp(-Math.atan2(to.y,horiz),-1.1,1.1):clamp(-Math.atan2(to.y,Math.max(horiz,.3)),-.4,.4)):0;
+  ag.pitch+=(wantPitch-ag.pitch)*Math.min(1,dt*(dive?2.5:1.5));
   ag.roll+=((sea?clamp(-turn/Math.max(dt,1e-3)*.28,-.45,.45):0)-ag.roll)*Math.min(1,dt*2.5);
   const fwd=new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch));
   ag.pos.addScaledVector(fwd,ag.speed*dt);if(!sea)ag.pos.y=0;
@@ -280,7 +290,7 @@ function createBuddyStage(opt){
  /* ---------- care: each starts something he does; fox-ui.js keeps score through the events ---------- */
  function feed(emoji,kind='eat'){if(!world||view!=='den')return false;if(ag.food){world.group.remove(ag.food.sprite);ag.food=null;}const W=world,p=W.foodAt(),sp=W.emojiSprite(emoji,W.sea?.42:.36);sp.position.set(...p);W.group.add(sp);
   if(W.sea){const y0=p[1],t0=performance.now();sprites.push({obj:sp,parent:W.group,t0,dur:6e4,step:(k,o)=>{const s=(performance.now()-t0)/1000;o.position.y=Math.max(.9,y0-s*.32);o.position.x=p[0]+Math.sin(s*2)*.12;}});}
-  if(ag.asleep)wake(true);ag.food={sprite:sp,kind};ag.state='eat';ag.run=true;ag.keep=false;return true;}
+  if(ag.asleep)wake(true);ag.food={sprite:sp,kind};ag.eatAt=performance.now();ag.face=null;ag.state='eat';ag.run=true;ag.keep=false;return true;}
  function play(){if(!world||view!=='den')return false;if(ag.asleep)wake(true);world.throwBall();ag.kicks=0;ag.kickAt=0;ag.state='chase';ag.run=true;ag.keep=false;return true;}
  function bath(){if(view!=='den')return false;come(null,true);return true;}
  function bathDone(){ag.keep=false;ag.hold=performance.now()+2500;clip(opt.buddy().move.shake,performance.now());hearts(8,['✨','⭐','✨']);}

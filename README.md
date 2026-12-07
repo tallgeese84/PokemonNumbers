@@ -1,3 +1,9 @@
+## v109 · Buddy eats his food again
+
+- **Feeding works for every animal.** In the tank, the hammerhead, shark and orca swam close to the food and stopped just short of it, or circled round it, so they never ate. Now they steer with their nose, dive or climb steeply to food that is sinking, turn slowly when it is beside or behind them, and eat it once it is at their head. In tests each one ate within about 3 seconds (it used to be never).
+- **The fox turns to his bowl.** He used to stop beside it facing the wrong way and wait. This had been wrong since v104.
+- If anything still keeps him from the food for 10 seconds, he eats it anyway when it is close.
+
 ## v108 · Buddy stays in 3D on Android tablets
 
 - **The 3D safety switch no longer gets stuck.** It was added for iPads, which can close the app if 3D uses too much memory: if the app closed while Buddy's 3D was starting, Buddy became a flat picture from then on. On Jonah's Android tablet it tripped by mistake (the tablet closes apps in the background, and can take graphics memory back), so Buddy stayed a picture. Now only time on screen counts, it takes two crashes in a row, a picture day ends and 3D is tried again the next day, and the old stuck setting is cleared, so Buddy comes back in 3D after this update.
