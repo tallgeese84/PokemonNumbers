@@ -1,3 +1,7 @@
+## v106 · The little fish keep out of Buddy's way
+
+- The small fish in the tank are Buddy's tankmates, never his food: when he swims close they dart away (their tails beat faster), then calm down and drift back to their loop. Buddy still only eats the food Jonah gives him.
+
 ## v105 · A hammerhead and a great white join the fox and the orca
 
 - **Four buddies to choose from:** the fox, the orca, **the hammerhead** (“Model 73A - Great Hammerhead Shark” by DigitalLife3D, CC BY-NC 4.0) and **the shark** (“Realistic Shark” by MotionStreamStudios, CC BY 4.0), both chosen by Jonah's dad and credited in Grown-ups › Jonah's buddy. The big orca is retired; if Jonah had picked it, he keeps the orca.

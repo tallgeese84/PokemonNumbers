@@ -18,6 +18,8 @@ function createBuddyWorld(THREE,kind){
  const nest=sea?[1.0,1.05,-1.1]:[-1.95,0,-1.45];  // where he naps
 
  /* ---------- the water tank ---------- */
+ let buddy=null;   // where Buddy's body is (nose, tail, and how close is too close), so the little fish can keep out of his way
+ const setBuddy=(nose,tail,r)=>{buddy={nose,tail,r};};
  let caustic=null,surface=null,fish=[],weeds=[],bubbles=[];
  if(sea){
   const W=6.6,H=4.0,D=4.4,z0=-2.8,z1=1.6;
@@ -86,8 +88,19 @@ function createBuddyWorld(THREE,kind){
    const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.13,3),bm);tail.rotation.x=Math.PI/2;tail.position.z=-.2;f.add(tail);
    const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),mat(0x111111));eye.position.set(.05,.03,.1);f.add(eye);const eye2=eye.clone();eye2.position.x=-.05;f.add(eye2);
    group.add(f);fish.push({f,tail,r:rnd(1.2,2.3),cy:rnd(1,3.3),cz:rnd(-2.2,-1.6),sp:rnd(.25,.45)*(i%2?1:-1),ph:i*.9,bob:rnd(.1,.3)});}
-  anim.push(t=>{for(const q of fish){const a=t*q.sp+q.ph,x=Math.cos(a)*q.r,z=q.cz+Math.sin(a)*.35,y=q.cy+Math.sin(t*.7+q.ph)*q.bob;
-   q.f.position.set(x,y,z);const dx=-Math.sin(a)*q.sp,dz=Math.cos(a)*q.sp*.35;q.f.rotation.y=Math.atan2(dx,dz);q.tail.rotation.y=Math.sin(t*12+q.ph)*.5;}});
+  // They are Buddy's tankmates, never his food: when he swims close they dart away, then calm down and drift back to their loop.
+  const seg=new THREE.Vector3(),rel=new THREE.Vector3(),away=new THREE.Vector3(),p=new THREE.Vector3();
+  anim.push((t,dt)=>{for(const q of fish){const a=t*q.sp+q.ph,bx=Math.cos(a)*q.r,bz=q.cz+Math.sin(a)*.35,by=q.cy+Math.sin(t*.7+q.ph)*q.bob;
+   if(!q.off){q.off=new THREE.Vector3();q.prev=new THREE.Vector3(bx,by,bz);q.yaw=0;q.fear=0;}
+   p.set(bx,by,bz).add(q.off);let near=false;
+   if(buddy){seg.subVectors(buddy.nose,buddy.tail);const k=Math.max(0,Math.min(1,rel.subVectors(p,buddy.tail).dot(seg)/Math.max(1e-6,seg.lengthSq())));
+    away.copy(buddy.tail).addScaledVector(seg,k);away.subVectors(p,away);const d=away.length();
+    if(d<buddy.r){near=true;if(d<1e-4)away.set(0,1,0);away.normalize();q.off.addScaledVector(away,(2.4+3*(buddy.r-d))*dt);}}
+   if(!near)q.off.multiplyScalar(Math.exp(-dt*.6));q.fear=near?1:Math.max(0,q.fear-dt*.7);
+   p.set(bx,by,bz).add(q.off);p.x=Math.max(-3,Math.min(3,p.x));p.y=Math.max(.45,Math.min(H-.3,p.y));p.z=Math.max(-2.6,Math.min(1.2,p.z));q.off.set(p.x-bx,p.y-by,p.z-bz);
+   q.f.position.copy(p);rel.subVectors(p,q.prev);
+   if(rel.lengthSq()>1e-8){const want=Math.atan2(rel.x,rel.z);q.yaw+=Math.atan2(Math.sin(want-q.yaw),Math.cos(want-q.yaw))*Math.min(1,dt*(6+10*q.fear));}
+   q.f.rotation.y=q.yaw;q.prev.copy(p);q.tail.rotation.y=Math.sin(t*(12+16*q.fear)+q.ph)*.5;}});
  }
 
  /* ---------- the forest clearing ---------- */
@@ -161,7 +174,7 @@ function createBuddyWorld(THREE,kind){
  }
  function update(t,dt){for(const f of anim)f(t,dt);}
  function dispose(){group.traverse(n=>{if(n.geometry)n.geometry.dispose();(Array.isArray(n.material)?n.material:n.material?[n.material]:[]).forEach(m=>{Object.values(m).forEach(v=>{if(v&&v.isTexture)v.dispose();});m.dispose();});});}
- return {kind,group,bounds:B,cam,front,nest,update,light,phaseFor,get phase(){return phaseNow;},dispose,
+ return {kind,group,bounds:B,cam,front,nest,update,light,setBuddy,_fish:()=>fish,phaseFor,get phase(){return phaseNow;},dispose,
   sea,ball,throwBall,kickBall,foodAt,emojiSprite,
   backdrop:sea?(PH.day.bg):null};
 }

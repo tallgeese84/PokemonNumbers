@@ -179,6 +179,7 @@ function createBuddyStage(opt){
   ag.pos.addScaledVector(fwd,ag.speed*dt);if(!sea)ag.pos.y=0;
   const B=W.bounds,m=.6;ag.pos.x=clamp(ag.pos.x,B.x[0]-m,B.x[1]+m);ag.pos.z=clamp(ag.pos.z,B.z[0]-m,B.z[1]+m);if(sea)ag.pos.y=clamp(ag.pos.y,B.y[0]-.3,B.y[1]+.3);
   root.position.copy(ag.pos);root.rotation.set(ag.pitch,ag.yaw,ag.roll,'YXZ');
+  if(sea&&world&&model){const h=model.nose*root.scale.x;world.setBuddy(ag.pos.clone().addScaledVector(fwd,h),ag.pos.clone().addScaledVector(fwd,-h),Math.max(.55,h*.42));}   // the little fish keep clear of him
   // which animation: asleep, moving (tail beats and steps follow his speed) or standing
   if(now>ag.busy){
    if(ag.asleep)model.play(M.sleep,{once:false,fade:.6});

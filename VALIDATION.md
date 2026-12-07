@@ -1,3 +1,7 @@
+# v106 Fish keep clear
+
+- 237 Node tests and the sittings flow pass. Browser: steering the shark into the school of fish moved them up to about 1.2 units away from his body, then they returned to their loops; no page errors.
+
 # v105 Hammerhead and great white
 
 - 237 Node tests pass. Updated: every buddy's tricks and care clips exist (the sharks' own swim, head, jaw and body bones are in their files; their tricks come from rigged-model.js); four animals with pictures, words and credits, including the hammerhead's NC licence; a saved big orca opens as the orca; the cache saves the new loader and pictures and the two shark models on first use, and still clears the retired v100–v102 shark files.
