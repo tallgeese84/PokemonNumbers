@@ -1,8 +1,8 @@
 """Rig the great white shark for Jonah's app: a bone chain, a lower jaw that opens (morph target) and the
 same eleven animations as before (Shark_Idle, Shark_Swim and nine tricks).
 
-Source: the free Sketchfab download "shark_low_poly_gltf.zip" chosen by Jonah's dad (130,640 triangles,
-no skeleton). It is first slimmed with meshoptimizer's gltfpack, which keeps the look:
+Source: "Shark low poly" by Agher, free on Fab/Sketchfab (https://www.fab.com/listings/6b300cce-72fc-4951-a4c2-38057920e805),
+chosen by Jonah's dad (130,640 triangles, no skeleton). It is first slimmed with meshoptimizer's gltfpack, which keeps the look:
     npx gltfpack -i scene.gltf -o shark_lod.glb -si 0.2 -noq -kn -km
 then:
     python3 rig_great_white.py shark_lod.glb ../../assets/shark.glb
@@ -283,7 +283,7 @@ for c in CLIPS:
     chan(c['mouth'].astype(np.float32), mesh_nodes[0], 'weights', 'SCALAR')
     anims.append({'name': c['name'], 'samplers': samplers, 'channels': channels})
 gltf = {'asset': {'version': '2.0', 'generator': 'PokeMath great white rig (tools/shark/rig_great_white.py)',
-                  'copyright': 'Great white shark model downloaded free from Sketchfab; skeleton, opening jaw and animations added for Jonah\'s PokeMath app'},
+                  'copyright': '"Shark low poly" by Agher (fab.com/listings/6b300cce-72fc-4951-a4c2-38057920e805); slimmed, skeleton, opening jaw and animations added for Jonah\'s PokeMath app'},
         'scene': 0, 'scenes': [{'name': 'Shark', 'nodes': [0] + mesh_nodes}], 'nodes': nodes, 'meshes': meshes, 'skins': [skin], 'materials': materials,
         'textures': [{'source': i, 'sampler': 0} for i in range(3)], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}],
         'images': [{'bufferView': v, 'mimeType': 'image/jpeg'} for v in img_views], 'animations': anims, 'accessors': accessors, 'bufferViews': views}

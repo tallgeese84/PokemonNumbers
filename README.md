@@ -1,6 +1,10 @@
+## v100.1 · Credit for the shark
+
+- Grown-ups › Jonah’s shark now credits the model: “Shark low poly” by Agher (free on Fab/Sketchfab, linked), and says what was changed for the app.
+
 ## v100 · Buddy is a great white shark
 
-- **Buddy is now a great white shark**: the free Sketchfab model "shark low poly" chosen by Jonah's dad, slimmed from 130,640 to 26,122 triangles with no visible change (meshoptimizer gltfpack), then given a skeleton, a **lower jaw that opens** and its animations by `tools/shark/rig_great_white.py`. `assets/shark.glb` is 2 MB (the fox was 9 MB).
+- **Buddy is now a great white shark**: “Shark low poly” by Agher (free on Fab/Sketchfab) chosen by Jonah's dad, slimmed from 130,640 to 26,122 triangles with no visible change (meshoptimizer gltfpack), then given a skeleton, a **lower jaw that opens** and its animations by `tools/shark/rig_great_white.py`. `assets/shark.glb` is 2 MB (the fox was 9 MB).
 - **Underwater den:** sunlit water, sand, seaweed, coral and rising bubbles. He floats and bobs gently; drag to turn him, tap to play.
 - **Nine tricks**, earned at the same milestones as before: nod, look around, shake head, barrel roll, zoom, tail wave, chomp, back flip, shark dance. The chomp and the dance open and snap the jaw.
 - **Shells instead of leaves** (same earning and the same saved total). Treats are shrimp, squid, fish and cake (he chomps them); the ball makes him flip, bubbles make him roll. The scarf, bell, flower crown and top hat are refitted to his shape.

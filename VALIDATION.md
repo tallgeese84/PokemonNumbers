@@ -1,3 +1,7 @@
+# v100.1 shark credit
+
+- Credit text and link in Grown-ups › Jonah’s shark; all Node tests pass. The model file is unchanged apart from its built-in credit line.
+
 # v100 great white shark
 
 - 231 Node tests pass, plus the sittings and nightly flow checks. New: every trick and shop action names an animation the shark model has, the head and body bones that things to wear hang on, and the jaw morph; activating the new service worker clears retired fox files and superseded `?v=` copies while keeping Pokémon art, entry pages and current files; "Shark says" movement breaks.

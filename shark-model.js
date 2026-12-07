@@ -1,4 +1,4 @@
-/* Buddy the shark: a great white (free Sketchfab model chosen by Jonah's dad), slimmed and rigged for this app by
+/* Buddy the shark: a great white ("Shark low poly" by Agher, free on Fab/Sketchfab, chosen by Jonah's dad), slimmed and rigged for this app by
    tools/shark/rig_great_white.py → assets/shark.glb: a bone chain, a lower jaw that opens (morph target "mouthOpen")
    and its animations (Shark_Idle, Shark_Swim and nine tricks). Things to wear are fixed to the head and body bones.
    Positions below are in the model's own units: nose at z = 1, tail tip at z = -1.25, y up. */
