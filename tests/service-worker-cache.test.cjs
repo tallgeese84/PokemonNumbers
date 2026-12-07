@@ -50,6 +50,6 @@ test('activating clears retired and superseded app files but keeps art, entry pa
  function CACHE_NAME(){return vm.runInContext('CACHE',h.ctx);}
  h.ctx.self.clients={claim:async()=>{}};let work;h.events.activate({waitUntil:p=>work=p});await work;
  assert.deepEqual(deleted.sort(),[h.key('assets/fox.glb?v=97'),h.key('fox-model.js?v=97'),h.key('fox-ui.js?v=97')].sort());
- assert.ok(paths.includes('./assets/shark.glb?v=100')&&paths.includes('./shark-model.js?v=100'));
+ assert.ok(paths.some(p=>/^\.\/assets\/shark\.glb\?v=\d+$/.test(p))&&paths.some(p=>/^\.\/shark-model\.js\?v=\d+$/.test(p)),'the shark model and its loader are saved for offline use');
  assert.ok(!paths.some(p=>/fox\.glb|fox-model|fox-v80/.test(p)),'the retired fox files are no longer saved');
 });

@@ -1,3 +1,10 @@
+## v102 · A more realistic Buddy with a big toothy grin
+
+- Buddy restyled after the picture Jonah's dad chose: a smooth, sculpted body (one step of Loop subdivision on the skin, ~12,000 triangles), a slate-grey back with subtle mottling, a crisp white belly line that sweeps up under the eye, five carved-looking gill slits, glossy black eyes set in soft sockets that blink, a slightly thicker body and bigger head.
+- A new mouth: a wide grin from below the eye to under the snout with the corners curled up, matte dark red inside (darker towards the throat), and dense rows of white blade-shaped teeth along both lips. The lower teeth drop with the jaw when he chomps; he rests in a small grin. The model's own small, ragged mouth and teeth are gone.
+- Everything is made by `tools/shark/rig_great_white.py` from the downloaded model (see its header); `assets/shark.glb` is 1.1 MB (was 2 MB).
+- Hats, crown, scarf and bell are placed from measurements stored in the model, so they fit the new shape. New home, focus-path and chomp pictures.
+
 ## v101 · Buddy coaches focus
 
 - **Buddy swims the focus path.** He moves one stone per answer towards the treat Jonah picked; after the last answer he chomps it, then the break opens with "Buddy ate the fish!".

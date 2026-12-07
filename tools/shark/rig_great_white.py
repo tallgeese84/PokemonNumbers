@@ -5,7 +5,10 @@ Source: "Shark low poly" by Agher, free on Fab/Sketchfab (https://www.fab.com/li
 chosen by Jonah's dad (130,640 triangles, no skeleton). It is first slimmed with meshoptimizer's gltfpack, which keeps the look:
     npx gltfpack -i scene.gltf -o shark_lod.glb -si 0.2 -noq -kn -km
 then:
-    python3 rig_great_white.py shark_lod.glb ../../assets/shark.glb
+    python3 rig_great_white.py shark_lod.glb ../../assets/shark.glb [--realistic] [--chunky=0.1] [--big-head=0.1]
+By default the skin is repainted in a clean cartoon style (Jonah's dad's reference picture): smooth matte grey back,
+a crisp white belly line that sweeps up under the eye, dark-red mouth, white teeth, glossy black eyes with a shine
+that blink. --realistic keeps the downloaded painting. --chunky thickens the body and --big-head enlarges the head.
 """
 import io, json, math, struct, sys
 import numpy as np
@@ -15,6 +18,10 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+CLEAN = '--realistic' not in sys.argv
+def arg(name, default=0.0): return float(next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--' + name + '=')), default))
+BIG_HEAD, CHUNKY = arg('big-head'), arg('chunky')
+REST_GRIN = 0.12 if CLEAN else 0.0
 def smooth(a, b, x):
     x = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
 
@@ -72,6 +79,48 @@ def components(P, F):
     r = np.concatenate([Fw[:, 0], Fw[:, 1], Fw[:, 2]]); c = np.concatenate([Fw[:, 1], Fw[:, 2], Fw[:, 0]])
     k, lab = connected_components(coo_matrix((np.ones(len(r)), (r, c)), shape=(m, m)), directed=False)
     return lab[inv]
+
+# ------------------------------------------------------------------ a smoother skin (clean style)
+# The downloaded body is only ~2,750 triangles, which shows as lumps up close. One step of Loop subdivision
+# (4x the triangles, positions smoothed on the welded surface, texture coordinates split along their seams)
+# gives a smooth, sculpted-looking body. The model's own teeth are dropped here; new ones are made below.
+def loop_subdivide(P, UV, F, N0):
+    key = np.round(P, 6); uniq, wid = np.unique(key, axis=0, return_inverse=True); wid = wid.ravel(); nW = len(uniq)
+    WP = np.zeros((nW, 3)); np.add.at(WP, wid, P); WP /= np.bincount(wid, minlength=nW)[:, None]
+    WF = wid[F]; E = np.sort(np.concatenate([WF[:, [0, 1]], WF[:, [1, 2]], WF[:, [2, 0]]]), axis=1)
+    opp = np.concatenate([WF[:, 2], WF[:, 0], WF[:, 1]]); ek = E[:, 0] * nW + E[:, 1]
+    uk, einv, ecount = np.unique(ek, return_inverse=True, return_counts=True); ea, eb = uk // nW, uk % nW
+    so = np.zeros((len(uk), 3)); np.add.at(so, einv, WP[opp])
+    inner_e = ecount == 2
+    EP = np.where(inner_e[:, None], 3 / 8 * (WP[ea] + WP[eb]) + 1 / 8 * so, 0.5 * (WP[ea] + WP[eb]))
+    ns = np.zeros_like(WP); val = np.zeros(nW); np.add.at(ns, ea, WP[eb]); np.add.at(ns, eb, WP[ea]); np.add.at(val, ea, 1); np.add.at(val, eb, 1)
+    bs = np.zeros_like(WP); bc = np.zeros(nW); be = ~inner_e
+    np.add.at(bs, ea[be], WP[eb[be]]); np.add.at(bs, eb[be], WP[ea[be]]); np.add.at(bc, ea[be], 1); np.add.at(bc, eb[be], 1)
+    beta = np.where(val > 3, 3 / (8 * np.maximum(val, 1)), 3 / 16)
+    VP = (1 - val * beta)[:, None] * WP + beta[:, None] * ns
+    VP = np.where((bc == 2)[:, None], 0.75 * WP + 0.125 * bs, np.where((bc > 0)[:, None], WP, VP))
+    eid = {int(k): i for i, k in enumerate(uk)}
+    newP = list(VP[wid]); newUV = list(UV); newN0 = list(N0); mid = {}; out = []
+    def m(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in mid:
+            wa, wb = sorted((wid[a], wid[b])); mid[k] = len(newP); newP.append(EP[eid[wa * nW + wb]]); newUV.append((UV[a] + UV[b]) / 2); newN0.append(N0[a] + N0[b])
+        return mid[k]
+    for a, b, c in F:
+        ab, bc_, ca = m(a, b), m(b, c), m(c, a); out += [[a, ab, ca], [ab, b, bc_], [ca, bc_, c], [ab, bc_, ca]]
+    P2, UV2, F2 = np.array(newP), np.array(newUV), np.array(out)
+    key2 = np.round(P2, 6); _, w2 = np.unique(key2, axis=0, return_inverse=True); w2 = w2.ravel()   # smooth normals on the welded surface
+    fn = np.cross(P2[F2[:, 1]] - P2[F2[:, 0]], P2[F2[:, 2]] - P2[F2[:, 0]]); WN = np.zeros((w2.max() + 1, 3))
+    for k in range(3): np.add.at(WN, w2[F2[:, k]], fn)
+    N2 = WN[w2]; N2 /= np.maximum(np.linalg.norm(N2, axis=1, keepdims=True), 1e-12)
+    N2 *= np.where(np.sum(N2 * np.array(newN0), 1) < 0, -1.0, 1.0)[:, None]   # some source triangles are wound the other way: follow the original normals
+    keep = np.unique(F2); remap = -np.ones(len(P2), int); remap[keep] = np.arange(len(keep))   # drop points no triangle uses
+    return P2[keep], N2[keep], UV2[keep], remap[F2]
+if CLEAN:
+    _lab = components(body['P'], body['F']); _main = np.bincount(_lab).argmax(); _fm = _lab[body['F'][:, 0]] == _main
+    _P, _N, _UV, _F = loop_subdivide(body['P'], body['UV'], body['F'][_fm], body['N'])
+    body = dict(P=_P, N=_N, T=None, UV=_UV, F=_F, mat=body['mat'])
+    PRIMS[0] = body
 
 # ------------------------------------------------------------------ the lower jaw (measured on this model)
 # Midline: the roof of the mouth sits at y ≈ -0.075, the lower gum at y ≈ -0.11 to -0.127, the chin at -0.15…-0.2;
@@ -136,8 +185,33 @@ for side, name in ((1, 'FinL'), (-1, 'FinR')):
     m = (fw > 0.02) & (np.sign(body['P'][:, 0]) == side) & (np.abs(body['P'][:, 0]) < 0.2)
     root = body['P'][m].mean(0) if m.any() else np.array([side * 0.17, -0.17, 0.2])
     BONES[BI[name]] = (name, 'Body', root)
+def sphere(c, r, nu=28, nv=18):
+    th = np.linspace(0, np.pi, nv); ph = np.linspace(0, 2 * np.pi, nu, endpoint=False)
+    T, Ph = np.meshgrid(th, ph, indexing='ij'); N = np.stack([np.sin(T) * np.cos(Ph), np.cos(T), np.sin(T) * np.sin(Ph)], -1).reshape(-1, 3)
+    F = []
+    for i in range(nv - 1):
+        for j in range(nu):
+            a, b, cc, d = i * nu + j, i * nu + (j + 1) % nu, (i + 1) * nu + j, (i + 1) * nu + (j + 1) % nu
+            F += [[a, b, cc], [b, d, cc]]
+    return np.asarray(c) + N * r, N, np.array(F)
+def sphere(c, r, nu=24, nv=16):
+    th = np.linspace(0, np.pi, nv); ph = np.linspace(0, 2 * np.pi, nu, endpoint=False)
+    T, Ph = np.meshgrid(th, ph, indexing='ij'); N = np.stack([np.sin(T) * np.cos(Ph), np.cos(T), np.sin(T) * np.sin(Ph)], -1).reshape(-1, 3)
+    F = []
+    for i in range(nv - 1):
+        for j in range(nu):
+            a, b, cc, d = i * nu + j, i * nu + (j + 1) % nu, (i + 1) * nu + j, (i + 1) * nu + (j + 1) % nu
+            F += [[a, b, cc], [b, d, cc]]
+    return np.asarray(c) + N * r, N, np.array(F)
+EYE_PARTS = []
 for side, name in ((1, 'EyeL'), (-1, 'EyeR')):
-    m = np.sign(eyes['P'][:, 0]) == side; BONES[BI[name]] = (name, 'Head', eyes['P'][m].mean(0))
+    m = np.sign(eyes['P'][:, 0]) == side; c0 = eyes['P'][m].mean(0); R = (eyes['P'][m].max(0) - eyes['P'][m].min(0)).max() / 2
+    BONES[BI[name]] = (name, 'Head', c0)
+    if not CLEAN: continue
+    eyes['P'][m] = c0 + (eyes['P'][m] - c0) * 0.9 - np.array([side, 0, 0]) * R * 0.12   # a little smaller and set into the head
+    d = np.array([side * 0.62, 0.62, 0.48]); d /= np.linalg.norm(d)
+    P_, N_, F_ = sphere(c0 + d * R * 0.82 - np.array([side, 0, 0]) * R * 0.12, R * 0.22)
+    EYE_PARTS.append(dict(P=P_, N=N_, T=None, UV=np.zeros((len(P_), 2)), F=F_, part='shine', bone=name))
 CHAIN = ['TailFin', 'Tail3', 'Tail2', 'Tail1', 'Body', 'Head']; CHAIN_Z = [BONES[BI[c]][2][2] for c in CHAIN]
 def chain_weights(z):
     J = np.zeros((len(z), 4), int); Wt = np.zeros((len(z), 4))
@@ -148,9 +222,11 @@ def chain_weights(z):
         J[k, :2] = [BI[CHAIN[i]], BI[CHAIN[i + 1]]]; Wt[k, :2] = [1 - f, f]
     return J, Wt
 for p in PRIMS + [lining]: p['J'], p['W'] = chain_weights(p['P'][:, 2])
-J, Wt = body['J'], body['W']
-for k in np.where(fw > 0)[0]:
-    Wt[k, :2] *= (1 - fw[k]); J[k, 2] = BI['FinL'] if body['P'][k, 0] > 0 else BI['FinR']; Wt[k, 2] = fw[k]
+for p in EYE_PARTS:          # each eye hangs on its own bone, so it can blink
+    p['J'] = np.zeros((len(p['P']), 4), int); p['J'][:, 0] = BI[p['bone']]; p['W'] = np.zeros((len(p['P']), 4)); p['W'][:, 0] = 1
+if CLEAN:
+    for side, name in ((1, 'EyeL'), (-1, 'EyeR')):
+        m = np.sign(eyes['P'][:, 0]) == side; eyes['J'][m] = 0; eyes['J'][m, 0] = BI[name]; eyes['W'][m] = 0; eyes['W'][m, 0] = 1
 
 # ------------------------------------------------------------------ animations
 FPS = 30
@@ -195,7 +271,7 @@ def merge(p, extra):
             elif kk == 't' and 't' in cur: cur['t'] = tuple(a + b for a, b in zip(cur['t'], vv))
             else: cur[kk] = vv
     return p
-def eyes_scale(k): return {}   # the great white's eyes stay open
+def eyes_scale(k): return {'EyeL': {'s': (1, k, 1)}, 'EyeR': {'s': (1, k, 1)}} if CLEAN else {}   # the eyes blink
 
 CLIPS = []
 # Idle: 4 s, two gentle tail beats per 2.67 s… keep everything periodic over 4 s
@@ -225,8 +301,125 @@ def tex_of(mat, key):
 def jpeg(im, size, q):
     if im.size[0] != size: im = im.resize((size, size), Image.LANCZOS)
     b = io.BytesIO(); im.save(b, 'JPEG', quality=q, optimize=True); return b.getvalue()
-IMGS = [jpeg(tex_of(body['mat'], 'baseColorTexture'), 2048, 88), jpeg(tex_of(body['mat'], 'normalTexture'), 1024, 92),
-        jpeg(tex_of(eyes['mat'], 'normalTexture'), 256, 92)]
+# The clean cartoon skin is painted from the shark's shape, not from the downloaded painting: for every texel of the
+# body we find the point of the shark it belongs to (rasterising the triangles in texture space), then colour it:
+# white below a belly line that sweeps up under the eye, matte grey above (a little darker on the back), grey fins.
+# Fine dark marks of the original (gill slits, nostrils) are kept, and its mouth colours become a dark red.
+# the grin's lips (y as a function of z along the side of the head) and where it starts and ends
+GRIN_Z = (0.705, 0.925)
+def lip_up(z): return np.interp(z, [0.705, 0.73, 0.77, 0.82, 0.87, 0.925], [-0.056, -0.071, -0.079, -0.081, -0.079, -0.073])
+def lip_low(z): return np.interp(z, [0.705, 0.73, 0.77, 0.82, 0.86, 0.89, 0.925], [-0.060, -0.099, -0.125, -0.136, -0.132, -0.118, -0.098])
+def bake_clean(P, N, UV, F, orig, size=2048):
+    H = W = size; pos = np.zeros((H, W, 3), np.float32); nor = np.zeros((H, W, 3), np.float32); hit = np.zeros((H, W), bool)
+    uvp = UV * [W, H] - 0.5
+    for f in F:
+        A, B, C = uvp[f]; x0, y0 = np.floor(np.minimum(np.minimum(A, B), C)).astype(int); x1, y1 = np.ceil(np.maximum(np.maximum(A, B), C)).astype(int)
+        x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, W - 1), min(y1, H - 1)
+        if x1 < x0 or y1 < y0: continue
+        yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]; v0 = B - A; v1 = C - A; den = v0[0] * v1[1] - v1[0] * v0[1]
+        if abs(den) < 1e-12: continue
+        px = xx - A[0]; py = yy - A[1]; l1 = (px * v1[1] - v1[0] * py) / den; l2 = (v0[0] * py - px * v0[1]) / den; l0 = 1 - l1 - l2
+        ins = (l0 >= -0.02) & (l1 >= -0.02) & (l2 >= -0.02)
+        if not ins.any(): continue
+        bc = np.stack([l0[ins], l1[ins], l2[ins]], -1)
+        pos[yy[ins], xx[ins]] = bc @ P[f]; nor[yy[ins], xx[ins]] = bc @ N[f]; hit[yy[ins], xx[ins]] = True
+    x, y, z = pos[..., 0], pos[..., 1], pos[..., 2]
+    yc = np.interp(z, [-1.25, -0.85, -0.65, -0.35, -0.05, 0.25, 0.55, 0.75, 1.0], [-0.06, -0.07, -0.065, -0.056, -0.05, -0.06, -0.054, -0.04, -0.01])
+    th = np.arctan2(y - yc, np.abs(x) + 1e-6)
+    th0 = np.interp(z, [-1.25, -0.85, -0.5, 0.0, 0.4, 0.62, 0.8, 0.92, 1.0], [-0.85, -0.8, -0.72, -0.58, -0.38, -0.08, -0.02, -0.06, -0.12]) + 0.025 * np.sin(z * 9)
+    white = 1 - smooth(-0.025, 0.025, th - th0)
+    half_w = np.interp(z, [-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9], [0.06, 0.1, 0.15, 0.17, 0.175, 0.15, 0.08])
+    fin = np.maximum(smooth(-0.005, 0.025, np.abs(x) - half_w) * (z > -0.15) * (z < 0.5), smooth(-0.86, -0.92, z))   # pectoral fins and the tail
+    white = white * (1 - fin)
+    up = np.clip((th - th0) / (np.pi / 2 - th0 + 1e-6), 0, 1)
+    grey = np.array([116, 130, 146]) * (1 - up[..., None]) + np.array([72, 86, 103]) * up[..., None]
+    col = grey * (1 - white[..., None]) + np.array([238, 238, 232]) * white[..., None]
+    o = np.asarray(orig.resize((W, H), Image.LANCZOS)).astype(float) / 255
+    lum = o @ [0.3, 0.59, 0.11]
+    from scipy.ndimage import gaussian_filter, distance_transform_edt
+    ratio = lum / np.maximum(gaussian_filter(lum, 7), 1e-3)
+    mark = np.clip((0.78 - ratio) / 0.3, 0, 1) * (lum < 0.45) * (z > 0.8)              # nostrils only
+    col = col * (1 - 0.55 * mark[..., None])
+    side = np.abs(x) > 0.045
+    # five gill slits behind the head: a dark groove, a soft shadow in front, a light edge behind
+    for zi in (0.556, 0.527, 0.498, 0.469, 0.44):
+        yt, yb = -0.012 - (0.556 - zi) * 0.2, -0.14 + (0.556 - zi) * 0.12; u = np.clip((yt - y) / (yt - yb), 0, 1)
+        on = side & (y < yt) & (y > yb); taper = np.clip(np.sin(np.pi * u), 0, 1) ** 0.6 * on
+        zs = zi - 0.014 * u ** 1.4; dz = z - zs
+        col = col * (1 - 0.55 * np.exp(-(dz / 0.0026) ** 2) * taper)[..., None] * (1 - 0.18 * np.exp(-((dz - 0.006) / 0.004) ** 2) * taper)[..., None]
+        col = col * (1 + 0.10 * np.exp(-((dz + 0.0055) / 0.0024) ** 2) * taper)[..., None]
+    # a soft socket around each eye and a crease at the corners of the mouth
+    for sg in (1, -1):
+        ec = np.array([sg * 0.092, -0.014, 0.75]); d = np.linalg.norm(pos - ec, axis=-1)
+        col = col * (1 - 0.28 * np.exp(-((d - 0.03) / 0.012) ** 2) * (np.sign(x) == sg))[..., None]
+        cc = np.array([sg * 0.1, -0.058, 0.706]); d = np.linalg.norm(pos - cc, axis=-1)
+        col = col * (1 - 0.35 * np.exp(-(d / 0.013) ** 2) * (np.sign(x) == sg))[..., None]
+    # subtle mottling on the grey so it reads as skin, not plastic
+    nz = (np.sin(x * 61 + y * 23) + np.sin(y * 47 - z * 31 + 1.3) + np.sin(z * 83 + x * 17 + 2.1) + 0.6 * np.sin(z * 190 + y * 140)) / 3.6
+    col = col * (1 + 0.045 * nz * (1 - 0.7 * white))[..., None]
+    red = np.clip((o[..., 0] - np.maximum(o[..., 1], o[..., 2]) - 0.12) / 0.25, 0, 1); dark = o.max(-1) < 0.1
+    mouth = np.clip(red + dark, 0, 1)
+    col = col * (1 - mouth[..., None]) + (np.array([60, 14, 22]) * (1 - dark[..., None]) + np.array([40, 10, 16]) * dark[..., None]) * mouth[..., None]
+    # the grin: a wide dark-red mouth from below the eye (corner curled up into a smile) to under the snout
+    yu, yl = lip_up(z), lip_low(z); inside = (z > GRIN_Z[0]) & (z < GRIN_Z[1]) & (y < yu) & (y > yl)
+    edge = np.minimum(yu - y, y - yl); soft = smooth(0.0, 0.0022, edge) * inside
+    t = np.clip((yu - y) / np.maximum(yu - yl, 1e-4), 0, 1)[..., None]
+    grin = np.array([48, 9, 15]) * (1 - t) + np.array([92, 22, 32]) * t        # darker under the upper teeth, like a shadow
+    grin = grin * (1 - 0.5 * smooth(0.2, 0.8, nor[..., 1]))[..., None]   # surfaces facing up inside the mouth stay in shadow
+    grin = grin * (0.45 + 0.55 * smooth(0.70, 0.80, z))[..., None]                 # and it gets darker towards the throat
+    col = col * (1 - soft[..., None]) + grin * soft[..., None]
+    _, idx = distance_transform_edt(~hit, return_indices=True)               # fill around the islands so seams don't show
+    col = col[idx[0], idx[1]]
+    # roughness: satin skin, but no shine at all inside the mouth (a shiny dark surface would look grey)
+    rough = np.clip(0.62 + 0.38 * np.maximum(soft, mouth), 0, 1)[idx[0], idx[1]]
+    mr = np.zeros((H, W, 3), np.uint8); mr[..., 1] = (rough * 255).astype(np.uint8)
+    return Image.fromarray(col.clip(0, 255).astype(np.uint8)), Image.fromarray(mr).resize((512, 512), Image.BILINEAR), (pos, nor, hit)
+skin_tex = tex_of(body['mat'], 'baseColorTexture')
+skin_f = body['F'][body_lab[body['F'][:, 0]] == main]
+if CLEAN: skin_img, rough_img, SURF = bake_clean(body['P'], body['N'], body['UV'], skin_f, skin_tex)
+
+# white 3D teeth along both lips of the grin, standing on the skin: upper ones hang down, lower ones point up
+TEETH = None
+if CLEAN:
+    from scipy.spatial import cKDTree
+    sp, sn, sh = SURF; SP = sp[sh].astype(float); SN = sn[sh].astype(float); SN /= np.maximum(np.linalg.norm(SN, axis=1, keepdims=True), 1e-9)
+    def surf(match, score):
+        m = match(SP)
+        if not m.any(): return None
+        k = np.where(m)[0][np.argmax(score(SP[m]))]; return SP[k], SN[k]
+    def side_pt(sg, y, z, tol=0.004): return surf(lambda Q: (np.sign(Q[:, 0]) == sg) & (np.abs(Q[:, 1] - y) < tol) & (np.abs(Q[:, 2] - z) < tol), lambda Q: np.abs(Q[:, 0]))
+    def front_pt(x, y, tol=0.004): return surf(lambda Q: (np.abs(Q[:, 0] - x) < tol) & (np.abs(Q[:, 1] - y) < tol), lambda Q: Q[:, 2])
+    def tooth(b, n, down, h, half_w=1.0):
+        d = np.array([0.0, -1.0 if down else 1.0, 0.0]); d = d - (d @ n) * n; d /= np.linalg.norm(d); tc = np.cross(n, d); tc /= np.linalg.norm(tc)
+        w, th = min(0.36 * h, half_w), 0.16 * h; base_c = b + n * 0.0012; tip = base_c + d * h + n * 0.0025
+        ctr = base_c + n * th * 0.5
+        ring = [ctr + tc * w * math.cos(a) + n * th * 0.5 * math.sin(a) for a in np.linspace(0, 2 * math.pi, 9)[:-1]]
+        tris = [(tip, ring[i], ring[(i + 1) % 8]) for i in range(8)] + [(ctr, ring[(i + 1) % 8], ring[i]) for i in range(8)]
+        P_, N_ = [], []
+        for t3 in tris:
+            fn = np.cross(t3[1] - t3[0], t3[2] - t3[0]); fn /= max(np.linalg.norm(fn), 1e-12)
+            if fn @ (np.mean(t3, 0) - (base_c + d * h * 0.3)) < 0: t3 = (t3[0], t3[2], t3[1]); fn = -fn
+            P_ += list(t3); N_ += [fn] * 3
+        return np.array(P_), np.array(N_)
+    parts_p, parts_n, lower = [], [], []
+    def add(pt, down, h, half_w=1.0):
+        if pt is None: return
+        P_, N_ = tooth(pt[0], pt[1], down, h, half_w); parts_p.append(P_); parts_n.append(N_); lower.append(np.full(len(P_), 0.0 if down else 1.0))
+    for sg in (1, -1):
+        zs = np.linspace(0.728, 0.89, 13); hw = (zs[1] - zs[0]) * 0.55
+        for k, zz in enumerate(zs): add(side_pt(sg, lip_up(zz) - 0.0012, zz), True, 0.025 * (0.5 + 0.5 * math.sin(math.pi * (k + 1) / (len(zs) + 1))), hw)
+        zs = np.linspace(0.738, 0.862, 10); hw = (zs[1] - zs[0]) * 0.55
+        for k, zz in enumerate(zs): add(side_pt(sg, lip_low(zz) + 0.0012, zz), False, 0.019 * (0.55 + 0.45 * math.sin(math.pi * (k + 1) / (len(zs) + 1))), hw)
+    TP = np.vstack(parts_p); TN = np.vstack(parts_n); TL = np.concatenate(lower)
+    TEETH = dict(P=TP, N=TN, T=None, UV=np.zeros((len(TP), 2)), F=np.arange(len(TP)).reshape(-1, 3))
+    TEETH['D'], TEETH['DN'] = jaw_open(TP, TN, TL * smooth(0.64, 0.77, TP[:, 2]))
+    TEETH['J'], TEETH['W'] = chain_weights(TP[:, 2])
+    print('teeth', len(parts_p))
+IMGS = [jpeg(skin_img if CLEAN else skin_tex, 2048, 88),
+        jpeg(tex_of(body['mat'], 'normalTexture'), 1024, 92), jpeg(tex_of(eyes['mat'], 'normalTexture'), 256, 92)]
+MIMES = ['image/jpeg'] * 3
+if CLEAN:
+    _b = io.BytesIO(); rough_img.save(_b, 'PNG', optimize=True); IMGS.append(_b.getvalue()); MIMES.append('image/png')
 
 # ------------------------------------------------------------------ GLB writer
 blob = bytearray(); views = []; accessors = []
@@ -251,17 +444,58 @@ def prim(p, material, morph=False):
     return out
 img_views = [add_view(b) for b in IMGS]
 materials = [
-    {'name': 'SharkSkin', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0.0, 'roughnessFactor': 0.36},
-     'normalTexture': {'index': 1}, 'doubleSided': True},
-    {'name': 'SharkEye', 'pbrMetallicRoughness': {'baseColorFactor': [0.012, 0.012, 0.014, 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.22},
+    {'name': 'SharkSkin', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0.0, 'roughnessFactor': 1.0 if CLEAN else 0.36,
+                                                   **({'metallicRoughnessTexture': {'index': 3}} if CLEAN else {})},
+     'normalTexture': {'index': 1, 'scale': 0.3 if CLEAN else 1.0}, 'doubleSided': True},
+    {'name': 'SharkEye', 'pbrMetallicRoughness': {'baseColorFactor': [0.012, 0.012, 0.014, 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.12 if CLEAN else 0.22},
      'normalTexture': {'index': 2}},
-    {'name': 'MouthInside', 'pbrMetallicRoughness': {'baseColorFactor': [0.07, 0.008, 0.013, 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.85}, 'doubleSided': True},
+    {'name': 'MouthInside', 'pbrMetallicRoughness': {'baseColorFactor': [0.035, 0.004, 0.007, 1], 'metallicFactor': 0.0, 'roughnessFactor': 1.0}, 'doubleSided': True},
+    {'name': 'Teeth', 'pbrMetallicRoughness': {'baseColorFactor': [0.92, 0.91, 0.86, 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.35}},
+    {'name': 'Gums', 'pbrMetallicRoughness': {'baseColorFactor': [0.30, 0.03, 0.05, 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.6}},
+    {'name': 'EyeShine', 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0.0, 'roughnessFactor': 0.5}, 'emissiveFactor': [1, 1, 1]},
 ]
-# one primitive for the body, teeth and gums (same material), so the jaw is a single morph target
-skin_part = {k: np.concatenate([body[k], gums[k]]) for k in ('P', 'N', 'T', 'UV', 'J', 'W', 'D', 'DN')}
-skin_part['F'] = np.concatenate([body['F'], gums['F'] + len(body['P'])])
-meshes = [{'name': 'SharkBody', 'primitives': [prim(skin_part, 0, True), prim(lining, 2, True)], 'weights': [0.0], 'extras': {'targetNames': ['mouthOpen']}},
-          {'name': 'SharkEyes', 'primitives': [prim(eyes, 1)]}]
+def merge_parts(parts):
+    out = {k: np.concatenate([p[k] for p in parts]) for k in ('P', 'N', 'UV', 'J', 'W')}; out['T'] = None; off = 0; F = []
+    for p in parts: F.append(p['F'] + off); off += len(p['P'])
+    out['F'] = np.concatenate(F); return out
+# optional shape changes: a thicker body (--chunky) and a bigger head (--big-head), fading in and out smoothly
+if BIG_HEAD or CHUNKY:
+    HC = np.array([0.0, -0.05, 0.30])
+    def warp(P):
+        P = P.copy(); z = P[:, 2]
+        t = 1 + CHUNKY * smooth(-1.0, -0.6, z) * (1 - 0.5 * smooth(0.85, 1.0, z))
+        yc = np.interp(z, [-1.25, -0.85, -0.35, 0.25, 0.75, 1.0], [-0.06, -0.07, -0.056, -0.06, -0.04, -0.01])
+        P[:, 0] *= t; P[:, 1] = yc + (P[:, 1] - yc) * t
+        f = 1 + BIG_HEAD * smooth(0.30, 0.72, P[:, 2]); return HC + (P - HC) * f[:, None]
+    for p in [body, gums, lining, eyes] + EYE_PARTS + ([TEETH] if TEETH else []):
+        P0 = p['P']
+        if 'D' in p: P1 = warp(P0 + p['D']); p['P'] = warp(P0); p['D'] = P1 - p['P']
+        else: p['P'] = warp(P0)
+    BONES = [(n, par, warp(np.asarray(pos, float)[None])[0]) for n, par, pos in BONES]
+else:
+    def warp(P): return P
+# where things to wear go (in the app's loader): the top of the head between the eyes and the gills, and the
+# body's cross-section just behind the gills, measured on the skin and moved with any shape change
+ANCHORS = {}
+if CLEAN:
+    zt = 0.66; m = (np.abs(SP[:, 0]) < 0.008) & (np.abs(SP[:, 2] - zt) < 0.004); k = np.where(m)[0][np.argmax(SP[m, 1])]
+    top, tn = warp(SP[k][None])[0], SN[k]
+    zc = 0.45; mm = (body_lab == main) & (np.abs(body['P'][:, 2] - zc) < 0.025) & (np.abs(body['P'][:, 0]) < 0.2)
+    Q = body['P'][mm]; xm, y0, y1 = np.abs(Q[:, 0]).max(), Q[:, 1].min(), Q[:, 1].max()
+    ANCHORS = {'headTop': [round(float(v), 4) for v in top], 'headTilt': round(float(math.atan2(tn[2], tn[1])), 3),
+               'collar': {'y': round(float((y0 + y1) / 2), 4), 'z': round(float(Q[:, 2].mean()), 4), 'rx': round(float(xm), 4), 'ry': round(float((y1 - y0) / 2), 4)}}
+    print('anchors', ANCHORS)
+def subset(p, fmask):
+    F = p['F'][fmask]; keep = np.unique(F); remap = -np.ones(len(p['P']), int); remap[keep] = np.arange(len(keep))
+    out = {k: (p[k][keep] if p.get(k) is not None else None) for k in ('P', 'N', 'T', 'UV', 'J', 'W', 'D', 'DN')}; out['F'] = remap[F]; return out
+fmain = body_lab[body['F'][:, 0]] == main
+if CLEAN:   # skin, teeth and gums as separate parts with their own colours; all three open with the jaw
+    parts = [prim(subset(body, fmain), 0, True), prim(TEETH, 3, True), prim(lining, 2, True)]   # the model's own teeth and gums are replaced
+else:       # the downloaded painting colours everything
+    skin_part = {k: np.concatenate([body[k], gums[k]]) for k in ('P', 'N', 'T', 'UV', 'J', 'W', 'D', 'DN')}
+    skin_part['F'] = np.concatenate([body['F'], gums['F'] + len(body['P'])]); parts = [prim(skin_part, 0, True), prim(lining, 2, True)]
+meshes = [{'name': 'SharkBody', 'primitives': parts, 'weights': [0.0], 'extras': {'targetNames': ['mouthOpen']}},
+          {'name': 'SharkEyes', 'primitives': [prim(eyes, 1)] + ([prim(merge_parts(EYE_PARTS), 5)] if EYE_PARTS else [])}]
 nodes = []; world = {b[0]: np.asarray(b[2], float) for b in BONES}
 for name, parent, pos in BONES: nodes.append({'name': name, 'translation': [float(x) for x in world[name] - (world[parent] if parent else 0)]})
 for i, (name, parent, pos) in enumerate(BONES):
@@ -279,14 +513,19 @@ for c in CLIPS:
     for b, (name, _, _) in enumerate(BONES):
         q = c['rot'][name]
         if not np.allclose(q, [0, 0, 0, 1], atol=1e-6): chan(q, b, 'rotation', 'VEC4')
+    for name, sv in c['sc'].items():          # eye blinks
+        if not np.allclose(sv, 1): chan(sv, BI[name], 'scale', 'VEC3')
     chan(c['tr'] + world['Root'], 0, 'translation', 'VEC3')
-    chan(c['mouth'].astype(np.float32), mesh_nodes[0], 'weights', 'SCALAR')
+    m = c['mouth'].astype(np.float32)
+    if CLEAN and c['name'] in ('Shark_Idle', 'Shark_Swim'): m = np.maximum(m, REST_GRIN)   # a friendly resting grin
+    chan(m, mesh_nodes[0], 'weights', 'SCALAR')
     anims.append({'name': c['name'], 'samplers': samplers, 'channels': channels})
 gltf = {'asset': {'version': '2.0', 'generator': 'PokeMath great white rig (tools/shark/rig_great_white.py)',
+                  **({'extras': {'anchors': ANCHORS}} if ANCHORS else {}),
                   'copyright': '"Shark low poly" by Agher (fab.com/listings/6b300cce-72fc-4951-a4c2-38057920e805); slimmed, skeleton, opening jaw and animations added for Jonah\'s PokeMath app'},
         'scene': 0, 'scenes': [{'name': 'Shark', 'nodes': [0] + mesh_nodes}], 'nodes': nodes, 'meshes': meshes, 'skins': [skin], 'materials': materials,
-        'textures': [{'source': i, 'sampler': 0} for i in range(3)], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}],
-        'images': [{'bufferView': v, 'mimeType': 'image/jpeg'} for v in img_views], 'animations': anims, 'accessors': accessors, 'bufferViews': views}
+        'textures': [{'source': i, 'sampler': 0} for i in range(len(IMGS))], 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}],
+        'images': [{'bufferView': v, 'mimeType': mt} for v, mt in zip(img_views, MIMES)], 'animations': anims, 'accessors': accessors, 'bufferViews': views}
 while len(blob) % 4: blob.append(0)
 gltf['buffers'] = [{'byteLength': len(blob)}]
 js = json.dumps(gltf, separators=(',', ':')).encode()

@@ -39,3 +39,11 @@ test('den time: 5 minutes of play, then a nap until the next finished round, 30 
  assert.equal(X.denCheck(d,{now:6*min,day:'2026-12-08',rounds:0}).napping,false,'or a new day');
  r=X.denTick(null,{now:1,day,rounds:0,dt:3600000});assert.equal(r.den.used,5000,'a long gap never counts as play');
 });
+test('the shark model says where hats and collars go, and its teeth open with the jaw',()=>{
+ const fs=require('node:fs'),buf=fs.readFileSync(require('node:path').join(__dirname,'../assets/shark.glb'));
+ const len=buf.readUInt32LE(12),gltf=JSON.parse(buf.toString('utf8',20,20+len)),A=gltf.asset.extras.anchors;
+ assert.equal(A.headTop.length,3);assert.ok(A.headTop[1]>0.05,'on top of the head');assert.ok(A.collar.rx>0.1&&A.collar.ry>0.1);
+ const body=gltf.meshes.find(m=>m.name==='SharkBody');assert.ok(body.primitives.length>=3,'skin, teeth and inner cheeks');
+ assert.ok(body.primitives.every(p=>p.targets&&p.targets.length===1),'every part follows the one jaw');
+ assert.ok(gltf.materials.some(m=>m.name==='Teeth'));
+});

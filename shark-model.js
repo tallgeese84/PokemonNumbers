@@ -29,15 +29,18 @@ function loadSharkModel(THREE,url){
   const std=(c,o={})=>new THREE.MeshStandardMaterial({roughness:.6,...o,color:new THREE.Color(c).convertSRGBToLinear(),...(o.emissive!==undefined?{emissive:new THREE.Color(o.emissive).convertSRGBToLinear()}:{})});
   const at=(bone,obj,x,y,z)=>{obj.position.copy(inner.localToWorld(new THREE.Vector3(x,y,z)));obj.scale.multiplyScalar(s);root.add(obj);root.updateMatrixWorld(true);bone.attach(obj);};
   const acc={};
-  // on top of the head, between the eyes and the gills (the head slopes down to the nose, so tilt forward a little)
-  acc.crown=new THREE.Group();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,f=new THREE.Mesh(new THREE.SphereGeometry(.03,18,12),std(i%2?0xF7A8C4:0xFFFFFF));f.position.set(Math.cos(a)*.1,0,Math.sin(a)*.1);acc.crown.add(f);}acc.crown.rotation.x=.21;at(bones.Head,acc.crown,0,.085,.665);
-  acc.hat=new THREE.Group();{const m=std(0x1f1f1f),b=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.014,40),m),t=new THREE.Mesh(new THREE.CylinderGeometry(.072,.072,.14,40),m),band=new THREE.Mesh(new THREE.CylinderGeometry(.074,.074,.026,40),std(0x3CC7B4));t.position.y=.075;band.position.y=.026;acc.hat.add(b,t,band);}acc.hat.rotation.x=.21;at(bones.Head,acc.hat,0,.082,.65);
-  // a scarf and a collar hug the body behind the gills (there it is about 0.175 wide and 0.18 tall each side of y -0.05)
-  const neck=(r,tube,col,rough)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(r,tube,16,72),std(col,{roughness:rough}));m.scale.y=1.04;return m;};
-  acc.scarf=new THREE.Group();{acc.scarf.add(neck(.182,.028,0x2F6FB0,.85));const e=new THREE.Mesh(new THREE.BoxGeometry(.05,.13,.022),std(0x2F6FB0,{roughness:.85}));e.position.set(.07,-.2,.02);e.rotation.z=.35;acc.scarf.add(e);}
-  at(bones.Body,acc.scarf,0,-.052,.45);
-  acc.bell=new THREE.Group();{acc.bell.add(neck(.18,.011,0xC23B3B,.6));const b=new THREE.Mesh(new THREE.SphereGeometry(.03,28,20),std(0xF2C94C,{metalness:.8,roughness:.25}));b.position.set(0,-.215,.01);acc.bell.add(b);}
-  at(bones.Body,acc.bell,0,-.052,.45);
+  // where they go is measured on the skin by the builder (asset.extras.anchors); these defaults fit the plain model
+  const A=(gltf.asset&&gltf.asset.extras&&gltf.asset.extras.anchors)||{headTop:[0,.085,.66],headTilt:.21,collar:{y:-.052,z:.45,rx:.178,ry:.18}};
+  const [hx,hy,hz]=A.headTop,C=A.collar;
+  // on top of the head, between the eyes and the gills, tilted with the slope of the head
+  acc.crown=new THREE.Group();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,f=new THREE.Mesh(new THREE.SphereGeometry(.03,18,12),std(i%2?0xF7A8C4:0xFFFFFF));f.position.set(Math.cos(a)*.1,0,Math.sin(a)*.1);acc.crown.add(f);}acc.crown.rotation.x=A.headTilt;at(bones.Head,acc.crown,hx,hy+.004,hz);
+  acc.hat=new THREE.Group();{const m=std(0x1f1f1f),b=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.014,40),m),t=new THREE.Mesh(new THREE.CylinderGeometry(.072,.072,.14,40),m),band=new THREE.Mesh(new THREE.CylinderGeometry(.074,.074,.026,40),std(0x3CC7B4));t.position.y=.075;band.position.y=.026;acc.hat.add(b,t,band);}acc.hat.rotation.x=A.headTilt;at(bones.Head,acc.hat,hx,hy,hz-.01);
+  // a scarf and a collar hug the body just behind the gills
+  const neck=(tube,col,rough)=>{const m=new THREE.Mesh(new THREE.TorusGeometry(C.rx+tube*.6,tube,16,72),std(col,{roughness:rough}));m.scale.y=(C.ry+tube*.6)/(C.rx+tube*.6);return m;};
+  acc.scarf=new THREE.Group();{acc.scarf.add(neck(.028,0x2F6FB0,.85));const e=new THREE.Mesh(new THREE.BoxGeometry(.05,.13,.022),std(0x2F6FB0,{roughness:.85}));e.position.set(C.rx*.4,-C.ry-.03,.02);e.rotation.z=.35;acc.scarf.add(e);}
+  at(bones.Body,acc.scarf,0,C.y,C.z);
+  acc.bell=new THREE.Group();{acc.bell.add(neck(.011,0xC23B3B,.6));const b=new THREE.Mesh(new THREE.SphereGeometry(.03,28,20),std(0xF2C94C,{metalness:.8,roughness:.25}));b.position.set(0,-C.ry-.035,.01);acc.bell.add(b);}
+  at(bones.Body,acc.bell,0,C.y,C.z);
   Object.values(acc).forEach(a=>a.visible=false);
 
   function update(dt){mixer.update(dt);}

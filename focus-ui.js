@@ -5,7 +5,7 @@
 function createFocus(){
  'use strict';
  const F=PokeFocus,L=PokeLearning,$=id=>document.getElementById(id),KEY='pokemath_focus_v1',SET='pokemath_focus_settings';
- const SHUT='assets/home/shark-shut-v101.png',OPEN='assets/home/shark-open-v101.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
+ const SHUT='assets/home/shark-shut-v102.png',OPEN='assets/home/shark-open-v102.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
  const LEAVE=['home','games','team','cards','badges'];
  let settings={awake:true,rounds:true,firstThen:true,treat:'fish',v:2};
  try{const saved=JSON.parse(localStorage.getItem(SET)||'null');if(saved){const m=F.migrateSettings(saved);settings={...settings,...m.settings};if(m.changed)localStorage.setItem(SET,JSON.stringify(settings));}}catch(e){}

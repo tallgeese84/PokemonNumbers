@@ -2,7 +2,7 @@
 
 Created using the built-in image-generation tool, with transparent backgrounds. These project copies preserve the original generated PNGs and alpha channel; CSS sizes them for the activity cards.
 
-- `shark-v100.png`: Buddy the great white (v100), rendered from `assets/shark.glb` for the "My shark" button, the focus path and the den's picture mode.
+- `shark-v102.png`, `shark-shut-v102.png`, `shark-open-v102.png`: Buddy (v102, clean cartoon style with a grin), rendered from `assets/shark.glb` for the "My shark" button, the focus path and the den's picture mode.
 - `games-v80.png`: wooden number blocks and a picture book for Games.
 - The Pokémon button and A–Z poster preview reuse the actual Pokémon images in `../sound-buddies/`; see that folder’s manifest for attribution. No generated Pokémon substitutions.
 
