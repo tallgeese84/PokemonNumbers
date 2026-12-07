@@ -69,3 +69,8 @@
 .lesson-buddy[hidden]{display:none}.lesson-buddy .buddy-canvas{cursor:default}
 @media(max-width:560px),(max-height:640px){.lesson-buddy{display:none}}
 @media(prefers-reduced-motion:reduce){.pet-wish,.pet-care .btn.pet-btn.wish,.buddy-zzz{animation:none}}
+/* v107: Buddy asks to learn together */
+.fox-stage .btn.pet-learn{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;min-height:0;padding:6px 16px;border-radius:24px;background:#fff6e3;border:3px solid #F2B84B;box-shadow:0 3px 10px #0003;font-size:34px;line-height:1.1;animation:pet-learn 2s ease-in-out infinite}
+.fox-stage .btn.pet-learn[hidden]{display:none}
+@keyframes pet-learn{50%{transform:translateX(-50%) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.fox-stage .btn.pet-learn{animation:none}}

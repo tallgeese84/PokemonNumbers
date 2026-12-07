@@ -81,7 +81,7 @@ function createBuddyStage(opt){
   const kind=opt.buddy().world==='sea'?'sea':'forest';
   if(world&&world.kind===kind)return;
   if(world){scene.remove(world.group);world.dispose();}
-  world=createBuddyWorld(THREE,kind);scene.add(world.group);phaseAt=0;
+  world=createBuddyWorld(THREE,kind);world.addDecor(opt.decor?opt.decor():0);scene.add(world.group);phaseAt=0;
   ag.pos.set(...world.front);ag.asleep=false;ag.food=null;wander();
  }
  function dress(){   // background, fog and light for the current view and time of day
@@ -259,9 +259,13 @@ function createBuddyStage(opt){
  function cheer(ok){if(!model||view==='den')return;const M=opt.buddy().move,now=performance.now();if(now<ag.busy)return;
   if(ok){const tr=opt.tricks().filter(x=>!/Flip|Dash|Somersault|Run|Walk/.test(x.clip)),c=tr.length?tr[Math.floor(Math.random()*tr.length)].clip:M.happy;clip(c,now);hearts(3,['⭐','✨','💛']);}
   else clip(opt.buddy().world==='sea'?'Buddy_Nod':'Fox_Sit_Yes',now);}
+ /* a daily surprise appears in his home: returns its spoken name, with sparkles where it is */
+ function surprise(n){if(!world||view!=='den')return '';const before=world.decorCount,pos=world.addDecor(n);if(world.decorCount===before)return '';
+  if(pos){const p=screenOf(pos),r=fx.getBoundingClientRect();for(let i=0;i<10;i++){const s=at('buddy-heart',['✨','⭐','✨'][i%3],p.x+rnd(-50,50),p.y+rnd(-30,30));s.style.animationDelay=(i*.1)+'s';}}
+  return world.decorName(world.decorCount-1);}
  function greet(){const now=performance.now();setTimeout(()=>{if(view&&view!=='den')clip(opt.buddy().move.wave,performance.now());},500);}
 
- return {get canvas(){return canvas;},fx,mount,unmount,setBuddy,wear,feed,play,bath,bathDone,nap,wake,trick,bubbles,cheer,hearts,
+ return {surprise,get canvas(){return canvas;},fx,mount,unmount,setBuddy,wear,feed,play,bath,bathDone,nap,wake,trick,bubbles,cheer,hearts,
   get view(){return view;},get ok(){return !!T&&!!root;},get failed(){return failed;},retry(){failed=false;guardSet(null);},guard:guardGet,
   get asleep(){return ag.asleep;},get state(){return ag.state;},_ag:ag,_world:()=>world,_dbg:()=>({cam:camera&&camera.position.toArray(),bg:!!(scene&&scene.background),raf,frame,root:root&&root.position.toArray(),scale:root&&root.scale.x})};
 }

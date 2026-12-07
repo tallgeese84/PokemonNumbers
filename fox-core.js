@@ -24,7 +24,7 @@ const SHOP=[
  {id:'hat',kind:'wear',emoji:'🎩',cost:300,label:'Top hat'}
 ];
 const BY=Object.fromEntries(SHOP.map(x=>[x.id,x]));
-function freshState(){return {v:1,earned:0,spent:0,owned:[],wearing:null,name:'',animal:'',tailsSeen:1,fed:0,played:0,pet:null};}
+function freshState(){return {v:1,earned:0,spent:0,owned:[],wearing:null,name:'',animal:'',tailsSeen:1,fed:0,played:0,pet:null,goalDays:[],askedDay:'',shown:0};}
 const balance=s=>Math.max(0,(s.earned||0)-(s.spent||0));
 /* Treats and toys are used straight away; things to wear are kept. Never fails silently into debt. */
 function buy(s,id){const it=BY[id];if(!it)return {ok:false,reason:'unknown'};
@@ -36,7 +36,7 @@ function buy(s,id){const it=BY[id];if(!it)return {ok:false,reason:'unknown'};
 function mergeState(a,b){a={...freshState(),...(a||{})};b={...freshState(),...(b||{})};
  const newer=(a.at||0)>=(b.at||0)?a:b;
  return {v:1,earned:Math.max(a.earned,b.earned),spent:Math.max(a.spent,b.spent),owned:[...new Set([...a.owned,...b.owned])],wearing:newer.wearing,name:newer.name||a.name||b.name,animal:newer.animal||a.animal||b.animal||'',
-  tailsSeen:Math.max(a.tailsSeen,b.tailsSeen),fed:Math.max(a.fed,b.fed),played:Math.max(a.played,b.played),pet:a.pet||b.pet?petMerge(a.pet,b.pet):null,at:Math.max(a.at||0,b.at||0)};}
+  tailsSeen:Math.max(a.tailsSeen,b.tailsSeen),fed:Math.max(a.fed,b.fed),played:Math.max(a.played,b.played),pet:a.pet||b.pet?petMerge(a.pet,b.pet):null,goalDays:[...new Set([...(a.goalDays||[]),...(b.goalDays||[])])].sort().slice(-400),askedDay:newer.askedDay||'',shown:Math.max(a.shown||0,b.shown||0),at:Math.max(a.at||0,b.at||0)};}
 /* One trick per milestone; each buddy brings his own nine (buddies.js), learned in order. */
 const TRICK_COUNT=9;
 const tricks=(p,list)=>(list||[]).slice(0,tails(p));

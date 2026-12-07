@@ -67,7 +67,8 @@ function createFox(){
  root.innerHTML='<header class="activity-header"><h2 class="sr-only">My buddy</h2><button class="btn listen-btn" id="foxListen" aria-label="Hear it again">'+ico('listen')+'</button></header>'+
   '<div class="fox-den"><div class="fox-stage" id="foxStage"><div class="pet-wish" id="petWish" hidden></div><div class="fox-note" id="foxNote"></div>'+
   '<button class="btn buddy-swap" id="foxSwap" type="button" aria-label="Choose your buddy">'+BB.LIST.map(b=>'<img src="'+b.pic+'" alt="">').join('')+'</button>'+
-  '<button class="btn pet-say" id="petSay" type="button" aria-label="What does Buddy want?">'+ico('listen')+'</button></div>'+
+  '<button class="btn pet-say" id="petSay" type="button" aria-label="What does Buddy want?">'+ico('listen')+'</button>'+
+  '<button class="btn pet-learn" id="petLearn" type="button" aria-label="Learn together" hidden><span aria-hidden="true">📖</span></button></div>'+
   '<div class="pet-needs" id="petNeeds" aria-label="How Buddy feels"></div>'+
   '<div class="pet-care" id="petCare">'+CARE.map(k=>'<button class="btn pet-btn" type="button" data-care="'+k+'" aria-label="'+CARE_NAME[k]+'"><span class="pet-ie"></span><small>'+CARE_NAME[k]+'</small></button>').join('')+'</div>'+
   '<div class="pet-stamps" id="petStamps" aria-label="Today’s care"></div>'+
@@ -87,7 +88,7 @@ function createFox(){
 
  /* ---------- the 3D Buddy (one for the whole app) ---------- */
  const stage=createBuddyStage({buddy,growth:()=>X.growth(progressCached().points),wearing:()=>state.wearing,needs:()=>pet().needs,
-  tricks:()=>X.tricks(progressCached().points,buddy().tricks),on:onStage});
+  tricks:()=>X.tricks(progressCached().points,buddy().tricks),decor:()=>state.shown||0,on:onStage});
  function act(action,opts={}){const r=X.petAct(state.pet,action,{now:Date.now(),day:day(),...opts});state.pet=r.pet;save();drawCare();
   if(r.stamp&&r.pet.routine.done.length===X.ROUTINE.length)setTimeout(()=>{stage.hearts(10,['⭐','✨','💛']);try{sndGood();}catch(e){}speak(STAMP_SAY.replace('BUDDY',foxName()),false);},1600);
   return r;}
@@ -104,6 +105,19 @@ function createFox(){
   else if(ev==='tap'&&data==='home'){try{audio();sndTap();}catch(e){}setTimeout(()=>open(),350);}
   else if(ev==='picture'){showPictures();}
   else if(ev==='offline'){$('foxNote').textContent=foxName()+' is on his way. Connect to the internet once.';showPictures();}
+ }
+ /* ---------- learning with Buddy: he asks to learn together, and a finished day brings a surprise to his home ----------
+    The day's learning is done when today's reading together is finished, or after two finished focus rounds. */
+ function learnedToday(){try{if(adventure.dailyStatus().complete)return true;}catch(e){}try{return focusTraining.finishedToday()>=2;}catch(e){return false;}}
+ function surpriseWaiting(){return learnedToday()&&!(state.goalDays||[]).includes(day());}
+ function learnAsk(){const b=$('petLearn'),need=!learnedToday();b.hidden=!need;if(!need)return;
+  if(state.askedDay!==day()){state.askedDay=day();save();setTimeout(()=>{if(mode==='fox')speak('I want to watch you learn! Tap the book, and let’s do a quest together.',false);},400);}}
+ $('petLearn').onclick=()=>{try{sndTap();}catch(e){}speak('Let’s go! I’ll be watching.');setTimeout(()=>{if(mode==='fox')$('backBtn').click();setTimeout(()=>document.getElementById('homeSoundQuestBtn')?.click(),500);},900);};
+ function checkSurprise(){
+  if(surpriseWaiting()){state.goalDays=[...(state.goalDays||[]),day()];save();}
+  const earned=(state.goalDays||[]).length;if(earned<=(state.shown||0))return;
+  setTimeout(()=>{if(mode!=='fox')return;const name=stage.ok?stage.surprise(earned):'';state.shown=earned;save();try{sndGood();}catch(e){}
+   speak(name?'Surprise! You finished today’s learning, so there is something new in '+foxName()+'’s home: '+name+'! Can you find it?':'You finished today’s learning! '+foxName()+' is so proud of you.',false);},2200);
  }
  /* Care buttons. Without 3D (an old tablet, or the crash guard) the care still counts, with hearts. */
  function careBtn(k){
@@ -168,10 +182,10 @@ function createFox(){
    phrase='Wow! '+foxName()+' learned a new trick: '+tr.name+'! All your reading and maths taught him. Tap the star to see his tricks.';
    state.tailsSeen=tails;save();setTimeout(()=>{stage.trick(tr.clip);stage.hearts(10);try{sndGood();}catch(e){}speak(phrase);},900);}
   else{phrase=greet();speak(phrase);}
-  updateHomeBadge();
+  updateHomeBadge();learnAsk();setTimeout(checkSurprise,600);
  }
  /* Home: the buddy button shows the animal he chose, and sparkles when a new trick is waiting. */
- function updateHomeBadge(){const b=$('foxBtn');if(!b)return;const t=X.tails(progress().points);b.classList.toggle('fox-new',t>(state.tailsSeen||1));
+ function updateHomeBadge(){const b=$('foxBtn');if(!b)return;const t=X.tails(progress().points);b.classList.toggle('fox-new',t>(state.tailsSeen||1)||surpriseWaiting());
   const bu=buddy(),chosen=BB.chosen(state.animal),img=b.querySelector('img'),label='My '+(chosen?bu.noun:'buddy');
   if(img&&img.getAttribute('src')!==bu.pic)img.setAttribute('src',bu.pic);b.setAttribute('aria-label',label);const st=b.querySelector('strong');if(st)st.textContent=label;}
  function leave(){}
@@ -213,6 +227,7 @@ function createFox(){
  const panel=document.createElement('details');panel.className='parent-settings';panel.innerHTML='<summary>Jonah’s buddy</summary><p class="muted">Buddy is Jonah’s pet, like Mochi in Euna’s app, and is always open to play. Jonah chose him the first time he opened him: the fox, the orca, the hammerhead or the shark (he can switch with the pictures in the corner of his home). '+
   'The sea animals swim round a fish tank; the fox walks about a forest clearing; the light follows the time of day. Buddy also waves on the home screen and cheers beside the questions.</p>'+
   '<p class="muted">Care is free: food, a bath (Jonah rubs him with a finger), the ball, a nap, and cuddles (tap him). Five needs (tummy, energy, clean, play, cuddles) drift only to a comfortable level, so Buddy is never hungry, sad or dirty, and time away is a nap. Four care pictures light up each day; nothing is lost if they don’t.</p>'+
+  '<p class="muted">Once a day Buddy asks to learn together (a book in his home that starts a Sound quest). Each day Jonah finishes his learning (today’s reading together, or two finished focus rounds), something new appears in Buddy’s home: ten surprises for the tank and ten for the clearing.</p>'+
   '<p class="muted">Learning still makes him grow and teaches his nine tricks: reading routes passed, plus two points for each maths Gym badge. Every star Jonah earns gives a shell (a leaf for the fox) for extra treats, bubbles and things to wear, and each focused round adds 3 more.</p>'+
   '<p class="muted">3D models, free on Sketchfab:</p><ul class="muted">'+BB.LIST.map(credit).join('')+'</ul>'+
   '<label>Buddy <select id="foxAnimalIn"><option value="">Let Jonah choose</option>'+BB.LIST.map(b=>'<option value="'+b.id+'">'+b.name[0].toUpperCase()+b.name.slice(1)+'</option>').join('')+'</select></label> '+

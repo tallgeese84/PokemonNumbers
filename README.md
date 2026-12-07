@@ -1,3 +1,9 @@
+## v107 · Learning with Buddy: he asks, and a finished day brings a surprise
+
+- **Buddy asks to learn together.** Until today's learning is done, a glowing book sits at the top of his home. The first time each day he says “I want to watch you learn! Tap the book, and let's do a quest together.” Tapping the book goes straight to a Sound quest. Buddy is never locked.
+- **A surprise for each finished day.** When Jonah has finished the day's learning (today's reading together, or two finished focus rounds), the buddy button sparkles; in Buddy's home something new appears with sparkles and Buddy says what it is: “Can you find it?” Ten surprises for the tank (a starfish, a clam with a pearl, a little castle, a jellyfish, a sea anemone, a sea turtle, a rubber duck, a rainbow fish, a diving helmet, glowing plants) and ten for the clearing (butterflies, a bird house, a pond, a bunny, a flower bed, a tent, a campfire, a mushroom house, a frog, lantern lights). Surprises stay, and the count is shared between the tank and the clearing if he switches animal.
+- Finished days are kept from both tablets.
+
 ## v106 · The little fish keep out of Buddy's way
 
 - The small fish in the tank are Buddy's tankmates, never his food: when he swims close they dart away (their tails beat faster), then calm down and drift back to their loop. Buddy still only eats the food Jonah gives him.

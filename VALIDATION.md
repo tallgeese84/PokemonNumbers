@@ -1,3 +1,7 @@
+# v107 Learn together and daily surprises
+
+- 238 Node tests pass (new: finished days and shown surprises merge across tablets). Browser, orca and fox: with no learning today the book shows and Buddy asks once; after two finished rounds the buddy button sparkles, the book goes, the tenth surprise appears with its spoken name, and all ten show in each home; no page errors.
+
 # v106 Fish keep clear
 
 - 237 Node tests and the sittings flow pass. Browser: steering the shark into the school of fish moved them up to about 1.2 units away from his body, then they returned to their loops; no page errors.

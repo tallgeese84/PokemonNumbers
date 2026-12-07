@@ -48,6 +48,10 @@ test('pet care: needs drift only to a cosy floor, away time is a nap, and care i
  let tired=X.petValidate({needs:{energy:20}},0);assert.equal(tired.needs.energy,X.FLOOR.energy,'even energy has a floor');
  let b=X.petFresh(0);for(let i=0;i<200;i++)b=X.petAct(b,'treat',{now:0,day,cost:30}).pet;assert.equal(b.bond,X.BOND_PER_DAY,'friendship grows at most 12 a day');
 });
+test('days of finished learning are kept from both tablets, and surprises already shown are never shown twice',()=>{
+ const m=X.mergeState({goalDays:['2026-12-07'],shown:1,at:1},{goalDays:['2026-12-06','2026-12-07'],shown:2,at:2});
+ assert.deepEqual(m.goalDays,['2026-12-06','2026-12-07']);assert.equal(m.shown,2);assert.deepEqual(X.freshState().goalDays,[]);
+});
 test('pet care merges across tablets: newest needs, friendship and today\'s stamps kept',()=>{
  const a={...X.petFresh(10),bond:9,routine:{day:'d',done:['meal']},needs:{tummy:90,energy:80,clean:60,fun:60,love:60}};
  const b={...X.petFresh(20),bond:4,routine:{day:'d',done:['bath']},needs:{tummy:50,energy:90,clean:95,fun:60,love:60}};
