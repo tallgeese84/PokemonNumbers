@@ -95,3 +95,12 @@ test('does not ask twice while a request is still waiting',async()=>{
   const f=fakes(),k=K.create({nav:f.nav,doc:f.doc,win:f.win,now:f.now});
   k.start();f.fire('pointerdown');f.fire('pointerdown');await settle();assert.equal(f.requests,1);assert.equal(f.locks.length,1);
 });
+test('Buddy coaches: four treats, bonus shells only for focused finished rounds, learn-first switched on once',()=>{
+  const F=require('../focus-core.js');
+  assert.deepEqual(F.TREATS.map(t=>t.id),['fish','shrimp','squid','cake']);
+  assert.equal(F.treat('squid').emoji,'🦑');assert.equal(F.treat('nope').id,'fish');
+  assert.equal(F.shellsFor({focused:true,left:false}),3);assert.equal(F.shellsFor({focused:false}),0);assert.equal(F.shellsFor({focused:true,left:true}),0);assert.equal(F.shellsFor(null),0);
+  let m=F.migrateSettings({awake:true,rounds:true,firstThen:false});assert.equal(m.changed,true);assert.equal(m.settings.firstThen,true);assert.equal(m.settings.v,2);
+  m=F.migrateSettings({...m.settings,firstThen:false});assert.equal(m.changed,false);assert.equal(m.settings.firstThen,false,'a grown-up turning it off later is kept');
+  const st=F.fresh(),r=F.start(st,{now:1,day:'2026-12-07',section:'add'});r.done=r.target;const out=F.finish(st,r,{now:2});assert.equal(F.shellsFor(out.round),3);
+});

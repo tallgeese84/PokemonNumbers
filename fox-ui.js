@@ -15,8 +15,38 @@ function createFox(){
    const m=PokeMathPath.withSessions(mathPath.state,s),badges=Object.keys(m.badges||{}).length;
    return {routes,badges,points:X.points(routes,badges)};}catch(e){return {routes:0,badges:0,points:0};}
  }
- /* Every star he earns anywhere also drops a leaf for the fox. */
+ /* Every star he earns anywhere drops a shell for Buddy; a focused round adds a few more. */
  function earn(n){if(n>0){state.earned+=n;save();updateHomeBadge();}}
+
+ /* ---------- den time: 5 minutes of play, then Buddy naps until the next finished focus round ---------- */
+ const DEN='pokemath_den_v1';let den=null,denTimer=0;
+ try{den=JSON.parse(localStorage.getItem(DEN)||'null');}catch(e){}
+ const saveDen=()=>{try{localStorage.setItem(DEN,JSON.stringify(den));}catch(e){}};
+ const denCtx=()=>{const now=Date.now();let rounds=0;try{rounds=focusTraining.finishedToday();}catch(e){}return {now,day:PokeLearning.dayKey(now),rounds};};
+ function denWatch(){
+  clearInterval(denTimer);let last=Date.now();
+  denTimer=setInterval(()=>{
+   if(mode!=='fox'){clearInterval(denTimer);return;}
+   const now=Date.now(),dt=document.hidden?0:now-last;last=now;
+   const r=X.denTick(den,{...denCtx(),dt});den=r.den;saveDen();
+   if(r.nap)goNap();
+  },1000);
+ }
+ function goNap(){
+  clearInterval(denTimer);
+  say(foxName()+' is sleepy. Nap time! Next time, help him swim to a treat, and he will wake up.',true);
+  $('foxNote').textContent='💤 '+foxName()+' is having a nap…';
+  try{if(T&&model)model.play('Shark_Swim',{once:false,fade:.6});}catch(e){}
+  setTimeout(()=>{if(mode==='fox')$('backBtn').click();},5000);
+ }
+ const nap=document.createElement('div');nap.id='foxNap';nap.className='adventure-modal focus-break';nap.hidden=true;
+ const NAP_SAY=n=>n+' is napping. Tap the big blue button to help him swim to a treat, and he will wake up! Or tap the house.';
+ nap.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="foxNapTitle"><button class="btn icon focus-listen" id="foxNapListen" aria-label="Hear it again">'+PokeVisuals.icon('listen')+'</button><div class="focus-hero-wrap"><img class="focus-hero" src="assets/home/shark-shut-v101.png" alt="" width="140" height="102"><span class="fox-zzz" aria-hidden="true">💤</span></div><h2 id="foxNapTitle"></h2><p>Finish a focus round and he will wake up.</p><div class="focus-actions"><button class="btn focus-go" id="foxNapGo" aria-label="Start a focus round">'+PokeVisuals.icon('play')+'<span class="focus-go-stones" aria-hidden="true"><i></i><i></i><i></i>🐟</span></button><button class="btn secondary focus-home" id="foxNapBack" aria-label="Back home">'+PokeVisuals.icon('home')+'</button></div></div>';
+ document.body.append(nap);
+ nap.querySelector('#foxNapGo').onclick=()=>{nap.hidden=true;say('Here we go! Help Buddy swim.',true);setTimeout(()=>document.getElementById('homeSoundQuestBtn')?.click(),1600);};
+ nap.querySelector('#foxNapBack').onclick=()=>{nap.hidden=true;shutUp();};
+ nap.querySelector('#foxNapListen').onclick=()=>say(NAP_SAY(foxName()),true);
+ function napping(){const c=X.denCheck(den,denCtx());den=c.den;saveDen();return c;}
 
  /* ---------- screen ---------- */
  const root=document.createElement('div');root.id='scr-fox';root.className='screen';
@@ -157,7 +187,9 @@ function createFox(){
     state=r.state;save();if(it.kind==='wear'){wear();hearts(4);sndGood();say(state.wearing===it.id?'Looking great!':'All done.',true);}else useItem(it);drawUI();};shop.append(b);});
  }
  async function open(){
-  progCache=null;shutUp();mode='fox';show('fox');drawUI();
+  const dn=napping();
+  if(dn.napping){shutUp();$('foxNapTitle').textContent=foxName()+' is napping';nap.hidden=false;$('foxNapGo').focus();say(NAP_SAY(foxName()),true);return;}
+  progCache=null;shutUp();mode='fox';show('fox');drawUI();denWatch();
   if(pictureOnly()){pictureMode(guardGet()?.why||'previous-crash');}
   else await init3d();
   if(T)wear();
@@ -165,7 +197,7 @@ function createFox(){
   if(tails>(state.tailsSeen||1)){const tr=X.TRICKS[tails-1];if(T)setTimeout(()=>model.play(tr.clip),600);
    phrase='Wow! '+foxName()+' learned a new trick: '+tr.name+'! All your reading and maths taught him. Tap him to see his tricks.';
    state.tailsSeen=tails;save();setTimeout(()=>{hearts(10);sndGood();say(phrase,true);},400);}
-  else{phrase='This is '+foxName()+' the shark. Tap to play. Use your shells for treats and toys.';say(phrase,true);}
+  else{phrase=(dn.woke?foxName()+' woke up from his nap! ':'This is '+foxName()+' the shark. ')+'Tap to play. Use your shells for treats and toys.';say(phrase,true);}
   updateHomeBadge();
   if(T&&!raf){settled=false;guardSet({state:'starting',at:Date.now()});startedAt=performance.now();raf=requestAnimationFrame(loop);}
  }
@@ -173,7 +205,7 @@ function createFox(){
  function updateHomeBadge(){const b=$('foxBtn');if(!b)return;const t=X.tails(progress().points);b.classList.toggle('fox-new',t>(state.tailsSeen||1));}
  function leave(){if(raf){cancelAnimationFrame(raf);raf=0;}const g=guardGet();if(g&&g.state==='starting')guardSet(null);}
  // grown-ups: name the shark
- const panel=document.createElement('details');panel.className='parent-settings';panel.innerHTML='<summary>Jonah’s shark</summary><p class="muted">Buddy grows bigger as Jonah learns, and learns a new trick at each of nine milestones: reading routes passed, plus two points for each maths Gym badge. The ninth trick comes when both paths are finished. Every star he earns also gives Buddy a shell to spend on treats, toys and things to wear. The shark is never hungry or sad.</p><p class="muted">3D shark: <a href="https://www.fab.com/listings/6b300cce-72fc-4951-a4c2-38057920e805" target="_blank" rel="noopener">“Shark low poly”</a> by Agher, free on Fab (Sketchfab). Changed for this app: made lighter, and given a skeleton, an opening jaw, tricks and things to wear.</p><label>Name <input class="syinput" id="foxNameIn" maxlength="14" placeholder="Buddy"></label> <button class="btn" id="foxNameSave">Save</button><p class="muted" id="foxStatus"></p><p class="muted" id="fox3dStatus"></p><button class="btn" id="fox3dRetry" hidden>Try the 3D shark again</button>';
+ const panel=document.createElement('details');panel.className='parent-settings';panel.innerHTML='<summary>Jonah’s shark</summary><p class="muted">Buddy grows bigger as Jonah learns, and learns a new trick at each of nine milestones: reading routes passed, plus two points for each maths Gym badge. The ninth trick comes when both paths are finished. Every star he earns gives Buddy a shell to spend on treats, toys and things to wear, and each focused round adds 3 more. After 5 minutes in the den Buddy takes a nap; he wakes when Jonah finishes another focus round (or after 30 minutes). The shark is never hungry or sad.</p><p class="muted">3D shark: <a href="https://www.fab.com/listings/6b300cce-72fc-4951-a4c2-38057920e805" target="_blank" rel="noopener">“Shark low poly”</a> by Agher, free on Fab (Sketchfab). Changed for this app: made lighter, and given a skeleton, an opening jaw, tricks and things to wear.</p><label>Name <input class="syinput" id="foxNameIn" maxlength="14" placeholder="Buddy"></label> <button class="btn" id="foxNameSave">Save</button><p class="muted" id="foxStatus"></p><p class="muted" id="fox3dStatus"></p><button class="btn" id="fox3dRetry" hidden>Try the 3D shark again</button>';
  ($('mathPathPanel')||$('learningDashboard')).after(panel);
  panel.addEventListener('toggle',()=>{if(!panel.open)return;$('foxNameIn').value=state.name||'';const p=progress(),nt=X.nextTail(p.points);$('foxStatus').textContent=`${X.tails(p.points)} of 9 tricks · ${p.routes} reading routes + ${p.badges} Gym badges = ${p.points} of ${X.MAX_POINTS} points${nt?` · next trick at ${nt.at}`:''} · ${X.balance(state)} shells to spend (${state.earned} earned).`;});
  const show3d=()=>{const g=guardGet(),on=!!g&&g.state==='picture';$('fox3dStatus').textContent=on?'Buddy is showing as a picture on this tablet because the 3D shark stopped unexpectedly'+(g.why==='context-lost'?' (graphics memory).':'.')+' Close other Safari tabs, then try again.':'';$('fox3dRetry').hidden=!on;};

@@ -1,18 +1,29 @@
-/* Focus training on screen: a short path of stones for each round, a gentle reminder when his eyes
-   wander, a "slow down" when taps get rushed, a Shark-says movement break between rounds, an optional
-   "learn first, then play" rule, and keeping the tablet awake. Rules are in focus-core.js. */
+/* Focus training on screen, with Buddy the shark as the coach: a short path of stones for each round that
+   Buddy swims along towards the treat Jonah picked, Buddy's reminders when his eyes wander or taps get rushed,
+   a chomp and bonus shells for a focused round, a Shark-says movement break between rounds, "learn first,
+   then play" (on unless a grown-up turns it off), and keeping the tablet awake. Rules are in focus-core.js. */
 function createFocus(){
  'use strict';
  const F=PokeFocus,L=PokeLearning,$=id=>document.getElementById(id),KEY='pokemath_focus_v1',SET='pokemath_focus_settings';
- const FOX='assets/home/shark-v100.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
+ const SHUT='assets/home/shark-shut-v101.png',OPEN='assets/home/shark-open-v101.png',PLAYS=['gamesBtn','teamBtn','foxBtn'];
  const LEAVE=['home','games','team','cards','badges'];
- let settings={awake:true,rounds:true,firstThen:false};
- try{settings={...settings,...JSON.parse(localStorage.getItem(SET)||'{}')};}catch(e){}
+ let settings={awake:true,rounds:true,firstThen:true,treat:'fish',v:2};
+ try{const saved=JSON.parse(localStorage.getItem(SET)||'null');if(saved){const m=F.migrateSettings(saved);settings={...settings,...m.settings};if(m.changed)localStorage.setItem(SET,JSON.stringify(settings));}}catch(e){}
  let state=F.fresh();
  try{state=F.merge(state,JSON.parse(localStorage.getItem(KEY)||'null'));}catch(e){}
  let round=null,breakOpen=false,startAfterBreak=false,q=null,wrongAt=[],cuesQ=0,rushedQ=false,lastCue=0;
  const today=()=>L.dayKey(Date.now());
  const speak=(t,i=true)=>{try{say(t,i);}catch(e){}};
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
+ /* Buddy's mouth: swap the open and shut pictures a few times. */
+ function chomp(img,times=3,gap=170,done){
+  if(!img){done&&done();return;}let k=0;clearInterval(img._chomp);
+  if(reduceMotion()){img.src=SHUT;done&&setTimeout(done,300);return;}
+  img._chomp=setInterval(()=>{img.src=k%2?SHUT:OPEN;if(++k>=times*2){clearInterval(img._chomp);img.src=SHUT;done&&done();}},gap);
+ }
+ [SHUT,OPEN].forEach(u=>{const i=new Image();i.src=u;});   // ready before the first chomp
+ const finishedToday=()=>(state.rounds||[]).filter(r=>r.day===today()&&r.complete).length;
 
  /* ---------- keep the screen awake ---------- */
  const awake=PokeKeepAwake.create({enabled:()=>settings.awake,onChange:()=>renderStatus()});
@@ -34,7 +45,7 @@ function createFocus(){
 
  /* ---------- the path of stones ---------- */
  const bar=document.createElement('div');bar.id='focusBar';bar.className='focus-bar';bar.hidden=true;bar.setAttribute('role','status');
- bar.innerHTML='<span class="focus-stones" id="focusStones"></span><span class="focus-left" id="focusLeft"></span>';
+ bar.innerHTML='<span class="focus-track" id="focusTrack"><span class="focus-stones" id="focusStones"></span><img class="stone-fox" id="focusShark" alt="" src="'+SHUT+'"></span><span class="focus-left" id="focusLeft"></span>';
  $('backBtn').after(bar);
  const cue=document.createElement('div');cue.id='focusCue';cue.className='focus-cue';cue.hidden=true;cue.setAttribute('aria-live','assertive');
  document.body.append(cue);
@@ -45,14 +56,22 @@ function createFocus(){
   const s=$('focusStones');s.replaceChildren();
   for(let i=0;i<round.target;i++){
    const d=document.createElement('span');d.className='stone'+(i<round.done?' done':'')+(i===round.done?' now':'')+(grow&&i===round.done-1?' pop':'');
-   if(i===Math.min(round.done,round.target-1)){const img=new Image();img.src=FOX;img.alt='';img.className='stone-fox';d.append(img);}
    s.append(d);
   }
+  // the treat Jonah picked waits at the end of the path
+  const t=F.treat(round.treat),goal=document.createElement('span');goal.className='stone goal'+(round.done>=round.target?' near':'');goal.textContent=t.emoji;goal.id='focusGoal';s.append(goal);
+  // Buddy swims to the stone of the question he is on, and to the treat after the last one
+  const sh=$('focusShark'),at=s.children[Math.min(round.done,round.target)];
+  sh.classList.toggle('instant',!grow);
+  sh.style.left=(at.offsetLeft+at.offsetWidth/2)+'px';
   const left=round.target-round.done;$('focusLeft').textContent=left>0?left+' more':'';
-  bar.setAttribute('aria-label','Focus path: '+round.done+' of '+round.target+' done');
+  bar.setAttribute('aria-label','Focus path: '+round.done+' of '+round.target+' done. Buddy is swimming to the '+t.label.toLowerCase()+'.');
  }
+ /* Buddy swims in with the reminder and "talks" it. */
  function showCue(text,kind){
-  cue.textContent=text;cue.className='focus-cue '+kind;cue.hidden=false;
+  cue.innerHTML='<img class="cue-shark" alt="" src="'+SHUT+'"><span class="cue-text"></span>';cue.querySelector('.cue-text').textContent=text;
+  cue.className='focus-cue '+kind;cue.hidden=false;void cue.offsetWidth;cue.classList.add('in');
+  chomp(cue.querySelector('.cue-shark'),4,200);
   bar.classList.remove('nudge');void bar.offsetWidth;bar.classList.add('nudge');
   clearTimeout(showCue.t);showCue.t=setTimeout(()=>{cue.hidden=true;},4500);
  }
@@ -80,19 +99,24 @@ function createFocus(){
   if(!settings.rounds||!F.counts(cur))return;
   if(q!==cur){q=cur;wrongAt=[];cuesQ=0;rushedQ=false;}
   if(breakOpen){startAfterBreak=true;return;}
-  if(!round){round=F.start(state,{now:Date.now(),day:today(),section:cur.section});}
+  if(!round){round=newRound(cur);}
   renderBar();
  }
+ function newRound(cur){const r=F.start(state,{now:Date.now(),day:today(),section:cur.section});r.treat=F.treat(settings.treat).id;return r;}
  function onRespond(cur,correct){
   if(!round||!F.counts(cur)||round.done>=round.target)return;   // path already full: the break is about to open
   const now=Date.now();
   if(!correct){
    wrongAt.push(now);
-   if(!rushedQ&&wrongAt.length>=2&&now-wrongAt[wrongAt.length-2]<F.RUSH_MS){rushedQ=true;round.rushed++;showCue('Slow down. Look first, then tap.','rush');speak('Slow down. Look first, then tap.');}
+   if(!rushedQ&&wrongAt.length>=2&&now-wrongAt[wrongAt.length-2]<F.RUSH_MS){rushedQ=true;round.rushed++;showCue('Slow fins! Look first, then tap.','rush');speak('Slow fins! Look first, then tap.');}
    return;
   }
   round.done++;renderBar(true);
-  if(round.done>=round.target)setTimeout(()=>{if(round&&round.done>=round.target)end(false);},1300);
+  if(round.done>=round.target){
+   // Buddy reaches the treat and chomps it, then the break opens
+   setTimeout(()=>{const g=$('focusGoal');if(g)g.classList.add('eaten');chomp($('focusShark'),3,160);},650);
+   setTimeout(()=>{if(round&&round.done>=round.target)end(false);},1900);
+  }
  }
  /* Eyes wandered: no tap for a while on a question he should be answering. */
  setInterval(()=>{
@@ -103,29 +127,40 @@ function createFocus(){
   const now=Date.now();
   if(now-t.lastInteraction<F.DRIFT_MS||now-lastCue<F.DRIFT_MS||cuesQ>=F.MAX_CUES_PER_QUESTION)return;
   cuesQ++;round.cues++;lastCue=now;
-  showCue('Eyes back on your question!','drift');speak('Jonah, eyes back on your question.');
+  showCue('Eyes on your question!','drift');speak('Jonah! Eyes on your question.');
  },1000);
 
  /* ---------- end of a round: well done, a movement break, then choose ---------- */
  const brk=document.createElement('div');brk.id='focusBreak';brk.className='adventure-modal focus-break';brk.hidden=true;
  brk.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focusBreakTitle">'+
-  '<img class="focus-hero" src="'+FOX+'" alt="" width="112" height="88"><h2 id="focusBreakTitle"></h2><p id="focusBreakText"></p>'+
+  '<div class="focus-hero-wrap"><img class="focus-hero" id="focusHero" src="'+SHUT+'" alt="" width="140" height="102"><span class="focus-hero-treat" id="focusHeroTreat"></span></div><h2 id="focusBreakTitle"></h2><p id="focusBreakText"></p><p class="focus-shells" id="focusShells" hidden></p>'+
   '<div class="focus-move" id="focusMove" hidden><div class="focus-move-label">Move break</div><div class="focus-move-text" id="focusMoveText"></div><div class="focus-move-dots" id="focusMoveDots"></div></div>'+
-  '<div class="focus-actions" id="focusActions" hidden><button class="btn" id="focusAgain"></button><button class="btn secondary" id="focusDone">All done</button></div></div>';
+  '<div class="focus-next" id="focusActions" hidden><p class="focus-pick" id="focusPick">Another round? Pick Buddy’s treat:</p><div class="focus-treats" id="focusTreats"></div><div class="focus-row"><button class="btn secondary focus-home" id="focusDone" aria-label="All done, go home">'+(()=>{try{return PokeVisuals.icon('home');}catch(e){return '';}})()+'</button><button class="btn icon focus-listen-inline" id="focusListen" aria-label="Hear it again">'+(()=>{try{return PokeVisuals.icon('listen');}catch(e){return '';}})()+'</button></div></div></div>';
  document.body.append(brk);
  function end(left){
   const out=F.finish(state,round,{now:Date.now(),left});
   round=null;renderBar();
   if(out.ignored)return;
   state=out.state;save();
+  out.shells=F.shellsFor(out.round);
+  if(out.shells){try{fox.earn(out.shells);}catch(e){}}
   if(!left)openBreak(out);
+ }
+ /* The four treats as big buttons; picking one is also "go". */
+ function treatButtons(box,onPick){
+  box.innerHTML=F.TREATS.map(t=>'<button class="btn focus-treat'+(t.id===settings.treat?' last':'')+'" data-treat="'+esc(t.id)+'" aria-label="'+esc(t.label)+'"><span class="tr-e" aria-hidden="true">'+t.emoji+'</span><span class="tr-l">'+esc(t.label)+'</span></button>').join('');
+  box.querySelectorAll('[data-treat]').forEach(b=>b.onclick=()=>{settings.treat=b.dataset.treat;saveSettings();onPick(F.treat(settings.treat));});
  }
  function openBreak(out){
   breakOpen=true;brk.hidden=false;startAfterBreak=!!adventure.tracker?.question();
-  const r=out.round,next=F.length(state);
+  const r=out.round,next=F.length(state),t=F.treat(r.treat);
   $('focusBreakTitle').textContent=r.focused?'Focus star! ★':'Round done!';
-  $('focusBreakText').textContent=out.change>0?'You kept your eyes on it. Your next path is longer: '+next+' stones!':r.focused?'You kept your eyes on it!':'You finished. Next time, eyes on the question the whole way.';
-  speak(out.change>0?'Focus star! You earned a longer path.':r.focused?'Focus star! You kept your eyes on it.':'Round done!');
+  $('focusBreakText').textContent='Buddy ate the '+t.label.toLowerCase()+'! '+(out.change>0?'You kept your eyes on it. Your next path is longer: '+next+' stones!':r.focused?'You kept your eyes on it!':'Next time, eyes on the question the whole way.');
+  $('focusShells').hidden=!out.shells;$('focusShells').textContent=out.shells?'🐚 +'+out.shells+' shells for Buddy':'';
+  speak('Buddy ate the '+t.label.toLowerCase()+'! '+(out.change>0?'Focus star! You earned a longer path.':r.focused?'Focus star! Buddy gets '+out.shells+' shells.':'Round done!'));
+  // the treat sits by Buddy's mouth and goes in three chomps
+  const ht=$('focusHeroTreat');ht.textContent=t.emoji;ht.className='focus-hero-treat';
+  setTimeout(()=>{ht.classList.add('eaten');chomp($('focusHero'),3,170);},500);
   $('focusMove').hidden=true;$('focusActions').hidden=true;
   const moves=F.moveBreak();let i=0;
   const dots=$('focusMoveDots');dots.replaceChildren(...moves.map(()=>document.createElement('span')));
@@ -134,8 +169,10 @@ function createFocus(){
    if(!breakOpen)return;
    if(i>=moves.length){
     $('focusMove').hidden=true;$('focusActions').hidden=false;
-    $('focusAgain').textContent='Another round ('+F.length(state)+')';$('focusAgain').focus();
-    speak('Ready for another round?');return;
+    $('focusPick').textContent=startAfterBreak?'Another round of '+F.length(state)+'? Pick Buddy’s treat:':'Pick Buddy’s treat for next time:';
+    treatButtons($('focusTreats'),tr=>{closeBreak(true);speak('Buddy wants the '+tr.label.toLowerCase()+'. Here we go. Eyes on the question.');});
+    $('focusTreats').querySelector('.last')?.focus();
+    breakSaid=startAfterBreak?'Want another round? Tap the treat you want Buddy to eat. Or tap the house to stop.':'Tap the treat Buddy should eat next time. Or tap the house to stop.';speak(breakSaid);return;
    }
    const m=moves[i];$('focusMove').hidden=false;$('focusMoveText').textContent=m.text;
    $('focusMove').classList.toggle('trick',!m.fox);
@@ -150,25 +187,83 @@ function createFocus(){
  }
  function closeBreak(again){
   clearTimeout(openBreak.t);breakOpen=false;brk.hidden=true;
-  if(again&&startAfterBreak&&settings.rounds){const cur=adventure.tracker?.question();if(F.counts(cur)){round=F.start(state,{now:Date.now(),day:today(),section:cur.section});q=cur;wrongAt=[];cuesQ=0;rushedQ=false;adventure.tracker.resume();}}
+  if(again&&startAfterBreak&&settings.rounds){const cur=adventure.tracker?.question();if(F.counts(cur)){round=newRound(cur);q=cur;wrongAt=[];cuesQ=0;rushedQ=false;adventure.tracker.resume();}}
   startAfterBreak=false;renderBar();
  }
- $('focusAgain').onclick=()=>{closeBreak(true);speak('Here we go. Eyes on the question.');};
+ let breakSaid='';$('focusListen').onclick=()=>{if(breakSaid)speak(breakSaid);};
  $('focusDone').onclick=()=>{closeBreak(false);try{shutUp();}catch(e){}$('backBtn').click();};
 
- /* ---------- learn first, then play (optional, grown-ups choose) ---------- */
+ /* ---------- learn first, then play, with Buddy explaining it out loud ----------
+    Jonah cannot read yet, so everything here is spoken, shown with a small moving demo of the path, and
+    can be heard again with the speaker button. The first time, Buddy introduces himself step by step. */
+ const INTRO='pokemath_buddy_intro_v1',ico=n=>{try{return PokeVisuals.icon(n);}catch(e){return '';}};
  const gate=document.createElement('div');gate.id='focusGate';gate.className='adventure-modal focus-break';gate.hidden=true;
- gate.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focusGateTitle"><img class="focus-hero" src="'+FOX+'" alt="" width="112" height="88"><h2 id="focusGateTitle">First a focus round, then play!</h2><p>Finish one path of stones and the games open for today.</p><div class="focus-actions"><button class="btn" id="focusGateGo">Start Sound quest</button><button class="btn secondary" id="focusGateBack">Back</button></div></div>';
+ gate.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focusGateTitle">'+
+  '<button class="btn icon focus-listen" id="focusGateListen" aria-label="Hear it again">'+ico('listen')+'</button>'+
+  '<div class="focus-hero-wrap"><img class="focus-hero" id="focusGateHero" src="'+SHUT+'" alt="" width="140" height="102"><span class="focus-hero-treat" id="focusGateBubble" hidden></span></div>'+
+  '<h2 id="focusGateTitle">Help Buddy swim to his treat!</h2><p id="focusGateText"></p>'+
+  '<div class="focus-demo" aria-hidden="true"><span class="focus-track"><span class="focus-stones" id="focusDemoStones"></span><img class="stone-fox" id="focusDemoShark" alt="" src="'+SHUT+'"></span></div>'+
+  '<div class="focus-next"><div class="focus-treats" id="focusGateTreats" hidden></div><button class="btn secondary focus-home" id="focusGateBack" aria-label="Back home">'+ico('home')+'</button></div></div>';
  document.body.append(gate);
  const locked=()=>settings.firstThen&&settings.rounds&&!F.earnedPlay(state,today());
+ let tour=0,lastSaid='',demoTimer=0;
+ const tell=t=>{lastSaid=t;speak(t);};
+ function demoSetup(emoji){
+  const s=$('focusDemoStones');s.replaceChildren();
+  for(let i=0;i<5;i++){const d=document.createElement('span');d.className='stone';s.append(d);}
+  const g=document.createElement('span');g.className='stone goal';g.textContent=emoji;s.append(g);demoAt(0,true);
+ }
+ function demoAt(i,instant){
+  const s=$('focusDemoStones'),sh=$('focusDemoShark'),at=s.children[i];if(!at)return;
+  [...s.children].forEach((c,k)=>{if(!c.classList.contains('goal'))c.className='stone'+(k<i?' done':'')+(k===i?' now':'');});
+  sh.classList.toggle('instant',!!instant);sh.style.left=(at.offsetLeft+at.offsetWidth/2)+'px';
+ }
+ function demoSwim(done){clearInterval(demoTimer);let i=0;demoAt(0,true);demoTimer=setInterval(()=>{i++;demoAt(i);if(i>=5){clearInterval(demoTimer);done&&done();}},650);}
+ function demoChomp(){const g=$('focusDemoStones').lastChild;chomp($('focusDemoShark'),3,160);setTimeout(()=>g&&g.classList.add('eaten'),250);}
+ /* Speak each step, then move on after roughly the time it takes to say it. */
+ function narrate(steps,done){
+  clearTimeout(tour);let i=0;
+  const next=()=>{if(gate.hidden)return;if(i>=steps.length){done&&done();return;}
+   const st=steps[i++];$('focusGateText').textContent=st.text;tell(st.text);try{st.act&&st.act();}catch(e){}
+   tour=setTimeout(next,(st.ms||0)+1000+st.text.split(/\s+/).length*390);};
+  next();
+ }
+ function showTreats(){
+  const box=$('focusGateTreats');box.hidden=false;
+  treatButtons(box,tr=>{
+   try{localStorage.setItem(INTRO,'1');}catch(e){}
+   clearTimeout(tour);box.hidden=true;demoSetup(tr.emoji);
+   tell('Buddy wants the '+tr.label.toLowerCase()+'! Each answer moves him one stone.');
+   demoSwim(()=>demoChomp());chomp($('focusGateHero'),3,170);
+   setTimeout(()=>{if(gate.hidden)return;gate.hidden=true;$('homeSoundQuestBtn')?.click();},4600);
+  });
+  box.querySelector('.last')?.focus();
+ }
+ function openGate(intro){
+  gate.hidden=false;$('focusGateTreats').hidden=true;$('focusGateBubble').hidden=true;
+  demoSetup(F.treat(settings.treat).emoji);
+  const steps=intro?[
+   {text:'Hi Jonah! I am Buddy, your shark.',act:()=>chomp($('focusGateHero'),2,180)},
+   {text:'When you answer a question, I swim one stone.',act:()=>demoSwim(),ms:1800},
+   {text:'At the end, I eat my treat. Chomp!',act:()=>demoChomp()},
+   {text:'If your eyes wander, I swim over and say: eyes on your question!',act:()=>{const b=$('focusGateBubble');b.textContent='👀';b.className='focus-hero-treat look';b.hidden=false;chomp($('focusGateHero'),3,200);}},
+   {text:'Finish the stones, and I get shells. Then the games open!',act:()=>{const b=$('focusGateBubble');b.textContent='🐚';b.className='focus-hero-treat look';b.hidden=false;}},
+   {text:'Now tap the treat you want me to eat!',act:()=>{$('focusGateBubble').hidden=true;showTreats();}}
+  ]:[
+   {text:'First, help Buddy swim to his treat. Then the games open!',act:()=>demoSwim(()=>demoChomp()),ms:800},
+   {text:'Tap the treat you want Buddy to eat!',act:showTreats}
+  ];
+  narrate(steps);
+ }
+ const introSeen=()=>{try{return localStorage.getItem(INTRO)==='1';}catch(e){return true;}};
  document.addEventListener('click',ev=>{
   const b=ev.target.closest&&ev.target.closest(PLAYS.map(id=>'#'+id).join(','));
   if(!b||!locked())return;
   ev.preventDefault();ev.stopImmediatePropagation();
-  gate.hidden=false;$('focusGateGo').focus();speak('First a focus round, then play!');
+  openGate(!introSeen());
  },true);
- $('focusGateGo').onclick=()=>{gate.hidden=true;$('homeSoundQuestBtn')?.click();};
- $('focusGateBack').onclick=()=>{gate.hidden=true;};
+ $('focusGateBack').onclick=()=>{clearTimeout(tour);clearInterval(demoTimer);gate.hidden=true;try{shutUp();}catch(e){}};
+ $('focusGateListen').onclick=()=>{if(lastSaid)speak(lastSaid);};
  function renderGate(){const l=locked();for(const id of PLAYS)$(id)?.classList.toggle('focus-locked',l);}
 
  /* ---------- grown-ups ---------- */
@@ -177,12 +272,13 @@ function createFocus(){
   '<label class="focus-toggle"><input type="checkbox" id="focusAwake"> Keep the screen on while the app is in use</label><p class="muted" id="focusAwakeStatus"></p>'+
   '<label class="focus-toggle"><input type="checkbox" id="focusRounds"> Focus rounds in lessons (path of stones, reminders, movement break)</label>'+
   '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games, My Pokémon and Shark open after one finished round each day</label>'+
-  '<div id="focusStats"></div></div>';
+  '<button class="btn secondary" id="focusIntroAgain">Play Buddy’s spoken introduction for Jonah</button><div id="focusStats"></div></div>';
  $('learningDashboard').before(panel);
  panel.addEventListener('toggle',()=>{if(panel.open)renderPanel();});
  $('focusAwake').onchange=e=>{settings.awake=e.target.checked;saveSettings();if(settings.awake)awake.touch();else awake.release();renderStatus();};
  $('focusRounds').onchange=e=>{settings.rounds=e.target.checked;saveSettings();if(!settings.rounds&&round){round=null;}renderBar();renderGate();};
  $('focusFirst').onchange=e=>{settings.firstThen=e.target.checked;saveSettings();renderGate();};
+ $('focusIntroAgain').onclick=()=>{try{localStorage.removeItem(INTRO);}catch(e){}$('ppClose')?.click();openGate(true);};
  function renderStatus(){
   const el=$('focusAwakeStatus');if(!el)return;
   const s=settings.awake?awake.status:'off';
@@ -196,14 +292,13 @@ function createFocus(){
  function renderPanel(){
   $('focusAwake').checked=settings.awake;$('focusRounds').checked=settings.rounds;$('focusFirst').checked=settings.firstThen;renderStatus();
   const t=today(),s=F.summary(state,t,L.shiftDay(t,-6)),w=s.week;
-  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   $('focusStats').innerHTML='<table><tbody>'+
    `<tr><td>Round length now</td><td><b>${s.length} questions</b> · step ${s.step} of ${s.steps}${s.next?` · ${s.toNext} more focused round${s.toNext===1?'':'s'} to reach ${s.next}`:''}</td></tr>`+
    `<tr><td>Today</td><td><b>${s.today.complete}</b> finished · ${s.today.focused} focused</td></tr>`+
    `<tr><td>Last 7 days</td><td><b>${w.complete}</b> finished on ${w.days} day${w.days===1?'':'s'} · ${w.focused} focused · ${w.left} left part-way</td></tr>`+
    `<tr><td>Reminders per round</td><td>${w.cues===null?'—':esc(w.cues)} <small>(eyes wandered 25 s)</small></td></tr>`+
    `<tr><td>Rushed taps per round</td><td>${w.rushed===null?'—':esc(w.rushed)}</td></tr></tbody></table>`+
-   '<p class="muted">A round is focused when he finishes it with at most one reminder and no more than one burst of rushed taps. Two focused rounds in a row add length (4 → 5 → 6 → 8 → 10 → 12); two unfocused or unfinished rounds take one step back. Correct answers are not part of it: this measures staying with the task.</p>';
+   '<p class="muted">A round is focused when he finishes it with at most one reminder and no more than one burst of rushed taps. Two focused rounds in a row add length (4 → 5 → 6 → 8 → 10 → 12); two unfocused or unfinished rounds take one step back. Correct answers are not part of it: this measures staying with the task. Each focused round also gives Buddy '+F.FOCUS_SHELLS+' shells, and Jonah picks the treat Buddy swims to.</p>';
  }
- return {get state(){return state;},get round(){return round;},get settings(){return settings;},awake,renderGate};
+ return {get state(){return state;},get round(){return round;},get settings(){return settings;},awake,renderGate,finishedToday};
 }

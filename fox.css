@@ -16,3 +16,6 @@
 @keyframes fox-glow{50%{box-shadow:0 0 0 8px #3cc7b422}}
 @media(max-width:420px){.fox-shop{grid-template-columns:repeat(4,minmax(0,1fr))}.fox-ie{font-size:28px}}
 @media(prefers-reduced-motion:reduce){.fox-heart,#foxBtn.fox-new{animation:none}}
+.fox-zzz{position:absolute;right:4px;top:-6px;font-size:32px;animation:foxzzz 2.4s ease-in-out infinite}
+@keyframes foxzzz{50%{transform:translateY(-8px) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.fox-zzz{animation:none}}

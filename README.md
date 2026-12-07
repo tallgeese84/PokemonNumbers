@@ -1,3 +1,13 @@
+## v101 · Buddy coaches focus
+
+- **Buddy swims the focus path.** He moves one stone per answer towards the treat Jonah picked; after the last answer he chomps it, then the break opens with "Buddy ate the fish!".
+- **Pick Buddy's treat** (fish, shrimp, squid or cake) before a round: on the "learn first" screen and at the end of each break, where the treats are also the "another round" buttons.
+- **Bonus shells for focused rounds:** 3 shells when a round is finished with at most one reminder and at most one burst of rushed taps (right answers don't matter), shown and spoken on the break screen.
+- **Buddy gives the reminders:** he swims in with "Eyes on your question!" or "Slow fins! Look first, then tap." and talks them.
+- **Learn first, then play is on** (switched on once for everyone; a grown-up can turn it off again in Grown-ups › Focus & screen). Games, My Pokémon and the shark den open after one finished round each day.
+- **Den time:** 5 minutes of play, then Buddy naps until Jonah finishes another focus round (or 30 minutes pass, or a new day). Buddy is never sad or hungry.
+- **Made for a child who can't read yet:** the first time, Buddy introduces himself out loud with a small moving demo of the path; every screen speaks its instructions and has a speaker button to hear them again; stop is a house picture, go is a play picture. Grown-ups can replay the introduction from Focus & screen.
+
 ## v100.1 · Credit for the shark
 
 - Grown-ups › Jonah’s shark now credits the model: “Shark low poly” by Agher (free on Fab/Sketchfab, linked), and says what was changed for the app.

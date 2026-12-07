@@ -17,12 +17,13 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
    w.Date.now=()=>now;w.TextEncoder=TextEncoder;w.AbortController=AbortController;w.AbortSignal=AbortSignal;
    const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?()=>({width:10}):k==='getImageData'?()=>({data:new Uint8ClampedArray(4)}):()=>{},set:()=>true});w.HTMLCanvasElement.prototype.getContext=()=>ctx;
    w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.confirm=()=>true;w.alert=()=>{};
-   for(const [k,v] of Object.entries(saved||{pokemath_learning_v1:JSON.stringify({sessions:{[old.id]:old}}),cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off'}))w.localStorage.setItem(k,v);
+   for(const [k,v] of Object.entries(saved||{pokemath_learning_v1:JSON.stringify({sessions:{[old.id]:old}}),cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off',pokemath_focus_settings:JSON.stringify({firstThen:false,v:2})}))w.localStorage.setItem(k,v);
    w.fetch=async(u,o)=>{if(!String(new URL(u,BASE)).startsWith(BASE))throw Error('External requests disabled in test');return fetch(new URL(u,BASE),o);};
   }});
   await until(()=>dom.window.eval('typeof adventure!=="undefined"'),'app boot');await dom.window.eval('adventure.ready');await until(()=>dom.window.eval('collectionReady'),'collection');return dom;
  }
  let dom=await load(),w=dom.window,d=w.document,$=id=>d.getElementById(id),click=el=>{assert(el,'button exists');el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+ // "Learn first, then play" (on by default since v101) has its own coverage; this flow opens the games directly.
  // Rewards have their own regression coverage; avoid interrupting this guided session with a catch modal.
  w.eval('addStar=()=>{}');
  // Direct maths learning must remain visible after all runtime UI initialization.

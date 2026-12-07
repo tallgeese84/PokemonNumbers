@@ -28,3 +28,14 @@ test('every trick and shop action plays an animation that the shark model actual
  assert.ok(gltf.meshes.some(m=>m.primitives.some(p=>p.targets&&p.targets.length)),'mouth can open');
  const chomp=gltf.animations.find(a=>a.name==='Shark_Chomp');assert.ok(chomp.channels.some(c=>c.target.path==='weights'),'the chomp opens the jaw');
 });
+test('den time: 5 minutes of play, then a nap until the next finished round, 30 minutes, or a new day',()=>{
+ const day='2026-12-07',min=60000;let d=null,r;
+ for(let t=1;t<300;t++){r=X.denTick(d,{now:t*1000,day,rounds:1,dt:1000});d=r.den;assert.equal(r.nap,false);}
+ r=X.denTick(d,{now:5*min,day,rounds:1,dt:1000});assert.equal(r.nap,true,'nap after 300 one-second ticks');d=r.den;
+ assert.equal(X.denCheck(d,{now:6*min,day,rounds:1}).napping,true,'reopening the den does not wake him');
+ assert.equal(X.denTick(d,{now:7*min,day,rounds:1,dt:min}).nap,false,'no second nap while asleep');
+ let c=X.denCheck(d,{now:8*min,day,rounds:2});assert.equal(c.napping,false);assert.equal(c.woke,true);assert.equal(c.den.used,0,'a finished round wakes him with fresh play time');
+ assert.equal(X.denCheck(d,{now:5*min+X.WAKE_MS,day,rounds:1}).napping,false,'or 30 minutes');
+ assert.equal(X.denCheck(d,{now:6*min,day:'2026-12-08',rounds:0}).napping,false,'or a new day');
+ r=X.denTick(null,{now:1,day,rounds:0,dt:3600000});assert.equal(r.den.used,5000,'a long gap never counts as play');
+});

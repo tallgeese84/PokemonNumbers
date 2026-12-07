@@ -53,5 +53,13 @@ function moveBreak(rnd=Math.random){
   const say=[pick(),pick()],trick=TRICKS[Math.floor(rnd()*TRICKS.length)];
   return [{text:'Shark says: '+say[0]+'!',fox:true},{text:'Shark says: '+say[1]+'!',fox:true},{text:trick[0].toUpperCase()+trick.slice(1)+'!',fox:false},{text:'Shark says: sit down and take one big breath.',fox:true}];
 }
-return {LENGTHS,DRIFT_MS,RUSH_MS,MAX_CUES_PER_QUESTION,COUNTED,counts,fresh,length,start,isFocused,finish,summary,earnedPlay,merge,moveBreak};
+/* Buddy the shark is the goal at the end of every path: Jonah picks his treat before a round. */
+const TREATS=[{id:'fish',emoji:'🐟',label:'Fish'},{id:'shrimp',emoji:'🦐',label:'Shrimp'},{id:'squid',emoji:'🦑',label:'Squid'},{id:'cake',emoji:'🍰',label:'Cake'}];
+const treat=id=>TREATS.find(t=>t.id===id)||TREATS[0];
+/* A focused round also earns Buddy shells: this rewards staying with the task, not right answers. */
+const FOCUS_SHELLS=3;
+const shellsFor=r=>!!r&&r.focused&&!r.left?FOCUS_SHELLS:0;
+/* Settings saved before v101 get "learn first, then play" switched on once; later choices are kept. */
+function migrateSettings(s){s={...(s||{})};if(!(s.v>=2)){s.firstThen=true;s.v=2;return {settings:s,changed:true};}return {settings:s,changed:false};}
+return {LENGTHS,DRIFT_MS,RUSH_MS,MAX_CUES_PER_QUESTION,COUNTED,counts,fresh,length,start,isFocused,finish,summary,earnedPlay,merge,moveBreak,TREATS,treat,FOCUS_SHELLS,shellsFor,migrateSettings};
 });

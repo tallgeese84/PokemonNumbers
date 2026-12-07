@@ -1,3 +1,9 @@
+# v101 Buddy coaches focus
+
+- 233 Node tests pass, plus the sittings and nightly flow checks (the sittings flow now sets "learn first" off, as a grown-up would, because it opens the games directly). New: the four treats; bonus shells only for finished focused rounds; "learn first" switched on once and a later grown-up choice kept; den time and naps (nap after 5 minutes of 1-second ticks, no second nap while asleep, wakes after another finished round, 30 minutes or a new day, a long gap never counts as play).
+- Browser (tablet width): first tap on a locked play button gives the spoken introduction in order with the moving demo, the speaker button repeats the last instruction, picking squid starts the Sound quest with squid at the end of the path; the second time a short version is spoken. In an addition lesson Buddy moves one stone per answer, chomps the fish after the last answer, the break says and shows "+3 shells", and picking cake starts the next round with cake. Buddy's reminder appears with his picture and is spoken. With 3 seconds of den time left the den says nap time and returns home; the shark button then shows the spoken nap screen.
+- Not checked on Jonah's tablet: timing of the spoken introduction with the tablet's own voice (the steps wait about as long as each sentence takes to say).
+
 # v100.1 shark credit
 
 - Credit text and link in Grown-ups › Jonah’s shark; all Node tests pass. The model file is unchanged apart from its built-in credit line.

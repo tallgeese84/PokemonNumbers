@@ -42,5 +42,20 @@ const TRICKS=[{clip:'Shark_Nod',name:'Nod'},{clip:'Shark_LookAround',name:'Look 
 /* Clips the shop uses: eating a treat, catching the ball, popping bubbles. */
 const CLIPS={treat:'Shark_Chomp',ball:'Shark_Flip',bubbles:'Shark_Spin'};
 const tricks=p=>TRICKS.slice(0,tails(p));
-return {MAX_POINTS,TAIL_AT,TRICKS,CLIPS,tricks,points,tails,nextTail,growth,SHOP,BY,freshState,balance,buy,mergeState};
+/* Den time: Buddy plays for 5 minutes, then takes a nap. He wakes when Jonah finishes another focus round,
+   after 30 minutes, or on a new day. Nap time is a rest, never a punishment: Buddy is never sad. */
+const DEN_MS=5*60*1000,WAKE_MS=30*60*1000;
+function denFresh(day){return {day,used:0,napAt:0,roundsAtNap:0};}
+function denCheck(d,{now,day,rounds}){
+ let den=d&&d.day===day?{...denFresh(day),...d}:denFresh(day),woke=false;
+ if(den.napAt&&((rounds|0)>(den.roundsAtNap|0)||now-den.napAt>=WAKE_MS)){den={...den,used:0,napAt:0};woke=true;}
+ return {den,napping:!!den.napAt,woke};
+}
+function denTick(d,{now,day,rounds,dt}){
+ const c=denCheck(d,{now,day,rounds});if(c.napping)return {den:c.den,nap:false,napping:true};
+ const used=c.den.used+Math.max(0,Math.min(dt|0,5000));   // a sleeping tablet or a long frame never counts as play
+ if(used>=DEN_MS)return {den:{...c.den,used:DEN_MS,napAt:now,roundsAtNap:rounds|0},nap:true,napping:true};
+ return {den:{...c.den,used},nap:false,napping:false};
+}
+return {MAX_POINTS,TAIL_AT,TRICKS,CLIPS,tricks,points,tails,nextTail,growth,SHOP,BY,freshState,balance,buy,mergeState,DEN_MS,WAKE_MS,denFresh,denCheck,denTick};
 });
