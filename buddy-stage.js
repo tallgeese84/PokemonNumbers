@@ -216,15 +216,39 @@ function createBuddyStage(opt){
     with a few bubbles, then he munches. Before, the fish simply disappeared. ---------- */
  let gulp=null,snapAt=-1e9,mouthLast=0,slowmo=1;   // slowmo: only for checking the motion frame by frame
  function startGulp(obj,o,now,done){if(!obj){done();return;}gulp={obj,from:obj.position.clone(),s0:obj.scale.clone(),t0:now+(o.delay||0)*slowmo,dur:o.dur*slowmo,to:o.to,done};}
- function mouthPt(){const L=model?model.nose*root.scale.x:1,fwd=new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch)),
-   up=new THREE.Vector3(0,1,0).applyEuler(root.rotation);const mo=opt.buddy().mouth||[.72,.14];return ag.pos.clone().addScaledVector(fwd,L*mo[0]).addScaledVector(up,-L*mo[1]);}   // where each animal's mouth is
+ function mouthPt(fw=1){const L=model?model.nose*root.scale.x:1,fwd=new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch)),
+   up=new THREE.Vector3(0,1,0).applyEuler(root.rotation);const mo=opt.buddy().mouth||[.72,.14];return ag.pos.clone().addScaledVector(fwd,L*mo[0]*fw).addScaledVector(up,-L*mo[1]);}   // where each animal's mouth is
  function gulpStep(now){if(!gulp||now<gulp.t0)return;const g=gulp,k=Math.min(1,(now-g.t0)/g.dur),e=k*k;
   if(g.to==='mouth'){g.obj.position.lerpVectors(g.from,mouthPt(),e);g.obj.scale.copy(g.s0).multiplyScalar(1-.8*e);}
   else g.obj.scale.copy(g.s0).multiplyScalar(1-k);   // the fox: his food gets smaller in the bowl as he eats
   if(k>=1){gulp=null;g.done();}}
- function bite(){snapAt=performance.now();   // the jaw snaps shut on it, with a few bubbles (the bite move itself started as he reached it)
-  if(camera&&view==='den'){const p=screenOf(mouthPt());for(let i=0;i<5;i++){const b=at('buddy-heart','🫧',p.x+rnd(-26,26),p.y+rnd(-14,10),1500);b.style.fontSize=(14+i*3)+'px';b.style.animationDelay=(i*.08)+'s';}}}
+ /* v112 chomping: he catches it in his jaws and holds it there (a fish wriggles), turns side-on, and bites three times:
+    each bite his jaw opens and snaps shut, his head jerks, bits and bubbles fly and the food gets smaller; the last bite
+    swallows it. */
+ let chomp=null;const BITES=[620,1300,1980],CHOMP_END=2250,PULL=220;
+ function startChomp(obj,now,done){if(!obj){done();return;}sprites=sprites.filter(sp=>sp.obj!==obj);   // the food stops sinking: it is his now
+  chomp={obj,from:obj.position.clone(),s0:obj.scale.clone(),t0:now,bitten:0,done,fish:!obj.isSprite,col:colourOf(obj)};}
+ function colourOf(o){let c=null;o.traverse&&o.traverse(m=>{if(!c&&m.isMesh&&m.material&&m.material.color)c=m.material.color.clone();});return c||new THREE.Color(o.isSprite?0x8cc4ec:0xff9a5a);}
+ function chompStep(now){if(!chomp)return;const c=chomp,t=(now-c.t0)/slowmo,mp=mouthPt(1.08);
+  if(t<PULL){const e=t/PULL;c.obj.position.lerpVectors(c.from,mp,e*e);}else c.obj.position.copy(mp);
+  while(c.bitten<BITES.length&&t>=BITES[c.bitten]){c.bitten++;crumbs(mp,c.col,c.bitten);emit('chomp',c.bitten);}
+  const big=c.fish?1+.6*Math.min(1,t/PULL):1,left=[1,.72,.45,0][c.bitten];c.obj.scale.copy(c.s0).multiplyScalar(Math.max(.001,left*big));   // a caught fish shows a bit bigger, so Jonah can see it
+  if(c.fish){c.obj.rotation.set(0,ag.yaw+Math.PI/2+(c.bitten<2?Math.sin(t/45)*.5:0),Math.sin(t/60)*.2*(c.bitten<2?1:0));}   // across his jaws, wriggling
+  if(c.bitten>=BITES.length){c.obj.visible=false;}
+  if(t>=CHOMP_END){chomp=null;c.obj.scale.copy(c.s0);c.done();}}
+ function chompMouth(now){if(!chomp)return -1;const t=(now-chomp.t0)/slowmo;if(t<PULL)return 1;
+  for(const b of BITES){if(t>=b-330&&t<b-70)return (t-(b-330))/260;if(t>=b-70&&t<b)return 1-(t-(b-70))/70;}
+  return 0;}
+ function chompLook(now){if(!chomp)return null;const t=(now-chomp.t0)/slowmo;let x=0,y=0;   // head jerks down on each bite, and shakes
+  for(const b of BITES){const d=t-b;if(d>-330&&d<0)x-=.35*(d+330)/330;if(d>=0&&d<380){x+=.9*Math.exp(-d/90)*Math.sin(d/380*Math.PI);y+=.8*Math.sin(d/55)*Math.exp(-d/160);}}
+  return {x:clamp(x,-.8,1),y:clamp(y,-.8,.8)};}
+ function crumbs(p,col,n){if(!world)return;const last=n>=BITES.length;
+  for(let i=0;i<(last?3:5);i++){const m=new THREE.Mesh(new THREE.SphereGeometry(rnd(.025,.045),8,6),new THREE.MeshStandardMaterial({color:col,roughness:.6,transparent:true}));
+   m.position.copy(p);world.group.add(m);const v=new THREE.Vector3(rnd(-.7,.7),rnd(.2,.9),rnd(-.5,.7)),t0=performance.now(),o0=p.clone();
+   sprites.push({obj:m,parent:world.group,t0,dur:900,step:(k,o)=>{o.position.copy(o0).addScaledVector(v,k*.9);o.position.y-=k*k*.25;o.material.opacity=1-k;o.scale.setScalar(1-k*.5);}});}
+  if(camera&&view==='den'){const q=screenOf(p);for(let i=0;i<(last?6:3);i++){const b=at('buddy-heart','🫧',q.x+rnd(-24,24),q.y+rnd(-12,8),1400);b.style.fontSize=(13+i*3)+'px';b.style.animationDelay=(i*.07)+'s';}}}
  function mouthFor(now){   // how wide his mouth is open, 0 to 1
+  const cm=chompMouth(now);if(cm>=0)return clamp(cm,0,1);
   if(gulp&&gulp.to==='mouth')return 1;
   if(now-snapAt<110*slowmo)return clamp(1-(now-snapAt)/(110*slowmo),0,1);
   const g=(ag.state==='eat'&&ag.food)?ag.food.sprite.position:(ag.state==='hunt'&&world&&world.fish&&world.fish.alive(ag.prey))?world.fish.pos(ag.prey):null;
@@ -265,13 +289,13 @@ function createBuddyStage(opt){
    const near=sea&&fp?Math.min(n.distanceTo(fp),headTo(fp)+.05):fp?n.distanceTo(new THREE.Vector3(fp.x,n.y,fp.z)):9,long=now-(ag.eatAt||now)>10000;   // after 10 s, close enough is close enough
    if(fp&&(near<(sea?.5:.9)||(long&&near<(sea?1.1:1.3)))&&now>ag.busy){const fd=ag.food;ag.food=null;
     const gone=()=>{if(world)world.group.remove(fd.sprite);dispose(fd.sprite);};
-    if(sea){ag.state='gulp';clip(M.eat,now);startGulp(fd.sprite,{to:'mouth',dur:300},now,()=>{gone();bite();emit(fd.kind,fd);});}
+    if(sea){ag.state='gulp';ag.face=faceCam();startChomp(fd.sprite,now,()=>{gone();emit(fd.kind,fd);});}
     else{clip(M.eat,now);startGulp(fd.sprite,{to:'stay',dur:1300,delay:250},now,()=>{gone();emit(fd.kind,fd);});ag.state='pose';ag.hold=now+3000;ag.face=faceCam();}}}
   else if(ag.state==='hunt'){
    if(!W.fish||!W.fish.alive(ag.prey)||now-ag.huntAt>14000){if(W.fish)W.fish.prey(null);wander();}
    else if(head<.42||nose().distanceTo(goal)<.45){const i=ag.prey,F=W.fish;F.prey(null);ag.state='gulp';ag.run=false;
-    clip(M.eat,now);startGulp(F.grab(i),{to:'mouth',dur:300},now,()=>{if(world&&world.fish)world.fish.catch(i);bite();emit('catch');});}}
-  else if(ag.state==='gulp'){if(!gulp){ag.state='pose';ag.hold=now+2600;ag.face=faceCam();}}
+    ag.face=faceCam();startChomp(F.grab(i),now,()=>{if(world&&world.fish)world.fish.catch(i);emit('catch');});}}
+  else if(ag.state==='gulp'){ag.face=faceCam();if(!gulp&&!chomp){ag.state='pose';ag.hold=now+2200;}}   // he turns side-on so Jonah can watch him chomp
   else if(ag.state==='chase'){
    if(!W.ball.visible){wander();}
    else if(nose().distanceTo(W.ball.position)<(sea?.62:.55)&&now>ag.kickAt){
@@ -321,8 +345,8 @@ function createBuddyStage(opt){
   }
   frame++;if(view!=='den'&&frame%2)return;            // home and lessons: 30 frames a second is plenty
   const dt=lastT?Math.min(.1,(t-lastT)/1000):0;lastT=t;const time=t/1000;
-  if(view==='den'){step(dt,t);gulpStep(t);crewStep(dt,t);world.update(time,dt);
-   if(performance.now()-phaseAt>60000)dress();model.look.x=model.look.y=0;}
+  if(view==='den'){step(dt,t);gulpStep(t);chompStep(t);crewStep(dt,t);world.update(time,dt);
+   if(performance.now()-phaseAt>60000)dress();const cl=chompLook(t);model.look.x=cl?cl.x:0;model.look.y=cl?cl.y:0;}
   else{look.x+=(lookTo.x-look.x)*Math.min(1,dt*4);look.y+=(lookTo.y-look.y)*Math.min(1,dt*4);model.look.x=look.x;model.look.y=look.y;
    if(t>ag.busy)model.play(opt.buddy().move.idle,{once:false,fade:.4});
    const sea=opt.buddy().world==='sea';root.position.y=sea&&!reduce()?Math.sin(time*1.3)*.04:0;}

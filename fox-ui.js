@@ -111,6 +111,7 @@ function createFox(){
   else if(ev==='woke'){speak(pick([foxName()+' wakes up and stretches. Hello!','Good morning, '+kid()+'!',foxName()+' feels full of energy!']));}
   else if(ev==='pet'){act('pet');try{sndTap();}catch(e){}if(Math.random()<.3)speak(pick([foxName()+' loves cuddles!','Hello '+kid()+'!',...b.sounds]));}
   else if(ev==='go'){try{sndTap();}catch(e){}}
+  else if(ev==='chomp'){try{sndTap();}catch(e){}if(data===1&&Math.random()<.5)speak(pick(['Chomp!','Crunch!','Munch munch!']),false);}
   else if(ev==='catch'){try{sndTap();}catch(e){}if(Math.random()<.6)speak(pick(['Chomp! '+foxName()+' caught a little fish!','Gulp! A little fish snack!','Snap! So fast!']),false);}
   else if(ev==='tap'&&data==='home'){try{audio();sndTap();}catch(e){}setTimeout(()=>open(),350);}
   else if(ev==='picture'){showPictures();}

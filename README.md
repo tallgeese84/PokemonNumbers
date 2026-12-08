@@ -1,3 +1,8 @@
+## v112 · Watch him chomp
+
+- **The shark chomps on the fish where Jonah can see it.** When a sea buddy catches a little fish or the food Jonah gives him, he holds it in his jaws (a fish sticks out of his mouth and wriggles, and shows a little bigger so it is easy to see), slows down and turns side-on to Jonah, and bites three times: each time his jaw opens and snaps shut, his head jerks and shakes, bits and bubbles fly off, and the fish gets smaller. The third bite swallows it. Each bite clicks; now and then Buddy says "Chomp!" or "Munch munch!".
+- The food no longer keeps sinking once he has it in his mouth.
+
 ## v111 · Buddy really eats
 
 - **A proper bite instead of the fish just disappearing.** As a sea buddy closes in on food or a little fish, his mouth opens. When he reaches it, it is pulled into his mouth and shrinks. The shark lifts his snout and strikes, the jaw snaps shut with a puff of bubbles, then he shakes his head and chews twice. The orca opens wide and chomps as before, and the fox's food now gets smaller in his bowl as he eats instead of vanishing.

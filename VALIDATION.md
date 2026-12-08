@@ -1,3 +1,7 @@
+# v112 Chomping
+
+- 240 Node tests pass. Browser (software WebGL), recorded frame by frame from the drawing: the great white catches a little fish, holds it at his jaw (the yellow fish visible at his mouth), turns towards Jonah, and his mouth opens and closes three times (about 0.4 to 0.6 open, then 0) as the fish gets smaller, then it is gone; the orca does the same with the food, with bits flying off; feeding the shark and orca still takes 1 to 2.5 seconds to reach the food; no page errors.
+
 # v111 Eating
 
 - 240 Node tests pass. Browser (software WebGL), recorded frame by frame from the drawing: the mouth opens (0.7 to 1) as the shark closes in, the little fish is pulled to the mouth over 0.3 seconds, the jaw closes within 0.11 seconds, then the bite move plays; the hammerhead and shark the same with food; still pictures of the great white show the jaw dropping and snout lifting with no bending at 0.15 and 0.7 seconds into the bite (before the drift fix the head bent badly at 0.7 seconds); four feeds each for the hammerhead, shark, orca and fox eaten in 0.5 to 3.5 seconds; the ball still gets 4 kicks; no page errors.
