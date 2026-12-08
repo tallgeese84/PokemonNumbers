@@ -1,3 +1,8 @@
+# v110 Sea collection
+
+- 240 Node tests pass (new: the collection starts with the great white, the list is cheapest first, buying never goes twice or into debt, six at a time with the newest first, tapping brings one back, the hammerhead or orca can be the buddy only once he has them, owned friends merge across tablets, every sea friend file is painted and credits The WarVet, and every sea friend's model is saved on first use and its picture with the app).
+- Browser (software WebGL): a saved hammerhead buddy became the great white; the row shows 19 pictures, 18 as shadows; first tap asks, second tap buys (balance 700 → 660) and the clownfish swims into the tank; the humpback asks for 300; seven friends bought, six swim; tapping the dolphin calls it to the front; four hunts in a row each caught a little fish in 2 to 8 seconds and the fish came back later; hammerhead buddy with the great white, orca, humpback, dolphin and clownfish swimming; the fox's home has no sea row; feeding the shark still takes 1 to 2.5 seconds; drawing with six friends is about 18% slower in software drawing; no page errors.
+
 # v109 Feeding
 
 - Browser (software WebGL): six feeds in a row each for the orca, shark and fox all eaten in 0.5 to 3 seconds (v107: none in 15 seconds); four feeds each for the hammerhead and shark eaten in 0.5 to 2.5 seconds; the ball still gets 4 kicks from the hammerhead, shark and fox; pictures show the shark's nose at the food and the fox at his bowl; 239 Node tests pass; no page errors.

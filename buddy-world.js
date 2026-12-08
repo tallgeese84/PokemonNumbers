@@ -20,7 +20,10 @@ function createBuddyWorld(THREE,kind){
  /* ---------- the water tank ---------- */
  let buddy=null;   // where Buddy's body is (nose, tail, and how close is too close), so the little fish can keep out of his way
  const setBuddy=(nose,tail,r)=>{buddy={nose,tail,r};};
- let caustic=null,surface=null,fish=[],weeds=[],bubbles=[];
+ let caustic=null,surface=null,fish=[],weeds=[],bubbles=[],fishT=0;
+ const fishApi={count:()=>fish.length,alive:i=>!!fish[i]&&!fish[i].gone,pos:i=>fish[i].f.position,
+  prey(i){fish.forEach((q,j)=>q.prey=j===i);},
+  catch(i){const q=fish[i];if(!q||q.gone)return false;q.gone=true;q.prey=false;q.f.visible=false;q.backAt=fishT+18+Math.random()*14;return true;}};
  if(sea){
   const W=6.6,H=4.0,D=4.4,z0=-2.8,z1=1.6;
   // back wall: deep water with distant rocks and soft light rays
@@ -88,14 +91,17 @@ function createBuddyWorld(THREE,kind){
    const tail=new THREE.Mesh(new THREE.ConeGeometry(.07,.13,3),bm);tail.rotation.x=Math.PI/2;tail.position.z=-.2;f.add(tail);
    const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),mat(0x111111));eye.position.set(.05,.03,.1);f.add(eye);const eye2=eye.clone();eye2.position.x=-.05;f.add(eye2);
    group.add(f);fish.push({f,tail,r:rnd(1.2,2.3),cy:rnd(1,3.3),cz:rnd(-2.2,-1.6),sp:rnd(.25,.45)*(i%2?1:-1),ph:i*.9,bob:rnd(.1,.3)});}
-  // They are Buddy's tankmates, never his food: when he swims close they dart away, then calm down and drift back to their loop.
+  // When he swims close they dart away, then calm down and drift back to their loop. v110: now and then a shark buddy
+  // hunts one (it flees more slowly) and gulps it; a new little fish swims in from the side a while later.
   const seg=new THREE.Vector3(),rel=new THREE.Vector3(),away=new THREE.Vector3(),p=new THREE.Vector3();
-  anim.push((t,dt)=>{for(const q of fish){const a=t*q.sp+q.ph,bx=Math.cos(a)*q.r,bz=q.cz+Math.sin(a)*.35,by=q.cy+Math.sin(t*.7+q.ph)*q.bob;
+  anim.push((t,dt)=>{fishT=t;for(const q of fish){
+   if(q.gone){if(t<q.backAt)continue;q.gone=false;q.f.visible=true;const side=Math.random()<.5?-1:1;if(q.off)q.off.x+=side*3.2;}
+   const a=t*q.sp+q.ph,bx=Math.cos(a)*q.r,bz=q.cz+Math.sin(a)*.35,by=q.cy+Math.sin(t*.7+q.ph)*q.bob;
    if(!q.off){q.off=new THREE.Vector3();q.prev=new THREE.Vector3(bx,by,bz);q.yaw=0;q.fear=0;}
    p.set(bx,by,bz).add(q.off);let near=false;
    if(buddy){seg.subVectors(buddy.nose,buddy.tail);const k=Math.max(0,Math.min(1,rel.subVectors(p,buddy.tail).dot(seg)/Math.max(1e-6,seg.lengthSq())));
     away.copy(buddy.tail).addScaledVector(seg,k);away.subVectors(p,away);const d=away.length();
-    if(d<buddy.r){near=true;if(d<1e-4)away.set(0,1,0);away.normalize();q.off.addScaledVector(away,(2.4+3*(buddy.r-d))*dt);}}
+    if(d<buddy.r){near=true;if(d<1e-4)away.set(0,1,0);away.normalize();q.off.addScaledVector(away,(2.4+3*(buddy.r-d))*dt*(q.prey?.3:1));}}
    if(!near)q.off.multiplyScalar(Math.exp(-dt*.6));q.fear=near?1:Math.max(0,q.fear-dt*.7);
    p.set(bx,by,bz).add(q.off);p.x=Math.max(-3,Math.min(3,p.x));p.y=Math.max(.45,Math.min(H-.3,p.y));p.z=Math.max(-2.6,Math.min(1.2,p.z));q.off.set(p.x-bx,p.y-by,p.z-bz);
    q.f.position.copy(p);rel.subVectors(p,q.prev);
@@ -233,7 +239,7 @@ function createBuddyWorld(THREE,kind){
  }
  function update(t,dt){for(const f of anim)f(t,dt);}
  function dispose(){group.traverse(n=>{if(n.geometry)n.geometry.dispose();(Array.isArray(n.material)?n.material:n.material?[n.material]:[]).forEach(m=>{Object.values(m).forEach(v=>{if(v&&v.isTexture)v.dispose();});m.dispose();});});}
- return {kind,group,bounds:B,cam,front,nest,update,light,setBuddy,_fish:()=>fish,addDecor,decorName,decorTotal:DECOR.length,get decorCount(){return decorCount;},phaseFor,get phase(){return phaseNow;},dispose,
+ return {kind,group,bounds:B,cam,front,nest,update,light,setBuddy,_fish:()=>fish,fish:fishApi,addDecor,decorName,decorTotal:DECOR.length,get decorCount(){return decorCount;},phaseFor,get phase(){return phaseNow;},dispose,
   sea,ball,throwBall,kickBall,foodAt,emojiSprite,
   backdrop:sea?(PH.day.bg):null};
 }

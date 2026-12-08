@@ -41,7 +41,7 @@ const LIST=[
   pic:'assets/home/shark-v105.png',shut:'assets/home/shark-shut-v105.png',open:'assets/home/shark-open-v105.png',
   credit:{title:'Realistic Shark',by:'MotionStreamStudios',url:'https://skfb.ly/psNP6',changed:'made lighter (fewer triangles; the separate eye and teeth pieces are left out), with tricks and things to wear added'}}
 ];
-const DEFAULT='orca';
+const DEFAULT='shark';   // v110: the sea collection starts with the great white
 const ALIAS={orca2:'orca'};       // the big orca (v103–v104) was retired in v105; Jonah keeps an orca
 const ids=LIST.map(b=>b.id),real=id=>ALIAS[id]||id;
 const chosen=id=>ids.includes(real(id));

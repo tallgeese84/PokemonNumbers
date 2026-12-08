@@ -73,7 +73,7 @@ function createBuddyStage(opt){
    Object.assign(key.shadow.camera,{left:-4.5,right:4.5,top:4.5,bottom:-3,near:.5,far:20});scene.add(key);scene.add(key.target);
    const fill=new THREE.DirectionalLight(0xdfe8ff,.35);fill.position.set(4,2,3);scene.add(fill);
    const rim=new THREE.DirectionalLight(0xffffff,.4);rim.position.set(0,3,-5);scene.add(rim);
-   lights={hemi,key,fill,rim};ag.pos=new THREE.Vector3(0,0,.3);ag.target=new THREE.Vector3();}
+   lights={hemi,key,fill,rim};ag.pos=new THREE.Vector3(0,0,.3);ag.target=new THREE.Vector3();crewG=new THREE.Group();crewG.visible=false;scene.add(crewG);}
   T=true;return true;
  }
  function dispose(o){if(!o)return;o.traverse(n=>{if(n.geometry)n.geometry.dispose();(Array.isArray(n.material)?n.material:n.material?[n.material]:[]).forEach(m=>{Object.values(m).forEach(v=>{if(v&&v.isTexture)v.dispose();});m.dispose();});});}
@@ -104,6 +104,54 @@ function createBuddyStage(opt){
   const v=x.createRadialGradient(W/2,H*.45,W*.25,W/2,H*.45,W*.75);v.addColorStop(0,'rgba(20,35,20,0)');v.addColorStop(1,'rgba(20,35,20,.55)');x.fillStyle=v;x.fillRect(0,0,W,H);});}
  function room(hex){return roomBg[hex]||(roomBg[hex]=paint(64,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,hex);g.addColorStop(1,'#00000022');x.fillStyle=hex;x.fillRect(0,0,w,h);x.fillStyle=g;x.fillRect(0,0,w,h);}));}
  let phaseAt=0;
+ /* ---------- his tank friends (v110): the sea creatures Jonah collected swim about on their own ---------- */
+ let crewG=null;const crew=new Map(),crewLoading=new Set();
+ function crewWanted(){return view==='den'&&world&&world.sea&&opt.friends?opt.friends():[];}
+ async function loadCrewModel(f){
+  if(f.model&&f.mode)return loadSeaFriend(THREE,f);
+  const m=f.loader==='rigged'?await loadRiggedSea(THREE,f.model,{length:f.size,rig:f.rig}):await loadSeaModel(THREE,f.model,{length:f.size});
+  m.root.traverse(o=>{if(o.isMesh)o.castShadow=true;});m.play(f.move.walk,{once:false,fade:.3});m.mode='rigged';return m;}
+ function syncCrew(fresh){
+  if(!crewG)return;const want=crewWanted(),ids=want.map(f=>f.id);crewG.visible=!!want.length;
+  for(const [id,e] of crew)if(!ids.includes(id)){crewG.remove(e.m.root);if(e.m.dispose)e.m.dispose();else dispose(e.m.root);crew.delete(id);}
+  for(const f of want){if(crew.has(f.id)||crewLoading.has(f.id))continue;crewLoading.add(f.id);
+   loadCrewModel(f).then(m=>{crewLoading.delete(f.id);if(!crewG||!crewWanted().some(x=>x.id===f.id)){if(m.dispose)m.dispose();else dispose(m.root);return;}
+    const e={id:f.id,f,m,pos:new THREE.Vector3(),target:new THREE.Vector3(),yaw:rnd(-3,3),pitch:0,roll:0,speed:0,next:0,half:m.size.y/2};
+    if(fresh===f.id)e.pos.set(rnd(-1,1),3.5,rnd(-.8,.2));else crewSpot(e,e.pos);crewTarget(e,0);
+    crewG.add(m.root);crew.set(f.id,e);if(fresh===f.id)sparkleAt(e.pos);}).catch(()=>{crewLoading.delete(f.id);});}
+ }
+ const TANK={x:3.2,z:[-2.5,1.25],top:3.75};
+ function crewSpot(e,v){const f=e.f,r=Math.min(e.m.nose||.3,1.2),x=rnd(-TANK.x+r,TANK.x-r),z=rnd(Math.max(TANK.z[0]+r,-2.2),Math.min(TANK.z[1]-r,.9));
+  const y={floor:e.half+.02,deep:rnd(.5,1.3),low:rnd(.4,1.0),drift:rnd(1.2,3.1),plants:rnd(.8,2.3)}[f.zone];
+  return v.set(f.zone==='floor'?x:x,y===undefined?rnd(1.0,3.2):y,f.zone==='floor'?rnd(-1.3,1.0):z);}
+ function crewTarget(e,t){crewSpot(e,e.target);e.next=t+rnd(6000,14000);}
+ function crewStep(dt,t){
+  if(!crew.size)return;const bn=root&&model?nose():null;
+  for(const e of crew.values()){const f=e.f,m=e.m,floor=f.zone==='floor',jelly=f.mode==='jelly';
+   if(t>e.next||e.pos.distanceTo(e.target)<.3)crewTarget(e,t);
+   const to=new THREE.Vector3().subVectors(e.target,e.pos);if(floor)to.y=0;const dist=to.length();
+   const sp=(f.speed||.7)*(e.call&&t<e.call?1.6:1);
+   if(jelly){const pulse=.35+.65*Math.max(0,Math.sin(t/1000*2.2*.5));e.pos.addScaledVector(to.normalize(),Math.min(dist,sp*pulse*dt));e.yaw+=dt*.15;}
+   else{const want=Math.atan2(to.x,to.z),dy=wrap(want-e.yaw),turn=clamp(dy,-dt*(f.size>1.2?.9:1.8),dt*(f.size>1.2?.9:1.8));e.yaw=wrap(e.yaw+turn);
+    e.speed+=(sp*clamp(dist/.6,.25,1)*(Math.abs(dy)>1.4?.45:1)-e.speed)*Math.min(1,dt*1.5);
+    const horiz=Math.hypot(to.x,to.z);e.pitch+=((floor||f.mode==='horse'?0:clamp(-Math.atan2(to.y,Math.max(horiz,.4)),-.35,.35))-e.pitch)*Math.min(1,dt*1.5);
+    e.roll+=((floor||f.mode==='horse'?0:clamp(-turn/Math.max(dt,1e-3)*.25,-.35,.35))-e.roll)*Math.min(1,dt*2);
+    e.pos.add(new THREE.Vector3(Math.sin(e.yaw)*Math.cos(e.pitch),-Math.sin(e.pitch),Math.cos(e.yaw)*Math.cos(e.pitch)).multiplyScalar(e.speed*dt));}
+   if(bn&&!jelly){   // keep out of Buddy's way
+    const a=ag.pos,ab=new THREE.Vector3().subVectors(bn,a),k=clamp(new THREE.Vector3().subVectors(e.pos,a).dot(ab)/Math.max(ab.lengthSq(),1e-6),-1,1);
+    const c=a.clone().addScaledVector(ab,k),away=new THREE.Vector3().subVectors(e.pos,c),d=away.length(),r=.45+Math.min(1,(e.m.nose||.3))*.6;
+    if(d<r){if(floor)away.y=0;away.normalize().multiplyScalar((r-d)*dt*3);e.pos.add(away);}}
+   for(const o of crew.values()){if(o===e||(o.f.zone==='floor')!==floor)continue;   // and out of each other's way
+    const dv=new THREE.Vector3().subVectors(e.pos,o.pos),d=dv.length(),mn=((e.m.nose||.3)+(o.m.nose||.3))*.55;
+    if(d<mn){if(d<1e-4)dv.set(rnd(-1,1),0,rnd(-1,1));if(floor)dv.y=0;e.pos.addScaledVector(dv.normalize(),(mn-d)*dt*1.5);}}
+   const r=Math.min(e.m.nose||.3,1.3);e.pos.x=clamp(e.pos.x,-TANK.x+r,TANK.x-r);e.pos.z=clamp(e.pos.z,TANK.z[0]+r*.6,TANK.z[1]-r*.6);
+   e.pos.y=floor?e.half+.02:clamp(e.pos.y,e.half+.15,TANK.top-e.half);
+   m.root.position.copy(e.pos);m.root.rotation.set(e.pitch,e.yaw,e.roll,'YXZ');
+   if(m.speed)m.speed(jelly||floor?1:clamp(e.speed/Math.max(.1,f.speed||.7),.5,1.7));m.update(dt);}
+ }
+ function callFriend(id){const e=crew.get(id);if(!e||!world)return false;const fr=world.front;e.target.set(ag.pos.x>0?rnd(-2.3,-.9):rnd(.9,2.3),e.f.zone==='floor'?e.half:clamp(fr[1]+rnd(-.4,.3),.6,3.2),.7);
+  e.next=performance.now()+7000;e.call=performance.now()+7000;sparkleAt(e.pos);return true;}
+ function sparkleAt(pos){if(!camera||view!=='den')return;const p=screenOf(pos);for(let i=0;i<8;i++){const sp=at('buddy-heart',['✨','⭐'][i%2],p.x+rnd(-40,40),p.y+rnd(-30,30));sp.style.animationDelay=(i*.1)+'s';}}
  function ensureWorld(){
   const kind=opt.buddy().world==='sea'?'sea':'forest';
   if(world&&world.kind===kind)return;
@@ -113,7 +161,7 @@ function createBuddyStage(opt){
  }
  function dress(){   // background, fog and light for the current view and time of day
   const den=view==='den';
-  if(world)world.group.visible=den;
+  if(world)world.group.visible=den;if(crewG)crewG.visible=den&&!!world&&world.sea;
   if(den){const ph=world.light(lights,scene);
    if(world.sea)scene.background=room({day:'#d7e9f2',evening:'#e8cfb4',night:'#2a3550'}[ph]);else scene.background=forestBg||(forestBg=forestBackdrop());
    lights.key.position.set(-3,7,5);lights.key.target.position.set(0,0,-.5);
@@ -134,6 +182,7 @@ function createBuddyStage(opt){
   if(view!==v)return true;
   if(v==='den')ensureWorld();
   if(!(await ensureModel()))return false;
+  if(v==='den')syncCrew();
   if(view!==v)return true;
   dress();size();place();
   if(v!=='den')greet();
@@ -142,7 +191,7 @@ function createBuddyStage(opt){
  }
  function unmount(v){if(v&&view!==v)return;view=null;if(raf){cancelAnimationFrame(raf);raf=0;}unmark();}
  // Switching animal: a new model, and a new home if the den is showing.
- async function setBuddy(){if(!T)return false;if(view==='den')ensureWorld();const ok=await ensureModel();if(ok&&view){dress();place();if(view!=='den')greet();}return ok;}
+ async function setBuddy(){if(!T)return false;if(view==='den')ensureWorld();const ok=await ensureModel();if(ok&&view){dress();place();if(view!=='den')greet();else syncCrew();}return ok;}
  function place(){   // put Buddy where this view wants him
   if(!root)return;const b=opt.buddy(),sea=b.world==='sea',g=opt.growth(),s=1+.15*g;root.scale.setScalar(s);   // he grows a little as Jonah learns (v108: this line had been switched off by a slip since v104)
   if(view==='den'){root.position.copy(ag.pos);model.eyes(!ag.asleep);return;}
@@ -154,7 +203,7 @@ function createBuddyStage(opt){
  }
 
  /* ---------- Buddy's own life in his home ---------- */
- const ag={pos:null,yaw:-.6,pitch:0,roll:0,speed:0,state:'wander',target:null,hold:0,busy:0,face:null,run:false,kicks:0,kickAt:0,food:null,asleep:false,selfAt:0,napTick:0,after:null,keep:false};
+ const ag={pos:null,yaw:-.6,pitch:0,roll:0,speed:0,state:'wander',target:null,hold:0,busy:0,face:null,run:false,kicks:0,kickAt:0,food:null,asleep:false,selfAt:0,napTick:0,after:null,keep:false,huntAt:0,prey:-1};
  function world0(){return world||{bounds:{x:[-2,2],y:[0,0],z:[-1,1]},front:[0,0,0],nest:[0,0,0],sea:false};}
  function setTarget(x,y,z){const B=world0().bounds;ag.target.set(clamp(x,B.x[0],B.x[1]),world0().sea?clamp(y,B.y[0],B.y[1]):0,clamp(z,B.z[0],B.z[1]));}
  function wander(){const B=world0().bounds,side=ag.pos.x>0?-1:1;setTarget(side*rnd(.6,B.x[1]),rnd(B.y[0],B.y[1]),rnd(B.z[0],B.z[1]));ag.state='wander';ag.run=false;}
@@ -163,6 +212,9 @@ function createBuddyStage(opt){
  function headTo(p){const a=ag.pos,b=nose(),ab=new THREE.Vector3().subVectors(b,a),k=clamp(new THREE.Vector3().subVectors(p,a).dot(ab)/Math.max(ab.lengthSq(),1e-6),0,1);return a.clone().addScaledVector(ab,k).distanceTo(p);}
  function nose(){const b=model?model.nose*root.scale.x:1;return new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch)).multiplyScalar(b*.85).add(ag.pos);}
  function faceCam(){const c=camera.position,side=opt.buddy().world==='sea'?1.05:.6;return Math.atan2(c.x-ag.pos.x,c.z-ag.pos.z)+(ag.pos.x>0?-side:side);}   // three-quarter view, so Jonah sees his whole body
+ function huntStart(now){const F=world&&world.fish;if(!F||ag.food||ag.asleep)return false;let best=-1,bd=1e9;
+  for(let i=0;i<F.count();i++){if(!F.alive(i))continue;const d=F.pos(i).distanceTo(ag.pos);if(d<bd){bd=d;best=i;}}
+  if(best<0)return false;ag.state='hunt';ag.prey=best;ag.huntAt=now;ag.run=true;ag.face=null;F.prey(best);return true;}
  function sleepNow(own){ag.state='sleep';const n=world0().nest;setTarget(n[0],n[1],n[2]);ag.run=false;ag.own=!!own;}
  function wake(quiet){if(!ag.asleep&&ag.state!=='sleep')return;ag.asleep=false;if(model)model.eyes(true);zzz(false);ag.state='pose';ag.hold=performance.now()+2500;ag.face=null;
   if(model&&!quiet)clip(opt.buddy().move.wake,performance.now());emit('woke');}
@@ -174,16 +226,18 @@ function createBuddyStage(opt){
   if(ag.state==='chase'&&W.ball&&W.ball.visible){const bp=W.ball.position;ag.target.set(bp.x,sea?bp.y:0,bp.z);}
   // v109: in the tank, food and the ball are steered for with his nose, not his middle: before, he stopped a little short or
   // circled round the food and never ate
-  const goal=sea&&ag.state==='eat'&&ag.food?ag.food.sprite.position:sea&&ag.state==='chase'&&W.ball&&W.ball.visible?W.ball.position:null;
+  const goal=sea&&ag.state==='eat'&&ag.food?ag.food.sprite.position:sea&&ag.state==='chase'&&W.ball&&W.ball.visible?W.ball.position:
+   sea&&ag.state==='hunt'&&W.fish&&W.fish.alive(ag.prey)?W.fish.pos(ag.prey):null;
   const to=goal?new THREE.Vector3().subVectors(goal,nose()):new THREE.Vector3().subVectors(ag.target,ag.pos);if(!sea)to.y=0;const dist=to.length();
   const reach=ag.state==='chase'||ag.state==='eat'?Math.max(.35,(model?model.nose*root.scale.x:1)*.9):.32;
   const head=goal?headTo(goal):Infinity;   // how far the food is from his head (anywhere from his middle to his nose)
-  const arrived=goal?(dist<.4||(ag.state==='eat'&&head<.45)):dist<reach;
+  const arrived=goal?(dist<.4||((ag.state==='eat'||ag.state==='hunt')&&head<.45)):dist<reach;
   if(ag.state==='wander'&&arrived){ag.state='pause';ag.hold=now+rnd(1500,4000);}
   else if(ag.state==='pause'&&now>ag.hold){
    const e=opt.needs().energy,night=W.phase==='night';
    if((e<55&&Math.random()<.5)||(night&&Math.random()<.3))sleepNow(true);
    else if(now-ag.selfAt>30000&&Math.random()<.35){ag.selfAt=now;const tr=opt.tricks();if(tr.length)clip(tr[Math.floor(Math.random()*tr.length)].clip,now);ag.hold=now+3000;}
+   else if(sea&&now-ag.huntAt>45000&&Math.random()<.4&&huntStart(now)){}   // v110: now and then he hunts a little fish
    else wander();}
   else if(ag.state==='come'&&arrived){ag.state='pose';ag.hold=now+(ag.keep?1e9:5000);ag.face=faceCam();const f=ag.after;ag.after=null;if(f)f(now);}
   else if(ag.state==='pose'){ag.face=faceCam();if(now>ag.hold&&!ag.keep)wander();}
@@ -192,6 +246,10 @@ function createBuddyStage(opt){
    const near=sea&&fp?Math.min(n.distanceTo(fp),headTo(fp)+.05):fp?n.distanceTo(new THREE.Vector3(fp.x,n.y,fp.z)):9,long=now-(ag.eatAt||now)>10000;   // after 10 s, close enough is close enough
    if(fp&&(near<(sea?.5:.9)||(long&&near<(sea?1.1:1.3)))&&now>ag.busy){clip(M.eat,now);const fd=ag.food;ag.food=null;
     setTimeout(()=>{world&&world.group.remove(fd.sprite);dispose(fd.sprite);emit(fd.kind,fd);},500);ag.state='pose';ag.hold=now+3000;ag.face=faceCam();}}
+  else if(ag.state==='hunt'){
+   if(!W.fish||!W.fish.alive(ag.prey)||now-ag.huntAt>14000){if(W.fish)W.fish.prey(null);wander();}
+   else if(head<.42||nose().distanceTo(goal)<.45){const i=ag.prey;clip(M.eat,now);W.fish.prey(null);setTimeout(()=>{if(world&&world.fish)world.fish.catch(i);},220);
+    emit('catch');ag.state='pose';ag.hold=now+2500;ag.face=faceCam();ag.run=false;}}
   else if(ag.state==='chase'){
    if(!W.ball.visible){wander();}
    else if(nose().distanceTo(W.ball.position)<(sea?.62:.55)&&now>ag.kickAt){
@@ -200,7 +258,7 @@ function createBuddyStage(opt){
   else if(ag.state==='sleep'&&arrived&&!ag.asleep){ag.asleep=true;ag.face=faceCam();model.eyes(false);zzz(true);ag.napTick=now;}
   if(ag.asleep&&now-ag.napTick>2500){ag.napTick=now;emit('nap',{own:ag.own});}
   // moving: nose first, turning at an animal's pace, slowing to arrive; the orca banks and climbs, the fox stays on the ground
-  const moving=['wander','come','eat','chase','sleep'].includes(ag.state)&&!arrived&&!ag.asleep&&now>ag.busy-300;
+  const moving=['wander','come','eat','chase','sleep','hunt'].includes(ag.state)&&!arrived&&!ag.asleep&&now>ag.busy-300;
   const off=Math.abs(wrap(Math.atan2(to.x,to.z)-ag.yaw)),aim=goal&&Math.hypot(to.x,to.z)>.25?clamp(1-off/2.2,.15,1):1;   // food beside or behind: turn round slowly
   const want=moving?(ag.run?M.speed.run:M.speed.walk)*clamp(dist/.9,.3,1)*aim:0;
   ag.speed+=(want-ag.speed)*Math.min(1,dt*(want>ag.speed?1.6:3));
@@ -241,7 +299,7 @@ function createBuddyStage(opt){
   }
   frame++;if(view!=='den'&&frame%2)return;            // home and lessons: 30 frames a second is plenty
   const dt=lastT?Math.min(.1,(t-lastT)/1000):0;lastT=t;const time=t/1000;
-  if(view==='den'){step(dt,t);world.update(time,dt);
+  if(view==='den'){step(dt,t);crewStep(dt,t);world.update(time,dt);
    if(performance.now()-phaseAt>60000)dress();model.look.x=model.look.y=0;}
   else{look.x+=(lookTo.x-look.x)*Math.min(1,dt*4);look.y+=(lookTo.y-look.y)*Math.min(1,dt*4);model.look.x=look.x;model.look.y=look.y;
    if(t>ag.busy)model.play(opt.buddy().move.idle,{once:false,fade:.4});
@@ -310,7 +368,8 @@ function createBuddyStage(opt){
  function greet(){const now=performance.now();setTimeout(()=>{if(view&&view!=='den')clip(opt.buddy().move.wave,performance.now());},500);}
 
  return {surprise,get canvas(){return canvas;},fx,mount,unmount,setBuddy,wear,feed,play,bath,bathDone,nap,wake,trick,bubbles,cheer,hearts,
-  get view(){return view;},get ok(){return !!T&&!!root;},get failed(){return failed;},get why(){return failWhy;},get lost(){return lost;},retry(){failed=false;failWhy='';rebuilds=0;guardSet(null);},guard:guardGet,
+  get view(){return view;},get ok(){return !!T&&!!root;},
+  friends:{sync:f=>{syncCrew(f);if(view==='den')dress();},call:callFriend,get ids(){return [...crew.keys()];},_crew:crew},huntNow:()=>huntStart(performance.now()),get failed(){return failed;},get why(){return failWhy;},get lost(){return lost;},retry(){failed=false;failWhy='';rebuilds=0;guardSet(null);},guard:guardGet,
   get asleep(){return ag.asleep;},get state(){return ag.state;},_ag:ag,_world:()=>world,_gl:()=>renderer,_dbg:()=>({cam:camera&&camera.position.toArray(),bg:!!(scene&&scene.background),raf,frame,root:root&&root.position.toArray(),scale:root&&root.scale.x})};
 }
 if(typeof module==='object'&&module.exports)module.exports={createBuddyStage};

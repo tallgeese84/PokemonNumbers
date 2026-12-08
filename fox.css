@@ -74,3 +74,19 @@
 .fox-stage .btn.pet-learn[hidden]{display:none}
 @keyframes pet-learn{50%{transform:translateX(-50%) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.fox-stage .btn.pet-learn{animation:none}}
+/* v110 sea collection: every sea friend as a picture; the ones still to get are shadows with their price in shells */
+.sea-row{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.sea-row[hidden]{display:none}
+.sea-card{flex:0 0 auto;width:96px;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px;border:1.5px solid #cfe0ea;border-bottom-width:4px;border-radius:18px;background:#eef7fb;scroll-snap-align:start;touch-action:manipulation;position:relative}
+.sea-card img{width:84px;height:63px;object-fit:contain;pointer-events:none}
+.sea-card small{font-weight:800;font-size:15px;color:#41606f;line-height:1}
+.sea-card.own{background:linear-gradient(#e3f4fb,#c9e7f3);border-color:#9fcbe0}
+.sea-card.buddy{box-shadow:0 0 0 3px #f6b73c}
+.sea-card.locked img{filter:brightness(0) opacity(.28)}
+.sea-card.can{border-color:#f6b73c;background:#fff8e6}
+.sea-card.can img{filter:brightness(0) opacity(.45)}
+.sea-card.can::after{content:'✨';position:absolute;top:2px;right:6px;font-size:16px;animation:seaTwinkle 1.4s ease-in-out infinite}
+.sea-card.asking{transform:scale(1.07);box-shadow:0 0 0 4px #f6b73c;background:#fff1c9}
+.sea-card.asking img{filter:brightness(.25) opacity(.7)}
+@keyframes seaTwinkle{50%{opacity:.25;transform:scale(.8)}}
+@media(prefers-reduced-motion:reduce){.sea-card.can::after{animation:none}}

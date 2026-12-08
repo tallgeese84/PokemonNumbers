@@ -6,10 +6,16 @@
    Ids and storage keys still say "fox" so saved progress carries over. */
 function createFox(){
  'use strict';
- const X=PokeFox,BB=PokeBuddies,$=id=>document.getElementById(id),KEY='pokemath_fox_v1';
+ const X=PokeFox,BB=PokeBuddies,SEA=PokeSea,$=id=>document.getElementById(id),KEY='pokemath_fox_v1';
  let state=X.freshState();try{state=X.mergeState(state,JSON.parse(localStorage.getItem(KEY)||'null'));}catch(e){}
  function save(){state.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}if(typeof schedulePush==='function')schedulePush();}
  const foxName=()=>state.name||'Buddy';
+ /* v110: the sea buddies are collected (he starts with the great white); a buddy he does not have yet becomes the great white */
+ function ownBuddy(){if(state.animal&&!SEA.canBuddy(state,BB.get(state.animal).id)){state.animal='shark';return true;}return false;}
+ if(ownBuddy())save();
+ const mine=()=>BB.LIST.filter(b=>SEA.canBuddy(state,b.id));
+ const an=w=>(/^[aeiou]/i.test(w)?'an ':'a ')+w;
+ const listSay=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];
  const buddy=()=>BB.get(state.animal),cur=()=>buddy().cur,care=()=>buddy().care;
  const kid=()=>(typeof childName!=='undefined'&&childName)||'Jonah';
  const ico=n=>{try{return PokeVisuals.icon(n);}catch(e){return '';}};
@@ -40,8 +46,9 @@ function createFox(){
  let pickDone=null,pickSaid='',picking=false;
  function openPick({first=false,done=null}={}){
   pickDone=done;picking=false;pickM.hidden=false;
-  pickM.querySelectorAll('.buddy-choice').forEach(b=>b.classList.toggle('now',b.dataset.buddy===state.animal));
-  pickSaid=(first?'Hi '+kid()+'! Who do you want as your pet? ':'Pick your buddy! ')+BB.choices()[0].toUpperCase()+BB.choices().slice(1)+'? Tap a picture.';
+  pickM.querySelectorAll('.buddy-choice').forEach(b=>{b.classList.toggle('now',b.dataset.buddy===state.animal);b.hidden=!SEA.canBuddy(state,b.dataset.buddy);});
+  const ch=listSay(mine().map(b=>b.id==='shark'?'the great white shark':b.name));
+  pickSaid=(first?'Hi '+kid()+'! Who do you want as your pet? ':'Pick your buddy! ')+ch[0].toUpperCase()+ch.slice(1)+'? Tap a picture.';
   shutUp();speak(pickSaid);
  }
  pickM.querySelectorAll('.buddy-choice').forEach(btn=>btn.onclick=()=>{
@@ -73,6 +80,7 @@ function createFox(){
   '<div class="pet-care" id="petCare">'+CARE.map(k=>'<button class="btn pet-btn" type="button" data-care="'+k+'" aria-label="'+CARE_NAME[k]+'"><span class="pet-ie"></span><small>'+CARE_NAME[k]+'</small></button>').join('')+'</div>'+
   '<div class="pet-stamps" id="petStamps" aria-label="Today’s care"></div>'+
   '<div class="fox-bar"><div class="fox-name" id="foxName"></div><div class="fox-leaves" id="foxLeaves"></div></div>'+
+  '<div class="sea-row" id="seaRow" aria-label="Sea friends to collect"></div>'+
   '<div class="fox-tails" id="foxTails" aria-label="Tricks learned"></div><div class="fox-shop" id="foxShop"></div></div>';
  $('scr-quiz').after(root);screens.fox=root.id;
  let phrase='';
@@ -88,7 +96,8 @@ function createFox(){
 
  /* ---------- the 3D Buddy (one for the whole app) ---------- */
  const stage=createBuddyStage({buddy,growth:()=>X.growth(progressCached().points),wearing:()=>state.wearing,needs:()=>pet().needs,
-  tricks:()=>X.tricks(progressCached().points,buddy().tricks),decor:()=>state.shown||0,on:onStage});
+  tricks:()=>X.tricks(progressCached().points,buddy().tricks),decor:()=>state.shown||0,on:onStage,
+  friends:()=>SEA.tank(state,buddy().id).map(id=>{const f=SEA.get(id);return f.buddy?{...BB.get(id),...f}:f;})});
  function act(action,opts={}){const r=X.petAct(state.pet,action,{now:Date.now(),day:day(),...opts});state.pet=r.pet;save();drawCare();
   if(r.stamp&&r.pet.routine.done.length===X.ROUTINE.length)setTimeout(()=>{stage.hearts(10,['⭐','✨','💛']);try{sndGood();}catch(e){}speak(STAMP_SAY.replace('BUDDY',foxName()),false);},1600);
   return r;}
@@ -102,6 +111,7 @@ function createFox(){
   else if(ev==='woke'){speak(pick([foxName()+' wakes up and stretches. Hello!','Good morning, '+kid()+'!',foxName()+' feels full of energy!']));}
   else if(ev==='pet'){act('pet');try{sndTap();}catch(e){}if(Math.random()<.3)speak(pick([foxName()+' loves cuddles!','Hello '+kid()+'!',...b.sounds]));}
   else if(ev==='go'){try{sndTap();}catch(e){}}
+  else if(ev==='catch'){try{sndTap();}catch(e){}if(Math.random()<.6)speak(pick(['Chomp! '+foxName()+' caught a little fish!','Gulp! A little fish snack!','Snap! So fast!']),false);}
   else if(ev==='tap'&&data==='home'){try{audio();sndTap();}catch(e){}setTimeout(()=>open(),350);}
   else if(ev==='picture'){showPictures();}
   else if(ev==='offline'){$('foxNote').textContent=foxName()+' is on his way. Connect to the internet once.';showPictures();}
@@ -150,7 +160,8 @@ function createFox(){
  /* ---------- den UI ---------- */
  function drawUI(){
   const p=progress(),tails=X.tails(p.points),nt=X.nextTail(p.points),b=buddy(),c=b.cur;
-  $('foxName').textContent=foxName();
+  $('foxName').textContent=foxName();drawSea();
+  const sw=$('foxSwap');sw.innerHTML=mine().map(x=>'<img src="'+x.pic+'" alt="">').join('');
   $('foxLeaves').innerHTML=c.emoji+' <b>'+X.balance(state)+'</b>';$('foxLeaves').setAttribute('aria-label',c.many[0].toUpperCase()+c.many.slice(1));
   const tl=$('foxTails');tl.replaceChildren();
   for(let i=0;i<X.TRICK_COUNT;i++){const s=document.createElement('span');s.className='fox-tailicon'+(i<tails?' on':'');s.title=i<tails?b.tricks[i].name:'';s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c4-1 8-6 10-15 2 5 4 10 8 15z"/></svg>';tl.append(s);}
@@ -166,6 +177,26 @@ function createFox(){
     else if(it.id==='bubbles'){stage.bubbles();act('play',{amount:.5});speak('Pop! Pop!');}
     drawUI();};shop.append(btn);});
   drawCare();
+ }
+ /* ---------- his sea collection (v110): pictures of every sea friend; shadows for the ones still to get ---------- */
+ let pending=null,pendingAt=0;
+ function drawSea(){const row=$('seaRow');if(!row)return;const sea=buddy().world==='sea';row.hidden=!sea;if(!sea)return;
+  const bal=SEA.balance(state),c=cur();row.replaceChildren();
+  for(const f of SEA.FRIENDS){const own=SEA.owns(state,f.id),b=document.createElement('button');b.type='button';
+   b.className='sea-card'+(own?' own':' locked')+(!own&&bal>=f.price?' can':'')+(pending===f.id&&Date.now()-pendingAt<8000?' asking':'')+(buddy().id===f.id?' buddy':'');
+   b.setAttribute('aria-label',f.name+(own?'':', '+f.price+' '+c.many));
+   b.innerHTML='<img src="'+f.pic+'" alt="">'+(own?'':'<small>'+c.emoji+f.price+'</small>');b.onclick=()=>{if(mode==='fox')seaTap(f.id);};row.append(b);}
+ }
+ function seaTap(id){const f=SEA.get(id),c=cur();try{sndTap();}catch(e){}
+  if(SEA.owns(state,id)){state=SEA.call(state,id);save();
+   if(buddy().id===id){speak('This is '+foxName()+', your '+f.name+'!');stage.hearts(3);return;}
+   stage.friends.sync();setTimeout(()=>stage.friends.call(id),60);speak(pick(['Here comes your '+f.name+'!','Hello, '+f.name+'!','Your '+f.name+' says hi!']));drawSea();return;}
+  const bal=SEA.balance(state);
+  if(bal<f.price){pending=null;speak('The '+f.name+' costs '+f.price+' '+c.many+'. You have '+bal+'. Read and play to get '+(f.price-bal)+' more '+c.many+'!');drawSea();return;}
+  if(pending!==id||Date.now()-pendingAt>8000){pending=id;pendingAt=Date.now();speak('Do you want '+an(f.name)+'? It costs '+f.price+' '+c.many+'. Tap it again to get it!');drawSea();return;}
+  pending=null;const r=SEA.buy(state,id);if(!r.ok)return;state=r.state;save();try{sndGood();}catch(e){}
+  speak('Hooray! You got '+an(f.name)+'! Look, it is swimming into '+foxName()+'’s tank!'+(f.buddy?' It can be your buddy too: tap the pictures in the corner.':''));
+  stage.friends.sync(id);drawUI();
  }
  const greet=()=>{const p=pet(),w=X.wish(p);return 'Hi '+kid()+'! I am '+foxName()+', your '+buddy().noun+'. '+(w?WISH_SAY(w):'I am '+MOOD_SAY[X.mood(p)]+' Tap me, or tap a picture to look after me.');};
  /* Jonah picked another animal: the stage swaps the model (and his home, in the den). */
@@ -183,6 +214,8 @@ function createFox(){
    phrase='Wow! '+foxName()+' learned a new trick: '+tr.name+'! All your reading and maths taught him. Tap the star to see his tricks.';
    state.tailsSeen=tails;save();setTimeout(()=>{stage.trick(tr.clip);stage.hearts(10);try{sndGood();}catch(e){}speak(phrase);},900);}
   else{phrase=greet();speak(phrase);}
+  const nf=SEA.FRIENDS.find(f=>!SEA.owns(state,f.id)&&SEA.balance(state)>=f.price);
+  if(nf&&buddy().world==='sea'&&state.seaHint!==day()){state.seaHint=day();save();setTimeout(()=>{if(mode==='fox')speak('You have enough '+cur().many+' for a new sea friend! Tap a shadow picture to get it.',false);},3500);}
   updateHomeBadge();learnAsk();setTimeout(checkSurprise,600);
  }
  /* Home: the buddy button shows the animal he chose, and sparkles when a new trick is waiting. */
@@ -226,23 +259,23 @@ function createFox(){
 
  // grown-ups: choose the animal, name him, and the models' credits
  const credit=b=>'<li>'+b.name[0].toUpperCase()+b.name.slice(1)+': <a href="'+b.credit.url+'" target="_blank" rel="noopener">“'+b.credit.title+'”</a> by '+b.credit.by+', '+(b.credit.license||'CC BY 4.0')+' (<a href="'+(b.credit.licenseUrl||'https://creativecommons.org/licenses/by/4.0/')+'" target="_blank" rel="noopener">licence</a>); '+b.credit.changed+'.</li>';
- const panel=document.createElement('details');panel.className='parent-settings';panel.innerHTML='<summary>Jonah’s buddy</summary><p class="muted">Buddy is Jonah’s pet, like Mochi in Euna’s app, and is always open to play. Jonah chose him the first time he opened him: the fox, the orca, the hammerhead or the shark (he can switch with the pictures in the corner of his home). '+
-  'The sea animals swim round a fish tank; the fox walks about a forest clearing; the light follows the time of day. Buddy also waves on the home screen and cheers beside the questions.</p>'+
+ const panel=document.createElement('details');panel.className='parent-settings';panel.innerHTML='<summary>Jonah’s buddy</summary><p class="muted">Buddy is Jonah’s pet, like Mochi in Euna’s app, and is always open to play. He can be the fox or a sea buddy Jonah has collected (the great white to start; the hammerhead and orca once he buys them); he switches with the pictures in the corner of his home. </p>'+
   '<p class="muted">Care is free: food, a bath (Jonah rubs him with a finger), the ball, a nap, and cuddles (tap him). Five needs (tummy, energy, clean, play, cuddles) drift only to a comfortable level, so Buddy is never hungry, sad or dirty, and time away is a nap. Four care pictures light up each day; nothing is lost if they don’t.</p>'+
   '<p class="muted">Once a day Buddy asks to learn together (a book in his home that starts a Sound quest). Each day Jonah finishes his learning (today’s reading together, or two finished focus rounds), something new appears in Buddy’s home: ten surprises for the tank and ten for the clearing.</p>'+
   '<p class="muted">Learning still makes him grow and teaches his nine tricks: reading routes passed, plus two points for each maths Gym badge. Every star Jonah earns gives a shell (a leaf for the fox) for extra treats, bubbles and things to wear, and each focused round adds 3 more.</p>'+
-  '<p class="muted">3D models, free on Sketchfab:</p><ul class="muted">'+BB.LIST.map(credit).join('')+'</ul>'+
+  '<p class="muted">Sea collection: Jonah starts with the great white and buys sea friends with his shells, from the clownfish (40) to the humpback whale (300): '+SEA.FRIENDS.filter(f=>f.price).map(f=>f.name+' '+f.price).join(', ')+'. Tapping a shadow says the price; tapping it again buys it, so nothing is bought by accident. Everything he has swims in the tank, up to six at a time (the newest, or the one he last tapped). The hammerhead and the orca can also be his buddy once he has them; the fox can always be chosen. Now and then a shark buddy catches one of the little tank fish, and a new one swims in later; collected friends are never eaten.</p>'+
+  '<p class="muted">3D models, free on Sketchfab:</p><ul class="muted">'+BB.LIST.map(credit).join('')+'<li>Sea friends: <a href="https://skfb.ly/owVnq" target="_blank" rel="noopener">“Animals Of The Sea”</a> by The WarVet, CC BY 4.0 (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">licence</a>); each animal turned, recoloured and simplified, and made to swim.</li></ul>'+
   '<label>Buddy <select id="foxAnimalIn"><option value="">Let Jonah choose</option>'+BB.LIST.map(b=>'<option value="'+b.id+'">'+b.name[0].toUpperCase()+b.name.slice(1)+'</option>').join('')+'</select></label> '+
   '<label>Name <input class="syinput" id="foxNameIn" maxlength="14" placeholder="Buddy"></label> <button class="btn" id="foxNameSave">Save</button><p class="muted" id="foxStatus"></p><p class="muted" id="fox3dStatus"></p><button class="btn" id="fox3dRetry" hidden>Try 3D again</button>';
  ($('mathPathPanel')||$('learningDashboard')).after(panel);
- panel.addEventListener('toggle',()=>{if(!panel.open)return;$('foxNameIn').value=state.name||'';$('foxAnimalIn').value=state.animal||'';const p=progress(),nt=X.nextTail(p.points),pt=pet();
+ panel.addEventListener('toggle',()=>{if(!panel.open)return;$('foxNameIn').value=state.name||'';for(const o of $('foxAnimalIn').options)o.hidden=!!o.value&&!SEA.canBuddy(state,o.value);$('foxAnimalIn').value=state.animal||'';const p=progress(),nt=X.nextTail(p.points),pt=pet();
   $('foxStatus').textContent=`${X.tails(p.points)} of 9 tricks · ${p.routes} reading routes + ${p.badges} Gym badges = ${p.points} of ${X.MAX_POINTS} points${nt?` · next trick at ${nt.at}`:''} · ${X.balance(state)} ${cur().many} to spend (${state.earned} earned) · friendship ${pt.bond} · cared for today: ${pt.routine.done.length} of 4.`;});
  const WHY={crash:'3D closed the app twice in a row while starting',['no-webgl']:'this tablet’s browser would not start 3D',['context-lost']:'the tablet kept taking the graphics memory back'};
  const show3d=()=>{const g=stage.guard()||{},on=stage.failed||g.state==='picture',why=stage.why||g.why||'crash';
   $('fox3dStatus').textContent=on?'Buddy is a picture on this tablet for now because '+(WHY[why]||WHY.crash)+'. The app tries 3D again by itself the next day, or tap Try 3D again. If it keeps happening, close other apps first.':'';$('fox3dRetry').hidden=!on;};
  panel.addEventListener('toggle',()=>{if(panel.open)show3d();});
  $('fox3dRetry').onclick=()=>{stage.retry();hidePictures();show3d();$('foxStatus').textContent='3D is on again. Buddy appears in 3D on the home screen and in his home.';};
- $('foxNameSave').onclick=()=>{const was=state.animal;state.name=$('foxNameIn').value.trim().slice(0,14);state.animal=BB.chosen($('foxAnimalIn').value)?$('foxAnimalIn').value:'';save();updateHomeBadge();if(was!==state.animal)swapTo();$('foxStatus').textContent='Saved.';};
+ $('foxNameSave').onclick=()=>{const was=state.animal;state.name=$('foxNameIn').value.trim().slice(0,14);state.animal=BB.chosen($('foxAnimalIn').value)&&SEA.canBuddy(state,$('foxAnimalIn').value)?$('foxAnimalIn').value:'';save();updateHomeBadge();if(was!==state.animal)swapTo();$('foxStatus').textContent='Saved.';};
  return {_stage:stage,open,leave,earn,updateHomeBadge,ensureChosen,pick:openPick,buddy,care:careBtn,get state(){return state;},payload:()=>state,
-  applyState(m){if(m){const was=state.animal;state=X.mergeState(state,m);save();updateHomeBadge();if(was!==state.animal)swapTo();}}};
+  applyState(m){if(m){const was=state.animal;state=X.mergeState(state,m);ownBuddy();save();updateHomeBadge();if(was!==state.animal)swapTo();}}};
 }

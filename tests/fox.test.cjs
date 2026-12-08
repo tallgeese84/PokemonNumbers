@@ -66,7 +66,7 @@ test('each orca says where hats and collars go, and its teeth, tongue and cheeks
   for(const m of ['Teeth','Mouth','Eye'])assert.ok(g.materials.some(x=>x.name===m),m);
   assert.match(g.asset.copyright,new RegExp(b.credit.by),'the creator is credited inside the file');}
 });
-test('choosing a buddy: four animals with their pictures, words and credits; no choice yet means the orca by default',()=>{
+test('choosing a buddy: four animals with their pictures, words and credits; no choice yet means the great white by default',()=>{
  assert.deepEqual(B.ids,['fox','orca','hammerhead','shark']);assert.equal(B.get('orca2').id,'orca','the retired big orca becomes the orca');assert.equal(B.chosen('orca2'),true);assert.equal(B.chosen(''),false);assert.equal(B.chosen('dragon'),false);
  assert.equal(B.get('').id,B.DEFAULT);assert.equal(B.get('fox').noun,'fox');assert.equal(B.choices(),'the fox, the orca, the hammerhead, or the shark');assert.equal(B.get('hammerhead').credit.license,'CC BY-NC 4.0');
  for(const b of B.LIST){for(const f of [b.pic,b.shut,b.open])assert.ok(fs.existsSync(path.join(__dirname,'..',f)),f);
@@ -95,4 +95,24 @@ test('3D safety switch: backgrounding is not a crash, two crashes in a row make 
  assert.equal(g(st).state,'ok','going to the background is not a crash');
  const code=src.split('\n').map(l=>l.replace(/\/\/.*$/,'')).join('\n');assert.match(code,/root\.scale\.setScalar\(s\)/,'he grows as Jonah learns (not commented out)');
  assert.doesNotMatch(src,/webglcontextlost',e=>\{e\.preventDefault\(\);fail\(/,'graphics taken back is not a picture day');
+});
+test('sea collection: starts with the great white, buys with shells (asking twice is the screen’s job), never twice or into debt, all swim in the tank',()=>{
+ const SEA=require('../sea-friends.js');
+ assert.equal(SEA.FRIENDS[0].id,'shark');assert.deepEqual(SEA.have(X.freshState()),['shark']);
+ const prices=SEA.FRIENDS.map(f=>f.price);assert.deepEqual(prices,[...prices].sort((a,b)=>a-b),'cheapest first');
+ for(const id of ['hammerhead','orca','humpback','dolphin','clownfish'])assert.ok(SEA.get(id),id);
+ assert.equal(SEA.FRIENDS.length,19);
+ let s={...X.freshState(),earned:100};
+ assert.deepEqual(SEA.buy(s,'dolphin'),{ok:false,reason:'shells',need:100});
+ let r=SEA.buy(s,'clownfish');assert.ok(r.ok);s=r.state;assert.equal(SEA.balance(s),60);assert.deepEqual(SEA.buy(s,'clownfish'),{ok:false,reason:'owned'});
+ assert.deepEqual(SEA.tank(s,'shark'),['clownfish']);
+ s.earned+=2000;for(const id of ['koi','salmon','seahorse','octopus','dolphin','stingray'])s=SEA.buy(s,id).state;
+ assert.equal(SEA.tank(s,'shark').length,6,'six at a time');assert.equal(SEA.tank(s,'shark')[0],'stingray','newest first');
+ assert.ok(!SEA.tank(s,'shark').includes('clownfish'));s=SEA.call(s,'clownfish');assert.equal(SEA.tank(s,'shark')[0],'clownfish','tapped comes back');
+ assert.ok(SEA.canBuddy(s,'fox')&&SEA.canBuddy(s,'shark')&&!SEA.canBuddy(s,'hammerhead')&&!SEA.canBuddy(s,'dolphin'));
+ s=SEA.buy(s,'hammerhead').state;assert.ok(SEA.canBuddy(s,'hammerhead'));assert.ok(SEA.tank(s,'shark').includes('hammerhead'));assert.ok(!SEA.tank(s,'hammerhead').includes('hammerhead'),'the buddy is not his own friend');
+ const h=SEA.buy({...X.freshState(),earned:300},'hammerhead').state;assert.deepEqual(SEA.tank(h,'hammerhead'),['shark'],'the great white swims along when another buddy is chosen');
+ const m=X.mergeState({...s,have:['koi'],at:1},{have:['dolphin'],tank:['dolphin'],at:2});assert.deepEqual(m.have.sort(),['dolphin','koi']);assert.deepEqual(m.tank,['dolphin']);
+ for(const f of SEA.FRIENDS.filter(x=>x.model)){const g=glb(f.model);assert.match(g.asset.copyright,/The WarVet/);assert.ok(g.meshes[0].primitives[0].attributes.COLOR_0!==undefined,f.id+' is painted');
+  assert.ok(['fish','whale','flap','jelly','arms','walk','horse'].includes(f.mode));assert.ok(['mid','deep','low','floor','drift','plants'].includes(f.zone));}
 });

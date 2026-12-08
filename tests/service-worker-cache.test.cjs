@@ -54,9 +54,12 @@ test('activating clears retired and superseded app files but keeps art, entry pa
  assert.ok(!paths.some(p=>/shark-model|assets\/shark\.glb|shark(-shut|-open)?-v10[0-2]/.test(p)),'the retired v100–v102 shark files are no longer saved');
  assert.ok(!paths.some(p=>/\.glb/.test(p)),'no 3D model is downloaded at install');
 });
-test('a 3D buddy is saved the first time it is opened, then works offline',async()=>{
- const h=harness(),lazy=vm.runInContext('LAZY',h.ctx);
- assert.deepEqual(Array.from(lazy,p=>p.replace(/\?v=\d+$/,'')).sort(),['./assets/fox.glb','./assets/hammerhead.glb','./assets/orca.glb','./assets/whiteshark.glb']);
+test('a 3D buddy or sea friend is saved the first time it is opened, then works offline',async()=>{
+ const h=harness(),lazy=Array.from(vm.runInContext('LAZY',h.ctx),p=>p.replace(/\?v=\d+$/,''));
+ const SEA=require('../sea-friends.js'),fs=require('fs'),path=require('path');
+ assert.deepEqual(lazy.filter(p=>!p.includes('/sea/')).sort(),['./assets/fox.glb','./assets/hammerhead.glb','./assets/orca.glb','./assets/whiteshark.glb']);
+ const sea=SEA.FRIENDS.filter(f=>f.model);assert.deepEqual(lazy.filter(p=>p.includes('/sea/')).sort(),sea.map(f=>'./'+f.model.replace(/\?v=\d+$/,'')).sort(),'every sea friend model is saved on first use');
+ const core=vm.runInContext('CORE',h.ctx);for(const f of sea){assert.ok(core.includes('./'+f.pic),f.pic+' works offline');assert.ok(fs.existsSync(path.join(__dirname,'..',f.pic)));assert.ok(fs.existsSync(path.join(__dirname,'..',f.model.split('?')[0])));}
  assert.equal(await (await h.request('assets/orca.glb?v=103')).text(),'downloaded');
  h.ctx.fetch=()=>assert.fail('a saved buddy waited for the network');
  assert.equal(await (await h.request('assets/orca.glb?v=103')).text(),'downloaded');
