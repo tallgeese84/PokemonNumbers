@@ -34,7 +34,8 @@ function loadRiggedSea(THREE,url,opts){
   const K=L/2.25;     // accessories were sized for a 2.25-long orca
   const std=(col,o={})=>new THREE.MeshStandardMaterial({roughness:.6,...o,color:new THREE.Color(col).convertSRGBToLinear()});
   const bone=n=>n&&(bones[n]||bones[THREE.PropertyBinding.sanitizeNodeName(n)]);   // the loader drops dots from names
-  const head=bone(rig.head),body=bone(rig.body)||head,jaw=bone(rig.jaw);
+  const head=bone(rig.head),body=bone(rig.body)||head,jaw=bone(rig.jaw),lips=(rig.lips||[]).map(bone).filter(Boolean);
+  const rest=new Map([head,jaw,...lips].filter(Boolean).map(b=>[b,b.quaternion.clone()]));
   const at=(bone,obj,x,y,z)=>{obj.position.set(x,y,z);obj.scale.multiplyScalar(K);root.add(obj);root.updateMatrixWorld(true);(bone||pivot).attach(obj);};
   const acc={};
   acc.crown=new THREE.Group();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,f=new THREE.Mesh(new THREE.SphereGeometry(.03,18,12),std(i%2?0xF7A8C4:0xFFFFFF));f.position.set(Math.cos(a)*.1,0,Math.sin(a)*.1);acc.crown.add(f);}at(head,acc.crown,0,hy+.004*K,hz);
@@ -55,6 +56,10 @@ function loadRiggedSea(THREE,url,opts){
    Buddy_Spin:[1.6,(t,e)=>({pz:2*Math.PI*sm(.2,1.4,t),swim:1.6})],
    Buddy_Dash:[1.8,(t,e)=>({tz:.28*K*Math.sin(Math.PI*sm(0,1.8,t)),swim:1+1.8*e})],
    Buddy_TailWave:[2.0,(t,e)=>({pz:.9*e,swim:1+.8*e})],
+   // v111 the bite when he eats: snout up, strike down as the food goes in, then a head shake that settles into two chews
+   Buddy_Bite:[1.3,(t,e)=>{const up=t<.15?t/.15:t<.3?1-(t-.15)/.15:0,sh=t>.3?Math.sin((t-.3)*2*Math.PI*3.2)*Math.max(0,1-(t-.3)/1):0,
+    chew=t>.55?Math.pow(Math.max(0,Math.sin((t-.55)*2*Math.PI*2.2)),.6)*Math.max(0,1-(t-.55)/.75):0;
+    return {hx:-.3*up*e,px:-.08*up*e,hy:.3*sh*e,pz:.08*sh*e,jaw:Math.max(up,chew*.7)*e,tz:.06*K*up*e};}],
    Buddy_Chomp:[1.8,(t,e)=>{const k=Math.pow(Math.max(0,Math.sin(2*Math.PI*3*t/1.8)),.6)*e;return {jaw:k,hx:-.16*k,tz:.1*K*k};}],
    Buddy_Flip:[1.8,(t,e)=>({px:-2*Math.PI*sm(.25,1.55,t),ty:.38*K*Math.sin(Math.PI*sm(.1,1.7,t)),swim:1.5})],
    Buddy_Dance:[3.2,(t,e)=>{const w=2*Math.PI*t/.8,k=Math.pow(Math.max(0,Math.sin(2*Math.PI*2*t/3.2)),.6)*e;return {py:.35*e*Math.sin(w),pz:.3*e*Math.sin(w+1),ty:.08*K*Math.abs(Math.sin(w))*e,jaw:k,swim:1.8};}]
@@ -74,10 +79,12 @@ function loadRiggedSea(THREE,url,opts){
   function update(dt){
    let o={};
    if(trick){trick.t+=dt;if(trick.t>=trick.d){trick=null;current=idle?'Buddy_Idle':'Buddy_Swim';}else o=trick.f(trick.t,env(trick.t,trick.d));}
+   for(const [b,q0] of rest)b.quaternion.copy(q0);   // v111: start from the rest pose, so a bone the swim does not move cannot drift
    swim.timeScale=base*(o.swim||1);mixer.update(dt);
    pivot.position.set(0,o.ty||0,o.tz||0);pivot.rotation.set(o.px||0,o.py||0,o.pz||0,'YXZ');pivot.updateMatrixWorld(true);
    turnBone(head,Y,(o.hy||0)+look.y*.5);turnBone(head,X,(o.hx||0)+look.x*.4);
-   turnBone(jaw,X,(rig.jawSign||1)*(rig.jawOpen||.42)*Math.max(o.jaw||0,mouthK));}
+   const jk=Math.max(o.jaw||0,mouthK);turnBone(jaw,X,(rig.jawSign||1)*(rig.jawOpen||.42)*jk);
+   if(jk)for(const lb of lips)turnBone(lb,X,-(rig.jawSign||1)*(rig.lipOpen||.2)*jk);}   // v111: the snout lifts as the jaw drops
   let mouthK=0;
   function mouth(k){mouthK=k;}
   const sz=new THREE.Box3().setFromPoints(P).getSize(new THREE.Vector3());

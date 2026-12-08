@@ -1,3 +1,7 @@
+# v111 Eating
+
+- 240 Node tests pass. Browser (software WebGL), recorded frame by frame from the drawing: the mouth opens (0.7 to 1) as the shark closes in, the little fish is pulled to the mouth over 0.3 seconds, the jaw closes within 0.11 seconds, then the bite move plays; the hammerhead and shark the same with food; still pictures of the great white show the jaw dropping and snout lifting with no bending at 0.15 and 0.7 seconds into the bite (before the drift fix the head bent badly at 0.7 seconds); four feeds each for the hammerhead, shark, orca and fox eaten in 0.5 to 3.5 seconds; the ball still gets 4 kicks; no page errors.
+
 # v110 Sea collection
 
 - 240 Node tests pass (new: the collection starts with the great white, the list is cheapest first, buying never goes twice or into debt, six at a time with the newest first, tapping brings one back, the hammerhead or orca can be the buddy only once he has them, owned friends merge across tablets, every sea friend file is painted and credits The WarVet, and every sea friend's model is saved on first use and its picture with the app).

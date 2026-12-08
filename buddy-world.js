@@ -23,7 +23,8 @@ function createBuddyWorld(THREE,kind){
  let caustic=null,surface=null,fish=[],weeds=[],bubbles=[],fishT=0;
  const fishApi={count:()=>fish.length,alive:i=>!!fish[i]&&!fish[i].gone,pos:i=>fish[i].f.position,
   prey(i){fish.forEach((q,j)=>q.prey=j===i);},
-  catch(i){const q=fish[i];if(!q||q.gone)return false;q.gone=true;q.prey=false;q.f.visible=false;q.backAt=fishT+18+Math.random()*14;return true;}};
+  grab(i){const q=fish[i];if(!q||q.gone)return null;q.held=true;q.prey=false;return q.f;},
+  catch(i){const q=fish[i];if(!q||q.gone)return false;q.gone=true;q.held=false;q.prey=false;q.f.visible=false;q.backAt=fishT+18+Math.random()*14;return true;}};
  if(sea){
   const W=6.6,H=4.0,D=4.4,z0=-2.8,z1=1.6;
   // back wall: deep water with distant rocks and soft light rays
@@ -95,7 +96,8 @@ function createBuddyWorld(THREE,kind){
   // hunts one (it flees more slowly) and gulps it; a new little fish swims in from the side a while later.
   const seg=new THREE.Vector3(),rel=new THREE.Vector3(),away=new THREE.Vector3(),p=new THREE.Vector3();
   anim.push((t,dt)=>{fishT=t;for(const q of fish){
-   if(q.gone){if(t<q.backAt)continue;q.gone=false;q.f.visible=true;const side=Math.random()<.5?-1:1;if(q.off)q.off.x+=side*3.2;}
+   if(q.held)continue;   // being eaten: the buddy moves it now
+   if(q.gone){if(t<q.backAt)continue;q.gone=false;q.f.visible=true;q.f.scale.setScalar(1);const side=Math.random()<.5?-1:1;if(q.off)q.off.x+=side*3.2;}
    const a=t*q.sp+q.ph,bx=Math.cos(a)*q.r,bz=q.cz+Math.sin(a)*.35,by=q.cy+Math.sin(t*.7+q.ph)*q.bob;
    if(!q.off){q.off=new THREE.Vector3();q.prev=new THREE.Vector3(bx,by,bz);q.yaw=0;q.fear=0;}
    p.set(bx,by,bz).add(q.off);let near=false;

@@ -1,3 +1,10 @@
+## v111 · Buddy really eats
+
+- **A proper bite instead of the fish just disappearing.** As a sea buddy closes in on food or a little fish, his mouth opens. When he reaches it, it is pulled into his mouth and shrinks. The shark lifts his snout and strikes, the jaw snaps shut with a puff of bubbles, then he shakes his head and chews twice. The orca opens wide and chomps as before, and the fox's food now gets smaller in his bowl as he eats instead of vanishing.
+- **The great white's mouth opens properly.** His jaw had been turning the wrong way (it squeezed his throat instead of dropping his lower jaw); now the jaw drops and his snout lifts.
+- **Fixed a drift in the sharks' heads.** Bones that the shark's own swimming does not move are now put back to rest each frame before being turned, so the head can never bend further and further out of shape.
+- Each animal's mouth position is set (the great white's is underneath his snout), so food goes into the mouth, not the nose.
+
 ## v110 · Jonah's sea collection
 
 - **He starts with the great white and collects sea friends with his shells.** Shells come from his learning, as before (one per star, three per focused round). A row of pictures under Buddy's tank shows all 19 sea friends: the ones he has in colour, the rest as shadows with their price. Tapping a shadow says its name and price; tapping it again buys it, so nothing is bought by accident. If he hasn't enough shells, Buddy says how many more he needs. Prices run from the clownfish (40) to the humpback whale (300), cheapest first: clownfish, seahorse, angelfish, hermit crab, jellyfish, koi, salmon, mantis shrimp, flapjack octopus, anglerfish, big jellyfish, octopus, sea turtle, stingray, dolphin, hammerhead (250), orca (280), humpback whale (300). Once a day, when he can afford a new one, Buddy tells him.
