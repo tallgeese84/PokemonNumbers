@@ -1,3 +1,8 @@
+## v113 · The fish is in his mouth
+
+- **The caught fish now sits in the shark's mouth.** Before, it was held at a guessed spot that turned out to be under the great white's chin, not in his jaws. Each animal's mouth was measured on the model itself (great white: under the snout, about 81% of the way to the nose; hammerhead and orca: about 85%, lower down), and the fish follows a few points of skin around the mouth, so it stays in his jaws while his head jerks and shakes.
+- **It reads as a fish.** It is held at a slant, head in his jaws and tail sticking out towards Jonah, wriggling for the first bites, a little bigger than the other little fish (1.3 times, down from 1.6 on the hammerhead).
+
 ## v112 · Watch him chomp
 
 - **The shark chomps on the fish where Jonah can see it.** When a sea buddy catches a little fish or the food Jonah gives him, he holds it in his jaws (a fish sticks out of his mouth and wriggles, and shows a little bigger so it is easy to see), slows down and turns side-on to Jonah, and bites three times: each time his jaw opens and snaps shut, his head jerks and shakes, bits and bubbles fly off, and the fish gets smaller. The third bite swallows it. Each bite clicks; now and then Buddy says "Chomp!" or "Munch munch!".

@@ -3,6 +3,23 @@
    and assets/orca2.glb: a bone chain, a lower jaw that opens (morph target "mouthOpen") and their animations
    (Buddy_Idle, Buddy_Swim and nine tricks). Things to wear are fixed to the head and body bones where the builder
    measured them (asset.extras.anchors). Positions are in the model's own units: nose at z = 1, tail tip at z = -1.25, y up. */
+/* v113 where Buddy's mouth is, following his head and jaw as they move: the few skin points nearest the mouth are found
+   once (in his own space: target = [x,y,z]), and their skinned positions are averaged whenever it is asked for. Used by
+   both sea loaders, so food and little fish sit in his jaws while he chomps. */
+function buddyMouthTracker(THREE,root,inner,target,K=8){
+ const comp=(a,i,k)=>k===0?a.getX(i):k===1?a.getY(i):k===2?a.getZ(i):a.getW(i),m=new THREE.Matrix4(),b=new THREE.Vector3(),t=new THREE.Vector3(),v=new THREE.Vector3();
+ function skinned(n,i,out){const P=n.geometry.attributes.position;if(!n.isSkinnedMesh)return out.fromBufferAttribute(P,i).applyMatrix4(n.matrixWorld);
+  const J=n.geometry.attributes.skinIndex,W=n.geometry.attributes.skinWeight;b.fromBufferAttribute(P,i).applyMatrix4(n.bindMatrix);out.set(0,0,0);let sum=0;
+  for(let k=0;k<4;k++){const w=comp(W,i,k);if(!w)continue;sum+=w;const j=comp(J,i,k);m.multiplyMatrices(n.skeleton.bones[j].matrixWorld,n.skeleton.boneInverses[j]);out.addScaledVector(t.copy(b).applyMatrix4(m),w);}
+  if(sum)out.multiplyScalar(1/sum);return out.applyMatrix4(n.bindMatrixInverse).applyMatrix4(n.matrixWorld);}
+ root.updateMatrixWorld(true);const best=[];
+ inner.traverse(n=>{if(!n.isMesh||!n.visible)return;const P=n.geometry.attributes.position;
+  for(let i=0;i<P.count;i++){const d=skinned(n,i,v).distanceToSquared(target);if(best.length<K||d<best[best.length-1].d){best.push({n,i,d});best.sort((x,y)=>x.d-y.d);if(best.length>K)best.pop();}}});
+ if(!best.length)return null;
+ const c=new THREE.Vector3();for(const p of best)c.add(skinned(p.n,p.i,v));c.multiplyScalar(1/best.length);
+ const off=target.clone().sub(c),q=new THREE.Quaternion(),sc=new THREE.Vector3();   // kept in his own space, so it turns with him
+ return out=>{out.set(0,0,0);for(const p of best)out.add(skinned(p.n,p.i,v));out.multiplyScalar(1/best.length);
+  root.getWorldQuaternion(q);root.getWorldScale(sc);return out.add(t.copy(off).multiply(sc).applyQuaternion(q));};}
 function loadSeaModel(THREE,url,opts){
  'use strict';
  return new Promise((resolve,reject)=>new THREE.GLTFLoader().load(url,gltf=>{
@@ -52,7 +69,8 @@ function loadSeaModel(THREE,url,opts){
   function eyes(open){eyeMeshes.forEach(m=>m.visible=open);}
   function speed(k){if(current)current.timeScale=k;}
   const bb=new THREE.Box3().setFromObject(root),size=bb.getSize(new THREE.Vector3());
-  resolve({root,parts:{acc,head:bones.Head,jaw},play,update,mouth,eyes,speed,look,mixer,clips:Object.keys(clips),dur:Object.fromEntries(gltf.animations.map(c=>[c.name,c.duration])),
+  const mo=opts&&opts.mouth,mouthAt=mo?buddyMouthTracker(THREE,root,inner,new THREE.Vector3(0,-mo[1]*LENGTH/2,mo[0]*LENGTH/2)):null;
+  resolve({root,parts:{acc,head:bones.Head,jaw},mouthAt,play,update,mouth,eyes,speed,look,mixer,clips:Object.keys(clips),dur:Object.fromEntries(gltf.animations.map(c=>[c.name,c.duration])),
    current:()=>current&&current.getClip().name,scale:s,size,nose:bb.max.z});
  },undefined,reject));
 }

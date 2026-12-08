@@ -1,3 +1,7 @@
+# v113 Fish in the mouth
+
+- 240 Node tests pass. Mouths measured on flat side views with a measuring grid (mouth open) for the great white, hammerhead and orca. Browser (software WebGL), the chomp slowed six times and photographed: the fish sits in the jaws of all three, tail out towards the viewer, through the head jerks; feeding the shark and hammerhead still reaches the food in 1 to 3 seconds; no page errors.
+
 # v112 Chomping
 
 - 240 Node tests pass. Browser (software WebGL), recorded frame by frame from the drawing: the great white catches a little fish, holds it at his jaw (the yellow fish visible at his mouth), turns towards Jonah, and his mouth opens and closes three times (about 0.4 to 0.6 open, then 0) as the fish gets smaller, then it is gone; the orca does the same with the food, with bits flying off; feeding the shark and orca still takes 1 to 2.5 seconds to reach the food; no page errors.

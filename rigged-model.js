@@ -88,7 +88,8 @@ function loadRiggedSea(THREE,url,opts){
   let mouthK=0;
   function mouth(k){mouthK=k;}
   const sz=new THREE.Box3().setFromPoints(P).getSize(new THREE.Vector3());
-  resolve({root,parts:{acc,head},play,update,mouth,eyes(){},speed,look,mixer,clips:Object.keys(dur),dur,current:()=>current,scale:s,size:sz,nose:L/2});
+  const mo=opts&&opts.mouth,mouthAt=mo&&typeof buddyMouthTracker==='function'?buddyMouthTracker(THREE,root,inner,new THREE.Vector3(0,-mo[1]*LENGTH/2,mo[0]*LENGTH/2)):null;
+  resolve({root,parts:{acc,head},mouthAt,play,update,mouth,eyes(){},speed,look,mixer,clips:Object.keys(dur),dur,current:()=>current,scale:s,size:sz,nose:L/2});
  },undefined,reject));
 }
 if(typeof module==='object'&&module.exports)module.exports={loadRiggedSea};

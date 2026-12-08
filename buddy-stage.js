@@ -83,7 +83,7 @@ function createBuddyStage(opt){
   const b=opt.buddy();if(model&&modelId===b.id)return true;
   if(loading&&loading.id===b.id)return loading.p;
   const p=(async()=>{
-   const m=b.loader==='fox'?await loadFoxModel(THREE,b.model):b.loader==='rigged'?await loadRiggedSea(THREE,b.model,{length:b.length,rig:b.rig}):await loadSeaModel(THREE,b.model,{length:b.length});
+   const m=b.loader==='fox'?await loadFoxModel(THREE,b.model):b.loader==='rigged'?await loadRiggedSea(THREE,b.model,{length:b.length,rig:b.rig,mouth:b.mouth}):await loadSeaModel(THREE,b.model,{length:b.length,mouth:b.mouth});
    if(opt.buddy().id!==b.id){dispose(m.root);return false;}
    if(root){scene.remove(root);dispose(root);}
    model=m;root=m.root;modelId=b.id;root.traverse(o=>{if(o.isMesh)o.castShadow=true;});scene.add(root);wear();
@@ -216,7 +216,8 @@ function createBuddyStage(opt){
     with a few bubbles, then he munches. Before, the fish simply disappeared. ---------- */
  let gulp=null,snapAt=-1e9,mouthLast=0,slowmo=1;   // slowmo: only for checking the motion frame by frame
  function startGulp(obj,o,now,done){if(!obj){done();return;}gulp={obj,from:obj.position.clone(),s0:obj.scale.clone(),t0:now+(o.delay||0)*slowmo,dur:o.dur*slowmo,to:o.to,done};}
- function mouthPt(fw=1){const L=model?model.nose*root.scale.x:1,fwd=new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch)),
+ function mouthPt(fw=1){if(model&&model.mouthAt&&fw===1)return model.mouthAt(new THREE.Vector3());   // v113: the real mouth, as his head and jaw move
+  const L=model?model.nose*root.scale.x:1,fwd=new THREE.Vector3(Math.sin(ag.yaw)*Math.cos(ag.pitch),-Math.sin(ag.pitch),Math.cos(ag.yaw)*Math.cos(ag.pitch)),
    up=new THREE.Vector3(0,1,0).applyEuler(root.rotation);const mo=opt.buddy().mouth||[.72,.14];return ag.pos.clone().addScaledVector(fwd,L*mo[0]*fw).addScaledVector(up,-L*mo[1]);}   // where each animal's mouth is
  function gulpStep(now){if(!gulp||now<gulp.t0)return;const g=gulp,k=Math.min(1,(now-g.t0)/g.dur),e=k*k;
   if(g.to==='mouth'){g.obj.position.lerpVectors(g.from,mouthPt(),e);g.obj.scale.copy(g.s0).multiplyScalar(1-.8*e);}
@@ -229,11 +230,16 @@ function createBuddyStage(opt){
  function startChomp(obj,now,done){if(!obj){done();return;}sprites=sprites.filter(sp=>sp.obj!==obj);   // the food stops sinking: it is his now
   chomp={obj,from:obj.position.clone(),s0:obj.scale.clone(),t0:now,bitten:0,done,fish:!obj.isSprite,col:colourOf(obj)};}
  function colourOf(o){let c=null;o.traverse&&o.traverse(m=>{if(!c&&m.isMesh&&m.material&&m.material.color)c=m.material.color.clone();});return c||new THREE.Color(o.isSprite?0x8cc4ec:0xff9a5a);}
- function chompStep(now){if(!chomp)return;const c=chomp,t=(now-c.t0)/slowmo,mp=mouthPt(1.08);
-  if(t<PULL){const e=t/PULL;c.obj.position.lerpVectors(c.from,mp,e*e);}else c.obj.position.copy(mp);
+ function chompStep(now){if(!chomp)return;const c=chomp,t=(now-c.t0)/slowmo,mp=mouthPt();
+  let at=mp;
+  if(c.fish){   // held at a slant, head in his jaws and tail sticking out towards Jonah, so it reads as a fish from the side
+   const cx=camera.position.x-ag.pos.x,cz=camera.position.z-ag.pos.z,opt1=ag.yaw+1.0,opt2=ag.yaw-1.0;
+   c.yaw=Math.sin(opt1)*cx+Math.cos(opt1)*cz<0?opt1:opt2;const len=.26*c.s0.x*1.3;
+   at=mp.clone().addScaledVector(new THREE.Vector3(Math.sin(c.yaw),0,Math.cos(c.yaw)),-len*.45);}
+  if(t<PULL){const e=t/PULL;c.obj.position.lerpVectors(c.from,at,e*e);}else c.obj.position.copy(at);
   while(c.bitten<BITES.length&&t>=BITES[c.bitten]){c.bitten++;crumbs(mp,c.col,c.bitten);emit('chomp',c.bitten);}
-  const big=c.fish?1+.6*Math.min(1,t/PULL):1,left=[1,.72,.45,0][c.bitten];c.obj.scale.copy(c.s0).multiplyScalar(Math.max(.001,left*big));   // a caught fish shows a bit bigger, so Jonah can see it
-  if(c.fish){c.obj.rotation.set(0,ag.yaw+Math.PI/2+(c.bitten<2?Math.sin(t/45)*.5:0),Math.sin(t/60)*.2*(c.bitten<2?1:0));}   // across his jaws, wriggling
+  const big=c.fish?1+.3*Math.min(1,t/PULL):1,left=[1,.72,.45,0][c.bitten];c.obj.scale.copy(c.s0).multiplyScalar(Math.max(.001,left*big));   // a caught fish shows a bit bigger, so Jonah can see it
+  if(c.fish){c.obj.rotation.set(Math.sin(t/70)*.15*(c.bitten<2?1:0),c.yaw+(c.bitten<2?Math.sin(t/45)*.35:0),0);}   // wriggling
   if(c.bitten>=BITES.length){c.obj.visible=false;}
   if(t>=CHOMP_END){chomp=null;c.obj.scale.copy(c.s0);c.done();}}
  function chompMouth(now){if(!chomp)return -1;const t=(now-chomp.t0)/slowmo;if(t<PULL)return 1;

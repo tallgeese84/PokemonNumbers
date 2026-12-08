@@ -29,15 +29,15 @@ const LIST=[
   home:'clearing',eat:'Crunch, crunch! Yummy!',clean:'So clean and fluffy!',rub:'Rub Buddy with your finger to wash him!',
   model:'assets/fox.glb?v=103',loader:'fox',pic:'assets/home/fox-v103.png',shut:'assets/home/fox-shut-v103.png',open:'assets/home/fox-open-v103.png',
   credit:{title:'Fox',by:'pxltiger',url:'https://sketchfab.com/3d-models/fox-39f97fe58f0b47ce80b6e02814001dd7',changed:'used as made, with its own animations; things to wear added'}},
- {id:'orca',noun:'orca',name:'the orca',...ORCA,model:'assets/orca.glb?v=103',loader:'sea',length:2.2,mouth:[.82,.08],
+ {id:'orca',noun:'orca',name:'the orca',...ORCA,model:'assets/orca.glb?v=103',loader:'sea',length:2.2,mouth:[.85,.25],
   pic:'assets/home/orca-v103.png',shut:'assets/home/orca-shut-v103.png',open:'assets/home/orca-open-v103.png',
   credit:{title:'Killer Whale',by:'Trouvaille',url:'https://skfb.ly/6SI7C',changed:'made smoother, with clean white patches, and given eyes, a skeleton, an opening mouth with teeth, tricks and things to wear'}},
  {id:'hammerhead',noun:'hammerhead',name:'the hammerhead',...ORCA,says:'Hammerhead says',tail:'a shark tail',sounds:['Swish!','Chomp chomp!'],eat:'Chomp! Yummy fish!',clean:'So clean and smooth!',
-  move:SHARK_MOVE,model:'assets/hammerhead.glb?v=105',loader:'rigged',length:2.3,mouth:[.78,.13],rig:{swim:'Action',head:'head_37',body:'body.002_25',jaw:'jaw_33',jawSign:-1,jawOpen:.5},
+  move:SHARK_MOVE,model:'assets/hammerhead.glb?v=105',loader:'rigged',length:2.3,mouth:[.855,.24],rig:{swim:'Action',head:'head_37',body:'body.002_25',jaw:'jaw_33',jawSign:-1,jawOpen:.5},
   pic:'assets/home/hammerhead-v105.png',shut:'assets/home/hammerhead-shut-v105.png',open:'assets/home/hammerhead-open-v105.png',
   credit:{title:'Model 73A - Great Hammerhead Shark',by:'DigitalLife3D',url:'https://skfb.ly/6VoZC',license:'CC BY-NC 4.0',licenseUrl:'https://creativecommons.org/licenses/by-nc/4.0/',changed:'made lighter (smaller pictures on his skin), with tricks and things to wear added; used only in this family app, never sold'}},
  {id:'shark',noun:'shark',name:'the shark',...ORCA,says:'Shark says',tail:'a shark tail',sounds:['Swish!','Chomp chomp!'],eat:'Chomp! Yummy fish!',clean:'So clean and shiny!',
-  move:SHARK_MOVE,model:'assets/whiteshark.glb?v=105',loader:'rigged',length:2.4,mouth:[.69,.18],rig:{swim:'Shark Rig|swimming_skeletal.3',head:'Head.5_02',body:'Spine2.14_00',jaw:'Jaw.6_03',jawSign:1,jawOpen:.8,lips:['Center_upper_Lip.10_07','R_upper_Lip.9_06','L_upper_Lip.11_08','Upper_Teeth.12_09'],lipOpen:.3,hide:['Object_19','Object_20','Object_24','Object_22','Object_26']},
+  move:SHARK_MOVE,model:'assets/whiteshark.glb?v=105',loader:'rigged',length:2.4,mouth:[.81,.09],rig:{swim:'Shark Rig|swimming_skeletal.3',head:'Head.5_02',body:'Spine2.14_00',jaw:'Jaw.6_03',jawSign:1,jawOpen:.8,lips:['Center_upper_Lip.10_07','R_upper_Lip.9_06','L_upper_Lip.11_08','Upper_Teeth.12_09'],lipOpen:.3,hide:['Object_19','Object_20','Object_24','Object_22','Object_26']},
   pic:'assets/home/shark-v105.png',shut:'assets/home/shark-shut-v105.png',open:'assets/home/shark-open-v105.png',
   credit:{title:'Realistic Shark',by:'MotionStreamStudios',url:'https://skfb.ly/psNP6',changed:'made lighter (fewer triangles; the separate eye and teeth pieces are left out), with tricks and things to wear added'}}
 ];
