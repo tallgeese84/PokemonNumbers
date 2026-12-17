@@ -206,18 +206,46 @@
  function bucket(q){
   if(q.section==='goals')return skills[q.skill]?.bucket;
   if(q.section==='read'){
+   // Checking in with a grown-up is not another practice question.
+   if(q.kind==='adultStageEnd'||q.kind==='adultPracticeMore')return;
    if(q.dailyStage)return ({sounds:'sounds',words:'words',writing:'writing',story:'reading'})[q.dailyStage]||'reading';
    if(q.letterRecallVersion||/letter|hunt|sound|buddy/i.test(q.kind))return 'sounds';
    if(/write|spell|trac/i.test(q.kind))return 'writing';
    if(/blend|rhyme|first|middle|last|segment/i.test(q.kind))return 'words';
    return 'reading';
   }
-  if(['foundation','add','sub','count','abacus','trace','line','path'].includes(q.section))return 'maths';
+  if(['foundation','add','sub','count','abacus','trace','line','path','tower','hide','zap'].includes(q.section))return 'maths';
+ }
+ // Both the home recommendation and the in-lesson clock use the same
+ // active question records. No wall-clock timer or second set of saved totals.
+ const areas=Object.keys(plan);
+ const targets=Object.fromEntries(areas.map(id=>[id,plan[id][1]*60000]));
+ const mathsTarget=targets.maths,englishTarget=areas.reduce((n,id)=>id==='maths'?n:n+targets[id],0);
+ const total=englishTarget+mathsTarget;
+ const activeToday=(q,day)=>q?.activeByDay?(q.activeByDay[day]||0):q?.day===day?(q.activeMs||0):0;
+ function practiceTime(sessions,day){
+  const time=Object.fromEntries(areas.map(k=>[k,0]));
+  for(const s of Object.values(sessions)){
+   for(const q of Object.values(s.questions||{})){
+    const ms=activeToday(q,day);
+    if(!Number.isFinite(ms)||ms<=0)continue;
+    const area=bucket(q);
+    if(area)time[area]+=ms;
+   }
+  }
+  return time;
+ }
+ function dailyProgress(time){
+  // The four English goals guide the mix. Extra reading still advances
+  // English, but can never pay down the maths goal (and vice versa).
+  const english=Math.min(englishTarget,areas.reduce((n,id)=>id==='maths'?n:n+(time[id]||0),0));
+  const maths=Math.min(mathsTarget,time.maths||0),ms=english+maths;
+  return {english,englishTarget,maths,mathsTarget,ms,total,remaining:total-ms};
  }
  const stamp=(t,fallback)=>Number.isFinite(t)?C.dayKey(t):fallback;
  const pick=(skill,key)=>skill.cards.find(c=>c.key===key);
  function status(sessions={},day=C.dayKey(Date.now())){
-  const time=Object.fromEntries(Object.keys(plan).map(k=>[k,0])),events={},cleared={},seen={},models=new Set();
+  const time=practiceTime(sessions,day),events={},cleared={},seen={},models=new Set();
   for(const s of Object.values(sessions)){
    const saved=s.learningState?.goals?.state;
    if(saved?.version!==1)continue;
@@ -227,8 +255,6 @@
   }
   const history=C.allQuestions(sessions);
   for(const q of history){
-   const area=bucket(q);
-   if(area)time[area]+=q.activeByDay?(q.activeByDay[day]||0):q.day===day?(q.activeMs||0):0;
    const ref=evidence(q);
    if(!ref)continue;
    const [id,key]=ref,card=skills[id]?.cards&&pick(skills[id],key);
@@ -309,17 +335,14 @@
  // Keep the two existing routines together: start with supported reading,
  // then use time in each area once and only offer unlocked work.
  function todayPlan(state,reading){
-  const target=id=>plan[id][1]*60000;
-  const areas=Object.keys(plan);
-  const total=areas.reduce((n,id)=>n+target(id),0);
-  const ms=areas.reduce((n,id)=>n+Math.min(target(id),state.time[id]),0);
-  const progress={ms,total,day:state.day};
-  if(ms>=total)return {...progress,kind:'done'};
-  if(!reading.complete)return {...progress,kind:'together',title:reading.stage.label};
+  const progress={...dailyProgress(state.time),day:state.day};
+  if(!progress.remaining)return {...progress,kind:'done'};
+  const needEnglish=progress.english<englishTarget;
+  if(needEnglish&&!reading.complete)return {...progress,kind:'together',title:reading.stage.label};
   // Mix subjects after the first sitting. Prefer an open check over
   // repeating a skill that already has all of today's evidence.
   const options=['maths','sounds','words','reading','writing']
-   .filter(id=>state.time[id]<target(id))
+   .filter(id=>id==='maths'?progress.maths<mathsTarget:needEnglish&&state.time[id]<targets[id])
    .map(id=>recommend(state,id==='maths'?'maths':'english',id));
   const skill=options.find(s=>!s.clear&&!s.waiting)||options[0];
   return {...progress,kind:'skill',skill};
@@ -351,5 +374,5 @@
   }
   return lines.join('\n');
  }
- return {subjects,plan,tracks,skills,status,recommend,todayPlan,round,meta,report};
+ return {subjects,plan,tracks,skills,status,recommend,bucket,activeToday,practiceTime,dailyProgress,todayPlan,round,meta,report};
 });

@@ -1,3 +1,9 @@
+## v117 · One daily shark timer
+
+- The same countdown follows Jonah from home into lessons. It shows minutes and seconds left, English out of 20 minutes, maths out of 10, and a shark swimming to a flag. Both subjects need a check for **All done for today!**
+- Only active work advances the shark. Browsing, listening on the alphabet chart, the shark tank, breaks and hidden tabs do not count. Thinking time pauses after 60 seconds without activity.
+- Each subject has its own cap. The four English areas still guide the next activity. Reading together counts once and its separate 12-minute pacing guide lives under Practise. Time does not clear skills or stages.
+
 ## v116 · Jonah’s shark home
 
 - **Start today** starts or resumes reading with a grown-up using the saved school letters. **Continue** offers an unlocked activity after reading, starting with maths. A short guided round returns to home. The daily bar caps each area at its planned minutes.

@@ -40,6 +40,9 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   w.close();now+=86400000;
   dom=await load();w=dom.window;d=w.document;w.eval('addStar=()=>{}');
  };
+ const advance=ms=>{now+=ms;w.eval('adventure.tracker.tick();adventure.render()');};
+ const remaining=()=>$('todayTime').textContent;
+ assert.equal(remaining(),'30:00 left today');
  const shells=w.eval('fox.state.earned');
  w.eval('addStar(ballNeed());awardStreakCard()');
  assert.equal(w.eval('caught.length'),4);
@@ -50,18 +53,30 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  w.eval('addStar=()=>{}');
  assert.equal($('todayTitle').textContent,'Start today');
  click($('foxBtn'));assert.equal(w.eval('mode'),'fox');assert.equal(w.eval('fox.buddy().id'),'shark');
- assert($('buddyPick').hidden);click($('backBtn'));
+ assert($('buddyPick').hidden);assert($('todayProgress').hidden);
+ advance(3000);click($('backBtn'));
+ assert.equal(remaining(),'30:00 left today','time in the tank is free');
  assert.equal(w.eval('fox.state.animal'),'fox','visiting a shark keeps the saved buddy');
  assert($('homeSharkPoster').src.endsWith('/shark-v105.png'));
  click($('teamBtn'));assert($('scr-team').classList.contains('on'));click($('backBtn'));
  click($('todayBtn'));await until(()=>read()?.dailyStage==='sounds','start today goes straight to reading');
- assert($('adultReady').hidden);click($('backBtn'));
+ assert($('adultReady').hidden);assert(!$('todayProgress').hidden);
+ assert.equal($('todayProgress').parentElement.id,'app');
+ advance(2300);assert.equal(remaining(),'29:58 left today');
+ click($('adventurePause'));advance(4000);assert.equal($('idleRemaining').textContent,remaining());
+ assert.equal(remaining(),'29:58 left today');
+ click($('adventureResume'));advance(1700);assert.equal(remaining(),'29:56 left today');
+ click($('backBtn'));assert.equal($('todayProgress').parentElement.id,'scr-home');
+ assert.equal(remaining(),'29:56 left today');
+ assert.equal(d.querySelectorAll('#todayMeter').length,1);
  await open('english');
  tap('[data-level="2"]');
  assert(select('[data-skill="first"]').disabled);
  assert.equal(read(),null);
  tap('[data-level="1"]');tap('[data-skill="name"]');
  const writing=read();
+ advance(2000);assert.equal(remaining(),'29:54 left today');
+ assert.equal($('todayMeter').getAttribute('aria-valuenow'),'6');
  tap('[data-result=independent]');assert.equal(writing.completedAt,undefined);
  tap('#sgPaper');tap('#sgHelp');assert(select('[data-result=independent]').disabled);
  tap('[data-result=helped]');assert.equal(writing.adultOutcome,'helped');
@@ -74,7 +89,9 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  tap('[data-skill=count30]');tap('[data-result=independent]');tap('[data-map]');
  assert.match(select('[data-level="2"]').textContent,/Locked/);
  click($('backBtn'));assert.equal(w.eval('mode'),'home');
- await reload();await open('maths');tap('[data-skill=count30]');
+ await reload();assert.equal(remaining(),'30:00 left today','a new day starts fresh');
+ await open('maths');tap('[data-skill=count30]');
+ assert(!$('todayProgress').hidden);advance(3500);assert.equal(remaining(),'29:57 left today');
  tap('[data-result=independent]');assert.match(select('h2').textContent,/Stage 2 is open/);
  tap('#sgNext');tap('[data-skill=sub5]');
  assert.equal(select('.sg-rows').children.length,4);
@@ -87,5 +104,23 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  click($('backBtn'));assert.equal(read(),null);
  w.eval('adventure.journal()');
  assert.match(d.querySelector('#journalBody [data-k=stages]').textContent,/Maths · Stage 2/);
+ // A sync close to the finish must update both the lesson and home.
+ const day=C.dayKey(now);
+ const other={id:'tablet',rev:1,days:{},questions:{
+  reading:{section:'read',day,kind:'adultBlend',activeMs:1200000},
+  maths:{section:'sub',day,activeMs:595500}
+ }};
+ w.dispatchEvent(new w.StorageEvent('storage',{key:'pokemath_learning_v1',newValue:JSON.stringify({sessions:{tablet:other}})}));
+ advance(0);assert.equal(remaining(),'0:01 left today');
+ assert.match($('englishTime').textContent,/20\/20 min ✓/);
+ assert.match($('mathsTime').textContent,/9\/10 min/);
+ click($('todayBtn'));await until(()=>read()?.section==='goals','maths is the last subject');
+ assert.equal(G.skills[read().skill].subject,'maths');
+ advance(1000);
+ assert.equal(remaining(),'All done for today!');
+ assert.match($('mathsTime').textContent,/10\/10 min ✓/);
+ assert.equal($('todayMeter').getAttribute('aria-valuenow'),'1800');
+ click($('backBtn'));assert.equal($('todayTitle').textContent,'All done!');
+ assert.equal(remaining(),'All done for today!');
  assert.deepEqual(errors,[]);
 });

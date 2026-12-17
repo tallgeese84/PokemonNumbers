@@ -30,11 +30,7 @@ function createStages(){
   const note=done?'':reading||p.skill.cards[0].adult?'Together':'Solo';
   $('todayTitle').textContent=title;
   $('todayNext').textContent=label+(note?' · '+note:'');
-  const minutes=Math.floor(p.ms/60000),target=p.total/60000;
-  $('todayTime').textContent=minutes+' / '+target+' min';
-  $('todayProgress').setAttribute('aria-valuenow',minutes);
-  $('todayProgress').setAttribute('aria-valuemax',target);
-  $('todayMeter').style.setProperty('--earned',100*p.ms/p.total+'%');
+  adventure.paintClock(p);
   today.dataset.day=s.day;today.disabled=false;
  }
  today.onclick=async()=>{
@@ -69,7 +65,7 @@ function createStages(){
   root.querySelector('[tabindex="-1"]')?.focus({preventScroll:true});
  }
  function daily(s){
-  return '<section class="sg-plan"><h3>Today’s practice</h3><p>30 minutes in two or three sittings. Reading together counts here too.</p>'+
+  return '<section class="sg-plan"><h3>Today’s practice</h3><p>20 minutes of English and 10 of maths. Reading together counts. The English times below are a guide.</p>'+
    '<div>'+Object.entries(G.plan).map(([id,[name,min]])=>{
     const ms=s.time[id],done=ms>=min*60000;
     return '<button data-area="'+id+'"><b>'+name+'</b>'+bar(ms/(min*60000))+'<small>'+(done?'✓ ':'')+timer(ms)+' / '+min+' min</small></button>';
@@ -260,7 +256,8 @@ function createStages(){
   const last=at===cards.length-1||skillWon;
   const message=stageWon?(level===4?G.subjects[subject]+' path cleared!':'Stage '+(level+1)+' is open!'):
    skillWon?'Skill cleared!':good?'Well done!':'Good practice!';
-  const homeAfterRound=run.guided&&last;
+  const progress=G.dailyProgress(s.time);
+  const homeAfterRound=run.guided&&(last||progress[subject]>=progress[subject+'Target']);
   const next=G.recommend(s,subject);
   const prompt=homeAfterRound?'Back home':stageWon?'See my stages':next.waiting?'See my stages':path.complete?'Review my stages':'Next · '+next.title;
   panel(header()+'<section class="sg-box sg-result" role="status"><div class="sg-badge" aria-hidden="true">'+
@@ -269,7 +266,7 @@ function createStages(){
    (!good?'<p>Try this one again another day.</p>':'')+
    '<h3>'+skill.title+'</h3>'+bar(now.progress)+'<p>'+now.label+(now.waiting&&!now.label.includes('tomorrow')?' · check tomorrow':'')+'</p>'+
    (last?'<p>'+run.score+' / '+(at+1)+' on your own in this round</p>':'')+
-   '<button class="sg-primary" id="sgNext">'+(last?prompt:'Next →')+'</button>'+
+   '<button class="sg-primary" id="sgNext">'+(last||homeAfterRound?prompt:'Next →')+'</button>'+
    (last&&!stageWon&&!homeAfterRound?'<button data-map="here">Back to stages</button>':'')+'</section>');
   $('sgNext').onclick=()=>{
    if(mode!=='stages'||page!=='result'||adventure.isPaused())return;

@@ -9,8 +9,12 @@ function createAdventure() {
   const mission={enabled:false,day:null,cycle:0};
   const plans={}; let leaseId=crypto.randomUUID(), leaseOwned=true;
   const timer=document.createElement('div'); timer.id='adventureTimer'; timer.className='adventure-timer';
-  timer.innerHTML='<div class="adventure-ring" id="adventureRing" role="progressbar" aria-label="Today’s active practice" aria-valuemin="0"></div><small id="adventureState" class="sr-only">Choose a question to begin</small><button id="adventurePause" class="btn" type="button" aria-label="Pause practice">'+PokeVisuals.icon('pause')+'</button>';
-  document.querySelector('.topbar').after(timer);
+  timer.innerHTML='<div class="adventure-ring" id="adventureRing" role="progressbar" aria-label="Reading together" aria-valuemin="0"></div><span id="adventureState"></span>';
+  $('homeProgress').append(timer);
+  const pause=document.createElement('button');
+  pause.id='adventurePause';pause.className='btn icon';pause.type='button';
+  pause.setAttribute('aria-label','Pause practice');pause.innerHTML=PokeVisuals.icon('pause');
+  document.querySelector('.topbar').append(pause);
   const missionButton=document.createElement('button');missionButton.id='startAdventure';missionButton.className='widebtn';missionButton.innerHTML=PokeVisuals.icon('read')+'<span>Let’s read</span>';missionButton.setAttribute('aria-label','Start reading with a grown-up');
   document.getElementById('missionSlot').append(missionButton);
   function dailyStatus(){
@@ -50,13 +54,13 @@ function createAdventure() {
   };
   $('adultReadyCancel').onclick=()=>{adultReady.hidden=true;modal=false;tracker.setBlocked(blocked());render();(mode==='practice'?missionButton:$('backBtn')).focus();};
   const idle=document.createElement('div');idle.id='adventureIdle';idle.className='adventure-modal';idle.hidden=true;
-  idle.innerHTML='<div class="adventure-dialog" role="dialog" aria-modal="true" aria-labelledby="idleTitle"><h2 id="idleTitle">Paused</h2><button class="btn" id="adventureResume" aria-label="Keep playing">'+PokeVisuals.icon('play')+'<span>Play</span></button><button class="btn secondary" id="adventureRest" aria-label="Finish and go home">'+PokeVisuals.icon('home')+'<span>Home</span></button></div>';
+  idle.innerHTML='<div class="adventure-dialog" role="dialog" aria-modal="true" aria-labelledby="idleTitle"><h2 id="idleTitle">Paused</h2><p id="idleRemaining"></p><button class="btn" id="adventureResume" aria-label="Keep playing">'+PokeVisuals.icon('play')+'<span>Play</span></button><button class="btn secondary" id="adventureRest" aria-label="Finish and go home">'+PokeVisuals.icon('home')+'<span>Home</span></button></div>';
   document.body.append(idle);
   const readingBreak=document.createElement('div');readingBreak.id='readingBreak';readingBreak.className='adventure-modal';readingBreak.hidden=true;
-  readingBreak.innerHTML='<div class="adventure-dialog reading-break-dialog" role="dialog" aria-modal="true" aria-labelledby="readingBreakTitle"><div class="adventure-hero" aria-hidden="true">☁️</div><h2 id="readingBreakTitle">A good place to rest</h2><p>Sounds and words are done! Your writing and reading are saved for later today.</p><button class="btn" id="readingBreakHome">Take a break</button><button class="btn secondary" id="readingBreakContinue">Keep reading</button></div>';
+  readingBreak.innerHTML='<div class="adventure-dialog reading-break-dialog" role="dialog" aria-modal="true" aria-labelledby="readingBreakTitle"><div class="adventure-hero" aria-hidden="true">☁️</div><h2 id="readingBreakTitle">A good place to rest</h2><p>Sounds and words are done! Your writing and reading are saved for later today.</p><p id="breakRemaining"></p><button class="btn" id="readingBreakHome">Take a break</button><button class="btn secondary" id="readingBreakContinue">Keep reading</button></div>';
   document.body.append(readingBreak);
   const goal=document.createElement('div');goal.id='adventureGoal';goal.className='adventure-modal';goal.hidden=true;
-  goal.innerHTML='<div class="adventure-dialog goal-dialog" role="dialog" aria-modal="true" aria-labelledby="goalTitle"><div class="goal-sparkles" aria-hidden="true">★</div><div class="trainer-scene"><img class="trainer-avatar" src="assets/jonah-avatar.webp" alt="Jonah’s avatar" width="900" height="900"><img id="goalPokemon" alt="Your Pokémon celebrates" class="goal-pokemon trainer-buddy" onerror="this.style.display=\'none\'"></div><h2 id="goalTitle">You did it!</h2><p id="goalMessage"></p><button class="btn" id="adventureFinish" aria-label="Finish for today">'+PokeVisuals.icon('home')+'<span>Done</span></button><button class="btn secondary" id="adventureBonus" aria-label="Play three bonus minutes" hidden>'+PokeVisuals.icon('play')+'<span>+3 min</span></button></div>';
+  goal.innerHTML='<div class="adventure-dialog goal-dialog" role="dialog" aria-modal="true" aria-labelledby="goalTitle"><div class="goal-sparkles" aria-hidden="true">★</div><img class="goal-shark" src="assets/home/shark-v105.png" alt=""><h2 id="goalTitle">You did it!</h2><p id="goalMessage"></p><button class="btn" id="adventureFinish" aria-label="Go home after reading">'+PokeVisuals.icon('home')+'<span>Home</span></button><button class="btn secondary" id="adventureBonus" aria-label="Play three bonus minutes" hidden>'+PokeVisuals.icon('play')+'<span>+3 min</span></button></div>';
   document.body.append(goal);
   const dashboard=document.createElement('section');dashboard.id='learningDashboard';dashboard.className='learning-dashboard';
   dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · Madison time</p><p>Read together with a grown-up for about 10–12 minutes: names and sounds 4 + blend/build 3, then writing 2 + supported reading 3. A grown-up records each attempt and finishes each part. Shorter practice is fine. Pause and resume later today; old app-choice history stays separate.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
@@ -140,15 +144,13 @@ function createAdventure() {
   function respond(value,correct) {if(!loaded)return;tracker.answer(value,correct);save();render();}
   function help(kind){tracker?.help(kind);save();}
   function observe(outcome){if(!loaded)return null;const result=tracker.observe(outcome);save();render();return result;}
-  function section(name){if(['home','practice','games','team','cards','badges'].includes(name))mission.enabled=false;tracker?.setSection(name);save();render();}
+  function section(name){base=null;if(['home','practice','games','team','cards','badges'].includes(name))mission.enabled=false;tracker?.setSection(name);save();render();}
   function celebrate() {
     if(modal || !mission.enabled || !dailyStatus().complete || tracker.current || blocked() || !speechIdle())return false;
     const key=today()+':adult92:'+dailyStatus().cycle;if(goalShown[key])return false;
     goalShown[key]=true;modal=true;save();
-    $('goalTitle').textContent='You did it!';
-    $('goalMessage').textContent='Sounds, words, writing and reading together. Well done!';
-    $('goalPokemon').style.display='';
-    $('goalPokemon').src=imgArt(pkBuddy || 25);
+    $('goalTitle').textContent='Reading together done!';
+    $('goalMessage').textContent=clockLabel(clockProgress());
     $('adventureBonus').hidden=true;
     goal.hidden=false;tracker.setBlocked(true);$('adventureFinish').focus();
     sndGood();say('Amazing effort, '+(childName || 'Jonah')+'! You kept thinking and trying. You completed today’s reading!');
@@ -162,15 +164,18 @@ function createAdventure() {
     say('Sounds and words are done. Take a break, or keep reading. Your next part is saved.');return true;
   }
   function beforeQuestion(){if(!loaded||modal)return false;if(mission.enabled&&dailyStatus().complete){celebrate();return false;}if(offerReadingBreak())return false;return true;}
+  function refreshPause(){
+    tracker?.setBlocked(blocked());
+    if(loaded)render();
+  }
   function render() {
     $('app').inert=parentOpen() || modal || !idle.hidden;
-    const ms=total(),target=goalMs();
-    const dp=dailyStatus();
+    const dp=dailyStatus(),ms=dp.creditedMs,target=goalMs();
     const sitting=PokeAdultReading.sitting(dp);
     const label=dp.complete?'Read together again':sitting.part===2?'Finish reading together':dp.ms>0?'Keep reading together':'Read with a grown-up';
     missionButton.querySelector('span').textContent=label;
     missionButton.setAttribute('aria-label',dp.complete?'Read with a grown-up again':dp.ms>0?'Continue reading with a grown-up':'Start reading with a grown-up');
-    nextNote.textContent=dp.complete?'Today’s session together is done. Come back tomorrow, or practise together again.':(sitting.part===1?'Grown-up + Jonah. First sitting: letter names, sounds and words.':'Second sitting: writing and reading together.')+' Next: '+dp.stage.label+' · '+(sitting.remainingMs?'about '+Math.ceil(sitting.remainingMs/60000)+' min left today.':'finish the last task.');
+    nextNote.textContent=dp.complete?'Today’s session together is done. Come back tomorrow, or practise together again.':(sitting.part===1?'Grown-up + Jonah. First sitting: letter names, sounds and words.':'Second sitting: writing and reading together.')+' Next: '+dp.stage.label+' · '+(sitting.remainingMs?'about '+Math.ceil(sitting.remainingMs/60000)+' min of reading left.':'finish the last task.');
     for(const [i,li] of [...path.children].entries()){
       const stage=dp.stages[i];li.classList.toggle('complete',stage.complete);li.classList.toggle('current',dp.index===i);
       li.querySelector('.daily-step-status').textContent=stage.complete?'✓':dp.index===i?'Next':'';
@@ -181,8 +186,51 @@ function createAdventure() {
     $('adventureRing').style.setProperty('--progress',Math.min(100,ms/target*100)+'%');
     $('adventureRing').setAttribute('aria-valuenow',Math.floor(ms/1000));$('adventureRing').setAttribute('aria-valuemax',target/1000);
     $('adventureRing').setAttribute('aria-valuetext',fmt(ms)+' of '+fmt(target));
-    $('adventureState').textContent=dp.complete?'Today’s session complete':!leaseOwned?'Paused · another tab is active':tracker?.idle?'Paused · still thinking?':blocked()?'Paused':tracker?.current?(ms>=target?'Goal reached! Finish this question.':'Thinking time counts 💭'):ms>=target?'Today’s goal complete 🌟':'Choose a question to begin';
-    $('adventurePause').disabled=!tracker?.current;
+    $('adventureState').textContent=dp.complete?'Reading together done!':'Reading guide · '+fmt(ms)+' / '+fmt(target);
+    pause.disabled=!tracker?.current;
+    if(loaded)paintClock(clockProgress());
+  }
+
+  const clock=$('todayProgress'),meter=$('todayMeter');
+  const clockLabel=p=>p.remaining?fmt(Math.ceil(p.remaining/1000)*1000)+' left today':'All done for today!';
+  // The tracker already knows when the tab, focus round or question is paused.
+  // Only recompute the underlying totals when the day, question, or history
+  // changes. On live ticks add just this question's new active milliseconds.
+  let base=null;
+  function clockProgress(){
+    const day=today(),q=tracker.question(),active=PokeStages.activeToday(q,day);
+    if(!base||base.day!==day||base.q!==q||base.kind!==q?.kind){
+      base={day,q,kind:q?.kind,time:PokeStages.practiceTime(tracker.sessions,day),active};
+    }
+    const time={...base.time},area=q&&PokeStages.bucket(q);
+    if(area)time[area]+=active-base.active;
+    return PokeStages.dailyProgress(time);
+  }
+  function paintClock(p){
+    const done=!p.remaining,label=clockLabel(p);
+    const text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+    const subject=(id,value,target)=>{
+      const full=value>=target;
+      $(id).parentElement.classList.toggle('met',full);
+      text($(id),Math.floor(value/60000)+'/'+target/60000+' min'+(full?' ✓':''));
+    };
+    subject('englishTime',p.english,p.englishTarget);
+    subject('mathsTime',p.maths,p.mathsTarget);
+    text($('todayTime'),label);
+    clock.classList.toggle('day-complete',done);
+    meter.style.setProperty('--earned',100*p.ms/p.total+'%');
+    meter.setAttribute('aria-valuenow',Math.floor(p.ms/1000));
+    meter.setAttribute('aria-valuemax',p.total/1000);
+    meter.setAttribute('aria-valuetext',label);
+    const area=tracker?.question()&&PokeStages.bucket(tracker.question());
+    const finished=area==='maths'?p.maths===p.mathsTarget:area&&p.english===p.englishTarget;
+    const hint=done?'All done for today!':!leaseOwned&&area?'Paused · another tab is active':
+      finished?(area==='maths'?'Maths done · English next':'English done · Maths next'):'';
+    text($('dayNotice'),hint);
+    if($('focusRemaining')&&!$('focusBreak').hidden)text($('focusRemaining'),label);
+    if(!idle.hidden)text($('idleRemaining'),label);
+    if(!readingBreak.hidden)text($('breakRemaining'),label);
+    if(!goal.hidden)text($('goalMessage'),label);
   }
   const journalOpen={};   // which journal sections are open; the long daily report starts closed
   function journal() {
@@ -222,7 +270,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:116,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:117,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -230,11 +278,11 @@ function createAdventure() {
       const params=new URLSearchParams({orderBy:JSON.stringify('$key'),startAt:JSON.stringify(String(Date.now()-90*86400000))});
       const read=await fetch(root+'/sessions.json?'+params,{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!read.ok)throw new Error('download');
-      const before=JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));tracker.merge(await read.json());changedRemote=before!==JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));syncMessage='Learning history synced';save();
+      const before=JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));tracker.merge(await read.json());base=null;changedRemote=before!==JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));syncMessage='Learning history synced';save();
     }catch(e){syncMessage='Learning history not fully synced — local records are retained. Check connection and Firebase family rules.';}
     finally{syncing=false;render();if(changedRemote)stages.refresh();if(parentOpen()){if(changedRemote)journal();else $('journalSync').textContent=syncMessage+(lastSync?' · last confirmed upload '+new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE}):'')+(dirty.size?' · local changes waiting to sync':'');}}
   }
-  $('adventurePause').onclick=()=>{tracker.tick();tracker.idle=true;idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();render();};
+  pause.onclick=()=>{tracker.tick();tracker.idle=true;idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();render();};
   $('adventureResume').onclick=()=>{idle.hidden=true;tracker.resume();tracker.setBlocked(blocked());render();};
   function home(){modal=false;goal.hidden=true;idle.hidden=true;readingBreak.hidden=true;shutUp();reading.leave();if(typeof mathPath!=='undefined')mathPath.leave();if(typeof fox!=='undefined')fox.leave();stopZap();stopRace();lnStopLoop();abStopLoop();stopHide();mode='home';show('home');renderBuddyHome();tracker?.setBlocked(false);save();}
   $('adventureRest').onclick=home;$('adventureFinish').onclick=home;
@@ -249,11 +297,12 @@ function createAdventure() {
   document.addEventListener('pointerdown',ev=>{if(!blocked() && ev.target.closest('.screen.on'))tracker?.interact();},true);
   document.addEventListener('pointermove',ev=>{if(ev.buttons && !blocked() && ev.target.closest('canvas'))tracker?.interact();},true);
   document.addEventListener('keydown',ev=>{if(!blocked() && ev.target.closest('.screen.on'))tracker?.interact();},true);
-  document.addEventListener('visibilitychange',()=>{tracker?.setVisible(!document.hidden);if(document.hidden){releaseLease();save();}else{updateLease();if(loaded&&mode==='home')stages.home();getSyncCfg().then(sync);}});
+  document.addEventListener('visibilitychange',()=>{tracker?.setVisible(!document.hidden);if(document.hidden){releaseLease();save();}else{updateLease();refreshPause();if(loaded&&mode==='home')stages.home();getSyncCfg().then(sync);}});
   window.addEventListener('pagehide',()=>{tracker?.setVisible(false);releaseLease();save();});
+  window.addEventListener('pageshow',ev=>{if(ev.persisted&&!document.hidden){tracker?.setVisible(true);updateLease();refreshPause();if(loaded&&mode==='home')stages.home();}});
   window.addEventListener('online',()=>getSyncCfg().then(sync));
   // Merge other tabs' snapshots before writing the shared local journal.
-  window.addEventListener('storage',ev=>{if(ev.key===KEY && ev.newValue){try{const v=JSON.parse(ev.newValue);tracker?.merge(v.sessions);for(const id of v.dirty || [])dirty.add(id);goalShown={...goalShown,...v.goalShown};breakShown={...breakShown,...v.breakShown};}catch(e){}}});
+  window.addEventListener('storage',ev=>{if(ev.key===KEY && ev.newValue){try{const v=JSON.parse(ev.newValue);tracker?.merge(v.sessions);base=null;for(const id of v.dirty || [])dirty.add(id);goalShown={...goalShown,...v.goalShown};breakShown={...breakShown,...v.breakShown};if(loaded&&mode==='home')stages.home();}catch(e){}}});
   setInterval(()=>{
     if(!loaded)return;updateLease();tracker.setBlocked(blocked());tracker.tick();
     if(mode==='home'&&$('todayBtn').dataset.day!==today())stages.home();
@@ -261,5 +310,5 @@ function createAdventure() {
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,dailyStatus,resumeTogether,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,dailyStatus,resumeTogether,refreshPause,paintClock,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }

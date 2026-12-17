@@ -15,8 +15,6 @@
 .sg-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .sg-track{display:block;height:7px;border-radius:99px;background:#dce9f7;overflow:hidden;margin:8px 0 1px}
 .sg-track i{display:block;height:100%;background:var(--sg-mint);border-radius:inherit;max-width:100%}
-body[data-screen="stages"] #adventureRing{display:none}
-body[data-screen="stages"] #adventurePause:disabled{visibility:hidden}
 #scr-stages .sg-tabs button{font-size:20px}
 #scr-stages button[aria-pressed=true],#scr-stages .sg-primary,#sgAdult [data-result=independent]:not(:disabled){background:var(--sg-blue);border-color:#144d92;color:#fff;box-shadow:0 3px 0 #164a88}
 .sg-trail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}

@@ -28,6 +28,9 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  w.eval('addStar=()=>{}');
  const practise=()=>{click($('practiceBtn'));assert($('scr-practice').classList.contains('on'));assert.equal(w.eval('adventure.tracker.current'),null);};
  // Every lesson is one tap from Practise; browsing must not start the clock.
+ const timeLeft=()=>$('todayTime').textContent;
+ const advance=ms=>{now+=ms;w.eval('adventure.tracker.tick();adventure.render()');};
+ assert.equal(timeLeft(),'24:01 left today');
  const mathStartStatus=w.eval('JSON.stringify(adventure.dailyStatus())');
  for(const [id,go] of [['homeCountBtn','count'],['homeAddBtn','add'],['homeSubBtn','sub']]){
   practise();const button=$(id);assert.equal(button.closest('.screen').id,'scr-practice');
@@ -39,6 +42,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
   const expected=w.eval('adventure.tracker.question().expected');
   assert([...d.querySelectorAll('#pad button')].some(b=>Number(b.textContent)===expected),'original answer pad includes the answer');
   if(go==='sub'){
+    advance(3000);assert.equal(timeLeft(),'23:58 left today');
     const rows=()=>[...d.querySelectorAll('#bubbles .sub-row')];
     const tap=n=>click([...d.querySelectorAll('#pad button')].find(b=>b.textContent===String(n)));
     const a=w.eval('q.a'),b=w.eval('q.b');
@@ -84,6 +88,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  }
  assert.equal(d.querySelectorAll('.sub-row.solved').length,4);
  await until(()=>!$('focusBreak').hidden && w.eval('adventure.tracker.question()'),'next sheet prepared behind the break');
+ const beforeBreak=timeLeft();assert.equal($('focusRemaining').textContent,beforeBreak);advance(4000);assert.equal(timeLeft(),beforeBreak,'movement breaks pause an already prepared question');
  press('1');assert.equal(w.eval('adventure.tracker.question().responses.length'),0);
  click($('focusDone'));assert.equal(w.eval('mode'),'home');
  practise();click($('homeMathWriteBtn'));assert.equal(w.eval('mode'),'trace');assert($('traceCanvas'));click($('backBtn'));
@@ -111,10 +116,12 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  while(w.eval('adventure.tracker.question().kind')!=='adultStageEnd')await observe('helped');
  await finishPart();await until(()=>!$('readingBreak').hidden,'midpoint break');
  const minutes=w.eval('adventure.dailyStatus().creditedMs');now+=3000;w.eval('adventure.tracker.tick()');assert.equal(w.eval('adventure.dailyStatus().creditedMs'),minutes);
+ const savedTime=timeLeft();assert.equal($('breakRemaining').textContent,savedTime);
  click($('readingBreakHome'));assert.equal(w.eval('mode'),'home');assert.match($('startAdventure').textContent,/Finish reading together/);
  w.dispatchEvent(new w.Event('pagehide'));saved=Object.fromEntries(Array.from({length:w.localStorage.length},(_,i)=>{const k=w.localStorage.key(i);return [k,w.localStorage.getItem(k)];}));dom.window.close();
  dom=await load();w=dom.window;d=w.document;$=id=>d.getElementById(id);w.eval('addStar=()=>{}');
  assert.equal(w.eval('adventure.dailyStatus().cycle'),0);assert.equal(w.eval('adventure.dailyStatus().stage.id'),'writing');assert.equal(w.eval('adventure.dailyStatus().creditedMs'),minutes);
+ assert.equal(timeLeft(),savedTime,'both subjects survive a reload');
  assert.equal($('todayTitle').textContent,'Continue');
  click($('todayBtn'));await until(()=>w.eval('adventure.tracker.question()')?.dailyStage==='writing','resume writing directly');
  assert($('adultReady').hidden);assert.equal(w.eval('adventure.tracker.question().writingMode'),'copy');
@@ -135,7 +142,9 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  while(w.eval('adventure.tracker.question().kind')!=='adultStageEnd')await observe('not-yet');
  await finishPart();await until(()=>w.eval('adventure.tracker.question()')?.dailyStage==='story','supported reading');
  while(w.eval('adventure.tracker.question().kind')!=='adultStageEnd')await observe('helped');
- await finishPart();await until(()=>!$('adventureGoal').hidden,'completion');assert(w.eval('adventure.dailyStatus().complete'));click($('adventureFinish'));
+ await finishPart();await until(()=>!$('adventureGoal').hidden,'completion');assert(w.eval('adventure.dailyStatus().complete'));
+ assert.match($('goalMessage').textContent,/left today/,'reading complete is different from a full day');
+ click($('adventureFinish'));
  assert.equal(w.eval('adventure.dailyStatus().cycle'),0);assert(w.eval('adventure.dailyStatus().ms')<720000,'adult may finish below the pacing guide');
  assert.equal(w.localStorage.getItem('cubs_caught'),'25,151,382');assert.equal(w.localStorage.getItem('cubs_pbuddy'),'151');assert.equal(w.localStorage.getItem('cubs_shiny'),'151');
  assert.equal(w.eval('adventure.tracker.sessions["sittings-synthetic"].rev'),old.rev,'old history unchanged');

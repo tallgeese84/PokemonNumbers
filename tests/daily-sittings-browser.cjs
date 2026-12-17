@@ -12,7 +12,7 @@ const old={id:'browser-sittings',rev:1,days:{},questions:{1:q('sounds','1',12000
  page.on('pageerror',e=>errors.push(e.message));await context.route('**/*',r=>r.request().url().startsWith(BASE)?r.continue():r.abort());
  await context.addInitScript(({old,now})=>{window.__sittingsNow=now;Date.now=()=>window.__sittingsNow;if(!localStorage.getItem('sittings-seeded')){localStorage.setItem('pokemath_learning_v1',JSON.stringify({sessions:{[old.id]:old}}));for(const [k,v]of Object.entries({cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off'}))localStorage.setItem(k,v);localStorage.setItem('sittings-seeded','1');}localStorage.removeItem('pokemath_timer_lease');},{old,now});
  await page.goto(BASE);await page.waitForFunction(()=>typeof adventure!=='undefined'&&collectionReady);await page.evaluate(()=>adventure.ready);
- assert.match(await page.locator('#startAdventure').textContent(),/Finish reading/);assert.equal(await page.locator('#adventureRing').count(),1,'one practice clock');
+ assert.match(await page.locator('#startAdventure').textContent(),/Finish reading/);assert.equal(await page.locator('#todayProgress:visible').count(),1,'one practice clock');
  await page.screenshot({path:'/tmp/jonah-v92-home.png',fullPage:true});
  await page.locator('#todayBtn').click();await page.waitForFunction(()=>!document.getElementById('readingBreak').hidden);assert.equal(await page.evaluate(()=>adventure.tracker.current),null);
  await page.screenshot({path:'/tmp/jonah-v92-break.png',fullPage:true});

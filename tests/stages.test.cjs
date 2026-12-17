@@ -125,18 +125,38 @@ test('daily plan splits active work across midnight and does not count passive t
  assert.deepEqual(G.status(t.sessions,'2026-12-10').time,{sounds:0,words:2500,writing:0,reading:0,maths:2500});
 });
 
-test('one daily button resumes reading, then offers unlocked work in unfinished areas, with time capped per area',()=>{
- const state=G.status(),next=()=>G.todayPlan(state,{complete:true});
- const reading=G.todayPlan(state,{complete:false,stage:{label:'Writing'}});
- assert.equal(reading.kind,'together');assert.equal(reading.title,'Writing');
+test('daily clock counts each subject once and never lets extra practice replace the other',()=>{
+ const state=G.status(),next=()=>G.todayPlan(state,{complete:true}),min=60000;
+ const reading={complete:false,stage:{label:'Writing'}};
+ const first=G.todayPlan(state,reading);
+ assert.equal(first.kind,'together');assert.equal(first.title,'Writing');
+ assert.equal(first.remaining,30*min);
  assert.equal(next().skill.bucket,'maths');
- state.time.maths=30*60000;
- assert.equal(next().ms,10*60000);assert.notEqual(next().skill.bucket,'maths');
- for(const area of Object.keys(state.time)){
-  const original={...state.time};for(const key of Object.keys(state.time))state.time[key]=(key===area?0:30)*60000;
-  assert.equal(next().skill.bucket,area);assert.equal(next().skill.level,1);
-  state.time=original;
- }
- for(const area of Object.keys(state.time))state.time[area]=30*60000;
- assert.equal(next().kind,'done');assert.equal(next().ms,30*60000);
+ state.time={sounds:8*min,words:0,reading:0,writing:0,maths:4*min};
+ assert.equal(next().remaining,18*min,'work in a single English area still counts toward English');
+ state.time.maths=30*min;
+ assert.equal(next().maths,10*min);assert.equal(next().remaining,12*min);
+ assert.equal(next().skill.subject,'english');assert.notEqual(next().skill.bucket,'sounds');
+ assert.equal(next().skill.level,1);
+ state.time={sounds:0,words:0,reading:22*min,writing:0,maths:10*min-1};
+ const last=G.todayPlan(state,reading);
+ assert.equal(last.english,20*min);
+ assert.equal(last.remaining,1);
+ assert.equal(last.skill.subject,'maths','do not send him back to an unfinished reading routine after the English time goal');
+ state.time.maths++;
+ assert.equal(next().kind,'done');assert.equal(next().remaining,0);
+ assert.equal(G.todayPlan(state,reading).kind,'done');
+ assert(!state.paths.english.complete,'time alone never clears a stage');
+});
+
+test('lesson timer excludes passive viewing and the grown-up check-in, but counts active number games',()=>{
+ const day='2026-12-09',questions=[
+   {section:'read',dailyStage:'sounds',kind:'adultStageEnd'},
+   {section:'read',kind:'adultPracticeMore'},{section:'fox'},{section:'team'},
+   {section:'read',kind:'letterModel',activeMs:0},
+   ...['hide','tower','zap'].map(section=>({section}))
+ ].map(q=>({day,activeMs:3000,...q}));
+ const time=G.practiceTime({session:{questions}},day);
+ assert.equal(time.maths,9000);
+ assert.equal(G.dailyProgress(time).english,0);
 });

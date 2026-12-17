@@ -80,10 +80,15 @@ const PokeVisuals = (() => {
   }
   function screen(name,mode){
     document.body.dataset.screen=name;
-    const timer=document.getElementById('adventureTimer');
-    timer.hidden=['games','team','cards','badges'].includes(name);
-    if(name==='home'||name==='practice')document.getElementById('homeProgress').prepend(timer);
-    else document.querySelector('.topbar').insertBefore(timer,document.getElementById('questionListen'));
+    // Move one clock, so the lesson always shows the same totals as home.
+    const clock=document.getElementById('todayProgress'),bar=document.querySelector('.topbar');
+    const lesson=!['home','practice','games','team','cards','badges','fox'].includes(name);
+    document.getElementById('adventurePause').hidden=!lesson;
+    bar.classList.toggle('lesson-nav',lesson);
+    clock.hidden=!lesson&&name!=='home'&&name!=='practice';
+    if(name==='home')document.querySelector('#scr-home .home-footer').before(clock);
+    else if(name==='practice')document.getElementById('practiceTitle').after(clock);
+    else if(lesson)bar.after(clock);
     document.getElementById('questionListen').hidden=!document.querySelector('#scr-'+name+' .listen-btn');
     if(name==='quiz'){
       const head=document.querySelector('#scr-quiz .activity-header');

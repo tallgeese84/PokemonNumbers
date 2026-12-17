@@ -139,7 +139,7 @@ function createFocus(){
  /* ---------- end of a round: well done, a movement break, then choose ---------- */
  const brk=document.createElement('div');brk.id='focusBreak';brk.className='adventure-modal focus-break';brk.hidden=true;
  brk.innerHTML='<div class="adventure-dialog focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focusBreakTitle">'+
-  '<div class="focus-hero-wrap"><img class="focus-hero buddy-pic" id="focusHero" src="'+SHUT()+'" alt="" width="140" height="104"><span class="focus-hero-treat" id="focusHeroTreat"></span></div><h2 id="focusBreakTitle"></h2><p id="focusBreakText"></p><p class="focus-shells" id="focusShells" hidden></p>'+
+  '<div class="focus-hero-wrap"><img class="focus-hero buddy-pic" id="focusHero" src="'+SHUT()+'" alt="" width="140" height="104"><span class="focus-hero-treat" id="focusHeroTreat"></span></div><h2 id="focusBreakTitle"></h2><p id="focusBreakText"></p><p id="focusRemaining"></p><p class="focus-shells" id="focusShells" hidden></p>'+
   '<div class="focus-move" id="focusMove" hidden><div class="focus-move-label">Move break</div><div class="focus-move-text" id="focusMoveText"></div><div class="focus-move-dots" id="focusMoveDots"></div></div>'+
   '<div class="focus-next" id="focusActions" hidden><p class="focus-pick" id="focusPick">Another round? Pick Buddy’s treat:</p><div class="focus-treats" id="focusTreats"></div><div class="focus-row"><button class="btn secondary focus-home" id="focusDone" aria-label="All done, go home">'+(()=>{try{return PokeVisuals.icon('home');}catch(e){return '';}})()+'</button><button class="btn icon focus-listen-inline" id="focusListen" aria-label="Hear it again">'+(()=>{try{return PokeVisuals.icon('listen');}catch(e){return '';}})()+'</button></div></div></div>';
  document.body.append(brk);
@@ -158,7 +158,7 @@ function createFocus(){
   box.querySelectorAll('[data-treat]').forEach(b=>b.onclick=()=>{settings.treat=b.dataset.treat;saveSettings();onPick(TR(settings.treat));});
  }
  function openBreak(out){
-  breakOpen=true;brk.hidden=false;startAfterBreak=!!adventure.tracker?.question();
+  breakOpen=true;brk.hidden=false;adventure.refreshPause();startAfterBreak=!!adventure.tracker?.question();
   pics();const r=out.round,next=F.length(state),t=TR(r.treat),c=BU().cur;
   $('focusBreakTitle').textContent=r.focused?'Focus star! ★':'Round done!';
   $('focusBreakText').textContent='Buddy ate the '+t.label.toLowerCase()+'! '+(out.change>0?'You kept your eyes on it. Your next path is longer: '+next+' stones!':r.focused?'You kept your eyes on it!':'Next time, eyes on the question the whole way.');
@@ -195,7 +195,7 @@ function createFocus(){
  function closeBreak(again){
   clearTimeout(openBreak.t);breakOpen=false;brk.hidden=true;
   if(again&&startAfterBreak&&settings.rounds){const cur=adventure.tracker?.question();if(F.counts(cur)){round=newRound(cur);q=cur;wrongAt=[];cuesQ=0;rushedQ=false;adventure.tracker.resume();}}
-  startAfterBreak=false;renderBar();
+  startAfterBreak=false;adventure.refreshPause();renderBar();
  }
  let breakSaid='';$('focusListen').onclick=()=>{if(breakSaid)speak(breakSaid);};
  $('focusDone').onclick=()=>{closeBreak(false);try{shutUp();}catch(e){}$('backBtn').click();};

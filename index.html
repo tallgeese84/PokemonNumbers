@@ -705,15 +705,15 @@
 <link rel="stylesheet" href="adventure.css?v=97">
 <link rel="stylesheet" href="visuals.css?v=114">
 <script src="grownup-gate.js?v=97"></script>
-<script src="visuals.js?v=116"></script>
+<script src="visuals.js?v=117"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=116"></script>
-<script src="stages-core.js?v=116"></script>
-<script src="stages-ui.js?v=116"></script>
+<script src="learning-core.js?v=117"></script>
+<script src="stages-core.js?v=117"></script>
+<script src="stages-ui.js?v=117"></script>
 <script src="subtraction.js?v=114"></script>
 <script src="drive-mirror.js?v=97"></script>
-<script src="adventure.js?v=116"></script>
+<script src="adventure.js?v=117"></script>
 <script src="foundations.js?v=97"></script>
 <script src="foundation-ui.js?v=97"></script>
 <script src="reading-data.js?v=97"></script>
@@ -750,7 +750,7 @@
 <script src="nightly-plan.js?v=97.3"></script>
 <script src="keep-awake.js?v=99"></script>
 <script src="focus-core.js?v=103"></script>
-<script src="focus-ui.js?v=116"></script>
+<script src="focus-ui.js?v=117"></script>
 <link rel="stylesheet" href="foundations.css?v=97">
 <link rel="stylesheet" href="reading.css?v=97">
 <link rel="stylesheet" href="reading-art.css?v=97">
@@ -761,7 +761,7 @@
 <link rel="stylesheet" href="large-type.css?v=97">
 <link rel="stylesheet" href="alphabet-tracing.css?v=97">
 <link rel="stylesheet" href="focus.css?v=101">
-<link rel="stylesheet" href="stages.css?v=115">
+<link rel="stylesheet" href="stages.css?v=117">
 <style id="homeMathStyles">
 /* Direct lesson choices are separate from the paginated Games menu. */
 #homeMathLearning{margin:20px 0;padding:20px;border:1px solid #b8d3f1;border-radius:26px;background:#f5faff;color:#173b67;text-align:left}
@@ -795,7 +795,7 @@
 #homeSoundQuest .quest-letter.next{border-style:dashed;background:#eef4fb}#homeSoundQuest .quest-letter.next b{color:#9db3cc}
 #homeSoundQuest .home-quest-step{font-size:17px;line-height:1.4;margin:12px 0 0;color:#3b5d84}
 </style>
-<link rel="stylesheet" href="home.css?v=116">
+<link rel="stylesheet" href="home.css?v=117">
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -919,12 +919,29 @@
         </button>
       </div>
     </div>
-    <div id="todayProgress" role="progressbar" aria-label="Today’s practice" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
-      <span id="todayMeter"></span><span id="todayTime"></span>
-    </div>
+    <section id="todayProgress" aria-label="Today’s practice">
+      <div class="day-race">
+        <strong id="todayTime" role="timer" aria-live="off">Today</strong>
+        <div id="todayMeter" role="progressbar" aria-label="Daily practice" aria-valuemin="0">
+          <div class="day-track" aria-hidden="true">
+            <span class="day-water"></span>
+            <img class="day-shark" src="assets/home/shark-v105.png" alt="" width="52" height="30">
+            <svg class="day-flag" viewBox="0 0 24 28" fill="none" stroke="#164879" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M3 26V2h18v12H3" fill="white"/>
+              <path d="M3 2h6v6H3zM15 2h6v6h-6zM9 8h6v6H9z" fill="#164879" stroke="none"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="day-subjects">
+        <span id="dayEnglish"><span data-illustration="read" aria-hidden="true"></span>English <b id="englishTime"></b></span>
+        <span id="dayMaths"><span data-illustration="add" aria-hidden="true"></span>Maths <b id="mathsTime"></b></span>
+      </div>
+      <span id="dayNotice" role="status"></span>
+    </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v116</span>
+      <span class="build-label">v117</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
