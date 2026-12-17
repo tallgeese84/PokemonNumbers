@@ -5,14 +5,15 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 
-test('Jonah can open maths directly from the home screen', () => {
+test('Jonah can open Practise and Games without a grown-up', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const adventure = fs.readFileSync(path.join(root, 'adventure.js'), 'utf8');
   const worker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const homeChoices = html.match(/<div class="home-choices">([\s\S]*?)<\/div>/);
 
-  assert.ok(homeChoices, 'home choices container should exist');
-  assert.match(homeChoices[1], /id="gamesBtn"/, 'Games should remain in the home choices');
+  assert.match(html, /id="practiceBtn" aria-controls="scr-practice"/);
+  assert.ok(homeChoices, 'practice choices container should exist');
+  assert.match(homeChoices[1], /id="gamesBtn"/, 'Games should remain in Practise');
   assert.doesNotMatch(adventure, /append\(\$\('gamesBtn'\)\)/, 'Games must not be moved into the Grown-ups panel');
   assert.doesNotMatch(adventure, /Grown-up choice: maths games/, 'The obsolete gated maths panel should be absent');
   // The restored home code arrived in v97.4; later releases may stamp a newer version.

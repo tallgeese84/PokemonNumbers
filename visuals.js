@@ -82,7 +82,7 @@ const PokeVisuals = (() => {
     document.body.dataset.screen=name;
     const timer=document.getElementById('adventureTimer');
     timer.hidden=['games','team','cards','badges'].includes(name);
-    if(name==='home')document.getElementById('homeProgress').prepend(timer);
+    if(name==='home'||name==='practice')document.getElementById('homeProgress').prepend(timer);
     else document.querySelector('.topbar').insertBefore(timer,document.getElementById('questionListen'));
     document.getElementById('questionListen').hidden=!document.querySelector('#scr-'+name+' .listen-btn');
     if(name==='quiz'){

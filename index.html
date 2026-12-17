@@ -4,13 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow, noarchive, noimageindex">
-<title>PokéMath Adventure</title>
+<title>Shark Academy</title>
+<link rel="icon" href="assets/home/shark-fin.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#f5f6ef">
+<meta name="theme-color" content="#f4f9ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="PokéMath">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Shark Academy">
+<link rel="apple-touch-icon" href="assets/home/shark-192.png">
 <style>
   :root{
     --ink:#2B2E5C; --cream:#FFF9EE; --paper:#F6F3FF;
@@ -786,15 +787,15 @@
 <link rel="stylesheet" href="adventure.css?v=97">
 <link rel="stylesheet" href="visuals.css?v=114">
 <script src="grownup-gate.js?v=97"></script>
-<script src="visuals.js?v=97"></script>
+<script src="visuals.js?v=116"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=115"></script>
-<script src="stages-core.js?v=115"></script>
-<script src="stages-ui.js?v=115"></script>
+<script src="learning-core.js?v=116"></script>
+<script src="stages-core.js?v=116"></script>
+<script src="stages-ui.js?v=116"></script>
 <script src="subtraction.js?v=114"></script>
 <script src="drive-mirror.js?v=97"></script>
-<script src="adventure.js?v=115"></script>
+<script src="adventure.js?v=116"></script>
 <script src="foundations.js?v=97"></script>
 <script src="foundation-ui.js?v=97"></script>
 <script src="reading-data.js?v=97"></script>
@@ -826,12 +827,12 @@
 <script src="sea-friend-model.js?v=110"></script>
 <script src="buddy-world.js?v=111"></script>
 <script src="buddy-stage.js?v=113"></script>
-<script src="fox-ui.js?v=112"></script>
+<script src="fox-ui.js?v=116"></script>
 <script src="nightly-priority-core.js?v=97.3"></script>
 <script src="nightly-plan.js?v=97.3"></script>
 <script src="keep-awake.js?v=99"></script>
 <script src="focus-core.js?v=103"></script>
-<script src="focus-ui.js?v=104"></script>
+<script src="focus-ui.js?v=116"></script>
 <link rel="stylesheet" href="foundations.css?v=97">
 <link rel="stylesheet" href="reading.css?v=97">
 <link rel="stylesheet" href="reading-art.css?v=97">
@@ -876,6 +877,7 @@
 #homeSoundQuest .quest-letter.next{border-style:dashed;background:#eef4fb}#homeSoundQuest .quest-letter.next b{color:#9db3cc}
 #homeSoundQuest .home-quest-step{font-size:17px;line-height:1.4;margin:12px 0 0;color:#3b5d84}
 </style>
+<link rel="stylesheet" href="home.css?v=116">
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -966,45 +968,72 @@
     <button class="btn icon" id="soundBtn" aria-label="Toggle sound" title="Turn sound on or off">🔊</button>
   </div>
 
-  <!-- HOME: daily reading and the earned Pokémon collection with buddy selection. -->
+  <!-- Three daily choices. Lesson pickers and progress detail live in Practise. -->
   <div class="screen on" id="scr-home">
     <section class="home-hero" aria-labelledby="homeTitle">
-      <h1 id="homeTitle" class="sr-only">Let’s read</h1>
-      <div id="buddyBox"></div>
-      <div id="missionSlot"></div>
+      <h1 id="homeTitle">Ready, Jonah?</h1>
+      <div id="homeScene" aria-hidden="true">
+        <svg class="ocean" viewBox="0 0 560 230" preserveAspectRatio="none" aria-hidden="true">
+          <path fill="#fff" opacity=".19" d="M105 0h70L19 210H0v-47ZM203 0h25L75 220H48ZM327 0h116L284 230h-76Z"/>
+          <path fill="#ecffff" opacity=".55" d="M0 0h560v14Q495 30 429 15T292 16T155 16T0 18Z"/>
+          <path fill="#197ab3" opacity=".52" d="M0 162Q60 146 110 189T271 202T420 180T560 151V230H0Z"/>
+          <path fill="#0e5d9c" opacity=".6" d="M0 173Q65 185 106 211T286 216T408 205T560 181V230H0Z"/>
+          <g fill="none" stroke="#c8f6ff" stroke-width="2.3" opacity=".78">
+            <circle cx="66" cy="128" r="9"/><circle cx="52" cy="103" r="4"/><circle cx="70" cy="83" r="6"/>
+            <circle cx="463" cy="146" r="5"/><circle cx="489" cy="114" r="11"/><circle cx="475" cy="88" r="5"/>
+            <circle cx="500" cy="58" r="7"/><circle cx="130" cy="60" r="4"/>
+          </g>
+        </svg>
+        <img id="homeSharkPoster" src="assets/home/shark-v105.png" fetchpriority="high" alt="">
+      </div>
     </section>
+    <div class="today-menu" aria-label="Today">
+      <button id="todayBtn" type="button" disabled>
+        <span class="today-play" data-illustration="play" aria-hidden="true"></span>
+        <span class="today-copy"><strong id="todayTitle">Start today</strong><small id="todayNext">Getting ready…</small></span>
+      </button>
+      <div class="today-pair">
+        <button type="button" id="practiceBtn" aria-controls="scr-practice">
+          <span class="practice-book" data-illustration="read" aria-hidden="true"></span><strong>Practise</strong>
+        </button>
+        <button type="button" id="foxBtn" aria-label="My shark">
+          <img src="assets/home/shark-v105.png" alt="" width="112" height="88"><strong>My shark</strong>
+        </button>
+      </div>
+    </div>
+    <div id="todayProgress" role="progressbar" aria-label="Today’s practice" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+      <span id="todayMeter"></span><span id="todayTime"></span>
+    </div>
+    <footer class="home-footer">
+      <span id="parentEntry"></span>
+      <span class="build-label">v116</span>
+      <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
+        <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
+      </button>
+    </footer>
+  </div>
+
+  <div class="screen" id="scr-practice">
+    <h1 id="practiceTitle" tabindex="-1">Practise</h1>
     <section id="homeStages" aria-labelledby="homeStageTitle">
       <h2 id="homeStageTitle">My learning path</h2>
       <div id="stageChoices"></div>
     </section>
+    <section class="practice-english" aria-labelledby="practiceReads">
+      <h2 id="practiceReads">English</h2>
+      <div class="practice-read">
+        <div id="missionSlot"></div>
     <section id="homeSoundQuest" aria-labelledby="homeSoundTitle">
       <h2 id="homeSoundTitle">Sound quest</h2>
-      <p class="home-quest-note">Play by yourself. Find the sounds to earn stars and new letters.</p>
       <button type="button" class="mode home-quest-play" id="homeSoundQuestBtn" data-go="read" aria-label="Play Sound quest by yourself">
-        <span class="home-quest-ear" data-illustration="listen" aria-hidden="true"></span><span class="home-quest-label">Play Sound quest</span>
+        <span class="home-quest-ear" data-illustration="listen" aria-hidden="true"></span><span class="home-quest-label">Sound quest</span>
       </button>
+      <details class="practice-notes"><summary>My sound stars</summary>
       <div class="home-quest-trail" id="homeSoundTrail" aria-label="Letter sounds earned so far"></div>
-      <p class="home-quest-step" id="homeSoundStep"></p>
+      <p class="home-quest-step" id="homeSoundStep"></p></details>
     </section>
-    <section id="homeMathLearning" aria-labelledby="homeMathTitle">
-      <h2 id="homeMathTitle">Math learning</h2>
-      <p class="home-math-note">Count, add and take away. Each step is earned by getting 5 of 6 right without help.</p>
-      <div class="home-math-grid" aria-label="Choose a maths lesson">
-        <button type="button" class="mode home-math-choice" id="homeCountBtn" data-go="count" aria-label="Counting lesson">
-          <span class="home-math-symbol" aria-hidden="true">1 2 3</span><span class="home-math-label">Counting</span><span class="home-math-step" id="homeCountStep" aria-live="off"></span>
-        </button>
-        <button type="button" class="mode home-math-choice" id="homeAddBtn" data-go="add" aria-label="Addition lesson">
-          <span class="home-math-symbol" aria-hidden="true">+</span><span class="home-math-label">Addition</span><span class="home-math-step" id="homeAddStep" aria-live="off"></span>
-        </button>
-        <button type="button" class="mode home-math-choice" id="homeSubBtn" data-go="sub" aria-label="Subtraction lesson">
-          <span class="home-math-symbol" aria-hidden="true">−</span><span class="home-math-label">Subtraction</span><span class="home-math-step" id="homeSubStep" aria-live="off"></span>
-        </button>
       </div>
-      <div class="home-math-more" aria-label="More maths learning">
-        <button type="button" class="mode home-math-link" id="homeMathWriteBtn" data-go="trace" aria-label="Write numbers">Write numbers</button>
-        <button type="button" class="mode home-math-link" id="homeMathPathBtn" data-go="gyms" aria-label="Open the maths learning path">Maths path</button>
-      </div>
-    </section>
+      <div class="practice-alphabets">
     <button class="home-alphabet home-everyday" id="everydayAlphabetBtn" aria-label="Open Everyday A to Z names, sounds, words and tracing">
       <span class="home-alphabet-copy"><strong>Everyday A–Z</strong><small>Say · listen · trace</small></span>
       <span class="home-alphabet-preview" aria-hidden="true">
@@ -1021,13 +1050,35 @@
         <span><b>C c</b><img src="assets/sound-buddies/10.png" alt="" width="52" height="52"></span>
       </span>
     </button>
-    <div class="home-progress" id="homeProgress"></div>
+      </div>
+      <details class="practice-notes" id="togetherProgress"><summary>Reading together · my progress</summary>
+        <div class="home-progress" id="homeProgress"></div>
+      </details>
+    </section>
+    <section id="homeMathLearning" aria-labelledby="homeMathTitle">
+      <h2 id="homeMathTitle">Math learning</h2>
+      <div class="home-math-grid" aria-label="Choose a maths lesson">
+        <button type="button" class="mode home-math-choice" id="homeCountBtn" data-go="count" aria-label="Counting lesson">
+          <span class="home-math-symbol" aria-hidden="true">1 2 3</span><span class="home-math-label">Counting</span><span class="home-math-step" id="homeCountStep" aria-live="off"></span>
+        </button>
+        <button type="button" class="mode home-math-choice" id="homeAddBtn" data-go="add" aria-label="Addition lesson">
+          <span class="home-math-symbol" aria-hidden="true">+</span><span class="home-math-label">Addition</span><span class="home-math-step" id="homeAddStep" aria-live="off"></span>
+        </button>
+        <button type="button" class="mode home-math-choice" id="homeSubBtn" data-go="sub" aria-label="Subtraction lesson">
+          <span class="home-math-symbol" aria-hidden="true">−</span><span class="home-math-label">Subtraction</span><span class="home-math-step" id="homeSubStep" aria-live="off"></span>
+        </button>
+      </div>
+      <div class="home-math-more" aria-label="More maths learning">
+        <button type="button" class="mode home-math-link" id="homeMathWriteBtn" data-go="trace" aria-label="Write numbers">Write numbers</button>
+        <button type="button" class="mode home-math-link" id="homeMathPathBtn" data-go="gyms" aria-label="Open the maths learning path">Maths path</button>
+      </div>
+    </section>
+    <section class="practice-play" aria-labelledby="practiceExtras">
+      <h2 id="practiceExtras">Play</h2>
     <div class="home-choices">
       <button class="quiet-choice home-art-choice" id="gamesBtn" aria-label="Choose a game"><img class="home-icon-art" src="assets/home/games-v80.png" alt="" width="112" height="88"><strong>Games</strong></button>
-      <button class="quiet-choice home-art-choice" id="teamBtn" aria-label="My Pokémon"><img class="home-icon-art" src="assets/sound-buddies/25.png" alt="" width="112" height="88"><span class="home-team-copy"><strong>My Pokémon</strong><small>Browse &amp; choose your buddy</small></span><small id="teamTally" hidden></small></button>
-      <button class="quiet-choice home-art-choice" id="foxBtn" aria-label="My buddy"><img class="home-icon-art" src="assets/home/orca-v103.png" alt="" width="112" height="88"><span class="home-team-copy"><strong>My buddy</strong><small>Feed, wash and play</small></span></button>
     </div>
-    <footer class="home-footer"><span id="parentEntry"></span><span class="build-label">v115</span></footer>
+    </section>
   </div>
 
   <!-- The other activities stay available, three pictures at a time. -->
@@ -1580,17 +1631,12 @@ function updateBallPill(){
   document.getElementById('ballCount').textContent = ballStars + '/' + ballNeed();
 }
 function renderBuddyHome(){
-  const box = document.getElementById('buddyBox');
-  document.getElementById('homeTitle').textContent = 'Ready, ' + (childName || 'Trainer') + '?';
+  document.getElementById('homeTitle').textContent = 'Ready, ' + (childName || 'Jonah') + '?';
   const lc = caught.filter(isLegend).length, mc = caught.filter(isMega).length;
   document.getElementById('teamTally').textContent =
     '(' + caught.length + '/' + DEX_TOTAL + (lc ? '  ✨' + lc : '') +
     (mc ? '  ⚡' + mc : '') + (shinies.length ? '  💎' + shinies.length : '') + ')';
   renderBadgeTally();
-  const buddy = pkBuddy || 25;
-  box.innerHTML = '<div class="trainer-scene"><img class="trainer-avatar" src="assets/jonah-avatar.webp" alt="Jonah’s avatar" width="900" height="900" fetchpriority="high">' +
-    '<img class="trainer-buddy' + (isShiny(buddy) ? ' shiny' : '') + '" src="' + imgArt(buddy) + '" alt="Your Pokémon buddy" ' +
-    'onerror="this.style.display=\'none\'"></div>';
 }
 let collectionReady = false;
 function collectionState(){
@@ -1851,7 +1897,7 @@ function catchMon(forced){
 }
 
 /* ---------- screens ---------- */
-const screens = { home:'scr-home', games:'scr-games', trace:'scr-trace', quiz:'scr-quiz', zap:'scr-zap', tower:'scr-tower', team:'scr-team', badges:'scr-badges', line:'scr-line', cards:'scr-cards', abacus:'scr-abacus', hide:'scr-hide' };
+const screens = { home:'scr-home', practice:'scr-practice', games:'scr-games', trace:'scr-trace', quiz:'scr-quiz', zap:'scr-zap', tower:'scr-tower', team:'scr-team', badges:'scr-badges', line:'scr-line', cards:'scr-cards', abacus:'scr-abacus', hide:'scr-hide' };
 let mode = 'home';
 function show(name){
   if(name!=='stages') stages.leave();
@@ -1862,15 +1908,17 @@ function show(name){
   document.getElementById(screens[name]).classList.add('on');
   document.getElementById('backBtn').style.display = (name === 'home') ? 'none' : 'block';
   PokeVisuals.screen(name, mode);
-  if (name === 'home') renderEarnedSteps();
+  if (name === 'home' || name === 'practice') renderEarnedSteps();
+  if (name === 'practice') document.getElementById('practiceTitle').focus({preventScroll:true});
   window.scrollTo(0, 0);
 }
-/* Earned steps on the home screen: each maths lesson shows its step, and the Sound quest shows
+/* Earned steps in Practise: each maths lesson shows its step, and the Sound quest shows
    the letter sounds found so far with stars. Read from the same history the lessons use. */
 function renderEarnedSteps(){
   try{
     if (!adventure.tracker) return;
     stages.home();
+    if(mode!=='practice')return;
     for (const [m, id] of [['count','homeCountStep'],['add','homeAddStep'],['sub','homeSubStep']]){
       const p = adventure.plan(m), el = document.getElementById(id); if (!el || !p) continue;
       const steps = p.steps || 1, part = Math.min(1, (p.successes || 0) / 5);
@@ -1891,6 +1939,9 @@ function renderEarnedSteps(){
     }
   }catch(err){}
 }
+document.getElementById('practiceBtn').addEventListener('click',()=>{
+  audio();sndTap();shutUp();adventure.cancelMission();mode='practice';show('practice');
+});
 document.getElementById('gamesBtn').addEventListener('click', () => { sndTap(); shutUp(); mode='games'; show('games'); say('Choose a game.'); });
 document.getElementById('everydayAlphabetBtn').addEventListener('click', () => { audio(); shutUp(); reading.openEverydayLetters(); });
 document.getElementById('alphabetBtn').addEventListener('click', () => { audio(); shutUp(); reading.openLetters(); });
@@ -4515,7 +4566,7 @@ const collection=PokeCollection.create({
   read:()=>document.getElementById('startAdventure').click(),
   grownups:()=>document.getElementById('cloudBtn').click()
 });
-document.getElementById('foxBtn').addEventListener('click', () => { audio(); sndTap(); fox.open(); });
+document.getElementById('foxBtn').addEventListener('click', () => { audio(); sndTap(); fox.openShark(); });
 PokeVisuals.init();
 PokeVisuals.screen('home', 'home');
 buildNumRow();

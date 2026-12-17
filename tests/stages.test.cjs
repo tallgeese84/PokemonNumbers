@@ -124,3 +124,19 @@ test('daily plan splits active work across midnight and does not count passive t
  assert.equal(G.status(t.sessions,'2026-12-09').time.words,1000);
  assert.deepEqual(G.status(t.sessions,'2026-12-10').time,{sounds:0,words:2500,writing:0,reading:0,maths:2500});
 });
+
+test('one daily button resumes reading, then offers unlocked work in unfinished areas, with time capped per area',()=>{
+ const state=G.status(),next=()=>G.todayPlan(state,{complete:true});
+ const reading=G.todayPlan(state,{complete:false,stage:{label:'Writing'}});
+ assert.equal(reading.kind,'together');assert.equal(reading.title,'Writing');
+ assert.equal(next().skill.bucket,'maths');
+ state.time.maths=30*60000;
+ assert.equal(next().ms,10*60000);assert.notEqual(next().skill.bucket,'maths');
+ for(const area of Object.keys(state.time)){
+  const original={...state.time};for(const key of Object.keys(state.time))state.time[key]=(key===area?0:30)*60000;
+  assert.equal(next().skill.bucket,area);assert.equal(next().skill.level,1);
+  state.time=original;
+ }
+ for(const area of Object.keys(state.time))state.time[area]=30*60000;
+ assert.equal(next().kind,'done');assert.equal(next().ms,30*60000);
+});

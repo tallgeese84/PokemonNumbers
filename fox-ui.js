@@ -16,7 +16,10 @@ function createFox(){
  const mine=()=>BB.LIST.filter(b=>SEA.canBuddy(state,b.id));
  const an=w=>(/^[aeiou]/i.test(w)?'an ':'a ')+w;
  const listSay=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a[a.length-1];
- const buddy=()=>BB.get(state.animal),cur=()=>buddy().cur,care=()=>buddy().care;
+ // Visiting the shark tank does not overwrite a different saved lesson buddy.
+ let visitingShark=false;
+ const shark=()=>BB.get(state.animal==='hammerhead'?'hammerhead':'shark');
+ const buddy=()=>visitingShark?shark():BB.get(state.animal),cur=()=>buddy().cur,care=()=>buddy().care;
  const kid=()=>(typeof childName!=='undefined'&&childName)||'Jonah';
  const ico=n=>{try{return PokeVisuals.icon(n);}catch(e){return '';}};
  const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -53,7 +56,8 @@ function createFox(){
  }
  pickM.querySelectorAll('.buddy-choice').forEach(btn=>btn.onclick=()=>{
   if(picking)return;picking=true;
-  const b=BB.get(btn.dataset.buddy),was=state.animal;
+  const b=BB.get(btn.dataset.buddy),was=buddy().id;
+  visitingShark=false;
   pickM.querySelectorAll('.buddy-choice').forEach(x=>x.classList.toggle('picked',x===btn));
   try{sndGood();}catch(e){}speak(b.name[0].toUpperCase()+b.name.slice(1)+'! '+b.sounds[0]);
   state.animal=b.id;save();updateHomeBadge();
@@ -95,7 +99,7 @@ function createFox(){
  const STAMP_SAY='You did all of '+'BUDDY'+'’s care today! What a good friend.';
 
  /* ---------- the 3D Buddy (one for the whole app) ---------- */
- const stage=createBuddyStage({buddy,growth:()=>X.growth(progressCached().points),wearing:()=>state.wearing,needs:()=>pet().needs,
+ const stage=createBuddyStage({buddy:()=>stage.view==='home'?shark():buddy(),growth:()=>X.growth(progressCached().points),wearing:()=>state.wearing,needs:()=>pet().needs,
   tricks:()=>X.tricks(progressCached().points,buddy().tricks),decor:()=>state.shown||0,on:onStage,
   friends:()=>SEA.tank(state,buddy().id).map(id=>{const f=SEA.get(id);return f.buddy?{...BB.get(id),...f}:f;})});
  function act(action,opts={}){const r=X.petAct(state.pet,action,{now:Date.now(),day:day(),...opts});state.pet=r.pet;save();drawCare();
@@ -113,7 +117,6 @@ function createFox(){
   else if(ev==='go'){try{sndTap();}catch(e){}}
   else if(ev==='chomp'){try{sndTap();}catch(e){}if(data===1&&Math.random()<.5)speak(pick(['Chomp!','Crunch!','Munch munch!']),false);}
   else if(ev==='catch'){try{sndTap();}catch(e){}if(Math.random()<.6)speak(pick(['Chomp! '+foxName()+' caught a little fish!','Gulp! A little fish snack!','Snap! So fast!']),false);}
-  else if(ev==='tap'&&data==='home'){try{audio();sndTap();}catch(e){}setTimeout(()=>open(),350);}
   else if(ev==='picture'){showPictures();}
   else if(ev==='offline'){$('foxNote').textContent=foxName()+' is on his way. Connect to the internet once.';showPictures();}
  }
@@ -152,8 +155,9 @@ function createFox(){
   const done=p.routine.done;$('petStamps').innerHTML=X.ROUTINE.map(r=>'<span class="pet-stamp'+(done.includes(r)?' on':'')+'">'+(STAMP_FOR[r]==='love'?care().love:C[STAMP_FOR[r]])+'</span>').join('');
  }
  function showPictures(){
-  for(const [id,src] of [['foxStage',buddy().pic],['homeBuddy',buddy().pic],['lessonBuddy',buddy().pic]]){const el=$(id);if(!el)continue;let img=el.querySelector('.buddy-picture');
-   if(!img){img=document.createElement('img');img.className='buddy-picture';img.alt='';img.onclick=()=>{if(id==='homeBuddy')open();else stage.hearts(3);};el.prepend(img);}img.src=src;}
+  $('homeSharkPoster').hidden=false;homeSlot.hidden=true;
+  for(const [id,src] of [['foxStage',buddy().pic],['lessonBuddy',buddy().pic]]){const el=$(id);if(!el)continue;let img=el.querySelector('.buddy-picture');
+   if(!img){img=document.createElement('img');img.className='buddy-picture';img.alt='';img.onclick=()=>stage.hearts(3);el.prepend(img);}img.src=src;}
   root.classList.add('picture-mode');
  }
  function hidePictures(){root.classList.remove('picture-mode');for(const img of document.querySelectorAll('.buddy-picture'))img.remove();}   // 3D is back
@@ -207,8 +211,10 @@ function createFox(){
   if(stage.ok||stage.view)await stage.setBuddy();
   if(mode==='fox'){phrase=greet();speak(phrase);}
  }
+ function openShark(){visitingShark=true;return open();}
  async function open(){
-  if(!BB.chosen(state.animal)){ensureChosen(()=>open());return;}
+  if(!visitingShark&&!BB.chosen(state.animal)){ensureChosen(()=>open());return;}
+  for(const img of root.querySelectorAll('.buddy-picture'))img.src=buddy().pic;
   progCache=null;shutUp();mode='fox';show('fox');drawUI();
   const p=progress(),tails=X.tails(p.points);
   if(tails>(state.tailsSeen||1)){const tr=buddy().tricks[tails-1];
@@ -219,24 +225,33 @@ function createFox(){
   if(nf&&buddy().world==='sea'&&state.seaHint!==day()){state.seaHint=day();save();setTimeout(()=>{if(mode==='fox')speak('You have enough '+cur().many+' for a new sea friend! Tap a shadow picture to get it.',false);},3500);}
   updateHomeBadge();learnAsk();setTimeout(checkSurprise,600);
  }
- /* Home: the buddy button shows the animal he chose, and sparkles when a new trick is waiting. */
- function updateHomeBadge(){const b=$('foxBtn');if(!b)return;const t=X.tails(progress().points);b.classList.toggle('fox-new',t>(state.tailsSeen||1)||surpriseWaiting());
-  const bu=buddy(),chosen=BB.chosen(state.animal),img=b.querySelector('img'),label='My '+(chosen?bu.noun:'buddy');
-  if(img&&img.getAttribute('src')!==bu.pic)img.setAttribute('src',bu.pic);b.setAttribute('aria-label',label);const st=b.querySelector('strong');if(st)st.textContent=label;}
- function leave(){}
+ /* Only the two sharks appear on the home screen. */
+ function updateHomeBadge(){
+  const b=$('foxBtn'),pic=shark().pic;
+  b.classList.toggle('fox-new',X.tails(progress().points)>(state.tailsSeen||1)||surpriseWaiting());
+  for(const img of [b.querySelector('img'),$('homeSharkPoster')]){
+   if(img.getAttribute('src')!==pic)img.setAttribute('src',pic);
+  }
+ }
+ function leave(){visitingShark=false;}
 
  /* ---------- Buddy on the home screen and beside the questions ---------- */
- const homeSlot=document.createElement('div');homeSlot.id='homeBuddy';homeSlot.className='home-buddy';homeSlot.setAttribute('aria-label','Your buddy. Tap him to play.');
- document.querySelector('#scr-home .home-hero')?.prepend(homeSlot);
+ const homeSlot=document.createElement('div');homeSlot.id='homeBuddy';homeSlot.className='home-buddy';
+ $('homeScene').prepend(homeSlot);
  const lessonSlot=document.createElement('div');lessonSlot.id='lessonBuddy';lessonSlot.className='lesson-buddy';lessonSlot.hidden=true;lessonSlot.setAttribute('aria-hidden','true');document.body.append(lessonSlot);
  const LESSONS=['quiz','zap','tower','line','abacus','hide','trace','foundation','path','read'];
  let screenNow='home',bootTimer=0;
  async function viewFor(name){
+  if(name!=='fox')leave();
   screenNow=name;lessonSlot.hidden=!LESSONS.includes(name);
   if(stage.failed){showPictures();return;}
   let ok=false;
   if(name==='fox'){ok=await stage.mount('den',$('foxStage'));}
-  else if(name==='home'){ok=await stage.mount('home',homeSlot);}
+  else if(name==='home'){
+   homeSlot.hidden=false;
+   ok=await stage.mount('home',homeSlot);
+   if(screenNow==='home'&&ok&&stage.ok)$('homeSharkPoster').hidden=true;
+  }
   else if(LESSONS.includes(name)){ok=await stage.mount('corner',lessonSlot);}
   else stage.unmount();
   if(stage.failed)showPictures();else if(ok&&stage.ok)hidePictures();   // a picture shown while offline goes once 3D works
@@ -244,7 +259,7 @@ function createFox(){
  const _show=window.show;
  window.show=function(name){_show(name);clearTimeout(bootTimer);
   // first visit to home: let the page settle before waking the 3D buddy
-  if(name==='home'&&!stage.ok){bootTimer=setTimeout(()=>{if(screenNow==='home')viewFor('home');},1500);screenNow=name;lessonSlot.hidden=true;return;}
+  if(name==='home'&&!stage.ok){leave();stage.unmount();bootTimer=setTimeout(()=>{if(screenNow==='home')viewFor('home');},1500);screenNow=name;lessonSlot.hidden=true;return;}
   viewFor(name);};
  setTimeout(()=>{if(document.getElementById('scr-home')?.classList.contains('on'))viewFor('home');},2500);
  // beside the questions: a happy trick for a right answer, a kind nod for a try; now and then a spoken cheer
@@ -277,6 +292,6 @@ function createFox(){
  panel.addEventListener('toggle',()=>{if(panel.open)show3d();});
  $('fox3dRetry').onclick=()=>{stage.retry();hidePictures();show3d();$('foxStatus').textContent='3D is on again. Buddy appears in 3D on the home screen and in his home.';};
  $('foxNameSave').onclick=()=>{const was=state.animal;state.name=$('foxNameIn').value.trim().slice(0,14);state.animal=BB.chosen($('foxAnimalIn').value)&&SEA.canBuddy(state,$('foxAnimalIn').value)?$('foxAnimalIn').value:'';save();updateHomeBadge();if(was!==state.animal)swapTo();$('foxStatus').textContent='Saved.';};
- return {_stage:stage,open,leave,earn,updateHomeBadge,ensureChosen,pick:openPick,buddy,care:careBtn,get state(){return state;},payload:()=>state,
+ return {_stage:stage,open,openShark,leave,earn,updateHomeBadge,ensureChosen,pick:openPick,buddy,care:careBtn,get state(){return state;},payload:()=>state,
   applyState(m){if(m){const was=state.animal;state=X.mergeState(state,m);ownBuddy();save();updateHomeBadge();if(was!==state.animal)swapTo();}}};
 }

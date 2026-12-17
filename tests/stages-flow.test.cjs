@@ -21,7 +21,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
    w.Date.now=()=>now;w.TextEncoder=TextEncoder;w.AbortController=AbortController;w.AbortSignal=AbortSignal;
    const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?()=>({width:10}):k==='getImageData'?()=>({data:new Uint8ClampedArray(4)}):()=>{},set:()=>true});w.HTMLCanvasElement.prototype.getContext=()=>ctx;
    w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.confirm=()=>true;w.alert=()=>{};
-   for(const [k,v] of Object.entries(saved||{pokemath_learning_v1:JSON.stringify({sessions:{[old.id]:old}}),cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off',pokemath_focus_settings:JSON.stringify({firstThen:false,v:2})}))w.localStorage.setItem(k,v);
+   for(const [k,v] of Object.entries(saved||{pokemath_learning_v1:JSON.stringify({sessions:{[old.id]:old}}),pokemath_fox_v1:JSON.stringify({animal:'fox',at:now}),cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off',pokemath_focus_settings:JSON.stringify({firstThen:false,v:2})}))w.localStorage.setItem(k,v);
    w.fetch=async(u,o)=>{if(!String(new URL(u,BASE)).startsWith(BASE))throw Error('External requests disabled in test');return fetch(new URL(u,BASE),o);};
   }});
   t.after(()=>dom.window.close());
@@ -31,6 +31,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  const select=sel=>d.querySelector('#scr-stages '+sel),tap=sel=>click(select(sel)),read=()=>w.eval('adventure.tracker.question()');
  const open=async subject=>{
   await until(()=>$('stageChoices').children.length===2,'ready');
+  click($('practiceBtn'));assert($('scr-practice').classList.contains('on'));
   click(d.querySelector('#stageChoices [data-track="'+subject+'"]'));
   await until(()=>select('.sg-trail'),'stage map');
  };
@@ -40,6 +41,14 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   dom=await load();w=dom.window;d=w.document;w.eval('addStar=()=>{}');
  };
  w.eval('addStar=()=>{}');
+ assert.equal($('todayTitle').textContent,'Start today');
+ click($('foxBtn'));assert.equal(w.eval('mode'),'fox');assert.equal(w.eval('fox.buddy().id'),'shark');
+ assert($('buddyPick').hidden);click($('backBtn'));
+ assert.equal(w.eval('fox.state.animal'),'fox','visiting a shark keeps the saved buddy');
+ assert($('homeSharkPoster').src.endsWith('/shark-v105.png'));
+ click($('teamBtn'));assert($('scr-team').classList.contains('on'));click($('backBtn'));
+ click($('todayBtn'));await until(()=>read()?.dailyStage==='sounds','start today goes straight to reading');
+ assert($('adultReady').hidden);click($('backBtn'));
  await open('english');
  tap('[data-level="2"]');
  assert(select('[data-skill="first"]').disabled);

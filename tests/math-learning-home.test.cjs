@@ -5,12 +5,16 @@ const {JSDOM}=require('jsdom');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 
-test('math lessons are distinct named home buttons, before A-Z and outside the Games carousel',()=>{
+test('three main choices, a separate Pokémon collection, and direct maths and A–Z in Practise',()=>{
   const dom=new JSDOM(html),d=dom.window.document;
   try{
     const section=d.getElementById('homeMathLearning');
-    assert.equal(section.parentElement.id,'scr-home');
-    assert.equal(section.nextElementSibling.id,'everydayAlphabetBtn');
+    assert.deepEqual([...d.querySelectorAll('#scr-home .today-menu button')].map(b=>b.id),['todayBtn','practiceBtn','foxBtn']);
+    assert(d.querySelector('#scr-home footer #teamBtn'));
+    assert.equal(section.parentElement.id,'scr-practice');
+    for(const id of ['missionSlot','homeSoundQuestBtn','everydayAlphabetBtn','alphabetBtn','gamesBtn']){
+      assert.equal(d.getElementById(id).closest('.screen').id,'scr-practice');
+    }
     assert.equal(d.getElementById('homeMathTitle').textContent,'Math learning');
     for(const [id,go,label] of [['homeCountBtn','count','Counting'],['homeAddBtn','add','Addition'],['homeSubBtn','sub','Subtraction']]){
       const button=d.getElementById(id);

@@ -21,8 +21,35 @@ function createStages(){
    adventure.recordState('goals',{version:1,cleared:s.cleared});
   }
  }
+ const today=$('todayBtn');
+ function paintToday(s){
+  const dp=adventure.dailyStatus(),p=G.todayPlan(s,dp);
+  const done=p.kind==='done',reading=p.kind==='together';
+  const title=done?'All done!':p.ms||dp.index>0||dp.complete?'Continue':'Start today';
+  const label=done?'See my progress':reading?p.title:p.skill.title;
+  const note=done?'':reading||p.skill.cards[0].adult?'Together':'Solo';
+  $('todayTitle').textContent=title;
+  $('todayNext').textContent=label+(note?' · '+note:'');
+  const minutes=Math.floor(p.ms/60000),target=p.total/60000;
+  $('todayTime').textContent=minutes+' / '+target+' min';
+  $('todayProgress').setAttribute('aria-valuenow',minutes);
+  $('todayProgress').setAttribute('aria-valuemax',target);
+  $('todayMeter').style.setProperty('--earned',100*p.ms/p.total+'%');
+  today.dataset.day=s.day;today.disabled=false;
+ }
+ today.onclick=async()=>{
+  audio();sndTap();shutUp();await profileReady;
+  if(mode!=='home'||$('app').inert)return;
+  const p=G.todayPlan(state(),adventure.dailyStatus());
+  if(p.kind==='together'){adventure.resumeTogether();return;}
+  adventure.cancelMission();mode='stages';show('stages');
+  if(p.kind==='done'){subject='english';map();root.querySelector('.sg-plan')?.scrollIntoView?.({block:'center'});}
+  else start(p.skill.id,true);
+ };
  function home(){
   const s=state();save(s);
+  paintToday(s);
+  focusTraining.renderGate();
   const box=$('stageChoices');
   box.innerHTML=Object.entries(s.paths).map(([id,path])=>
    '<button type="button" data-track="'+id+'"><b>'+G.subjects[id]+' <span aria-hidden="true">›</span></b>'+
@@ -32,7 +59,7 @@ function createStages(){
  $('stageChoices').onclick=async e=>{
   const id=e.target.closest('[data-track]')?.dataset.track;if(!id)return;
   audio();sndTap();shutUp();await profileReady;
-  if(mode!=='home')return;
+  if(mode!=='practice')return;
   adventure.cancelMission();mode='stages';subject=id;show('stages');map();
  };
  function panel(content){
@@ -79,11 +106,11 @@ function createStages(){
    ).join('')+'</div></section>'+daily(s));
   if(keepPosition)window.scrollTo(0,y);
  }
- function start(id){
+ function start(id,guided=false){
   const s=state(),skill=s.skills[id];
   if(!skill||s.paths[skill.subject].list[skill.level-1].locked)return;
   subject=skill.subject;level=skill.level;
-  run={skill,...G.round(skill),at:0,score:0};
+  run={skill,guided,...G.round(skill),at:0,score:0};
   question();
  }
  root.addEventListener('click',e=>{
@@ -107,7 +134,7 @@ function createStages(){
   host.prepend(box);
  }
  function refresh(){
-  if(mode==='home')home();
+  if(mode==='home'||mode==='practice')home();
   else if(mode==='stages'&&page==='map')map(level,true);
  }
  function trigger(){
@@ -233,8 +260,9 @@ function createStages(){
   const last=at===cards.length-1||skillWon;
   const message=stageWon?(level===4?G.subjects[subject]+' path cleared!':'Stage '+(level+1)+' is open!'):
    skillWon?'Skill cleared!':good?'Well done!':'Good practice!';
+  const homeAfterRound=run.guided&&last;
   const next=G.recommend(s,subject);
-  const prompt=stageWon?'See my stages':next.waiting?'See my stages':path.complete?'Review my stages':'Next · '+next.title;
+  const prompt=homeAfterRound?'Back home':stageWon?'See my stages':next.waiting?'See my stages':path.complete?'Review my stages':'Next · '+next.title;
   panel(header()+'<section class="sg-box sg-result" role="status"><div class="sg-badge" aria-hidden="true">'+
    (stageWon?'★':good?'✓':'↻')+'</div><h2 tabindex="-1">'+message+'</h2>'+
    (c.equation?'<div class="sg-text">'+c.face.replace('?',c.answer)+'</div>':'')+
@@ -242,10 +270,11 @@ function createStages(){
    '<h3>'+skill.title+'</h3>'+bar(now.progress)+'<p>'+now.label+(now.waiting&&!now.label.includes('tomorrow')?' · check tomorrow':'')+'</p>'+
    (last?'<p>'+run.score+' / '+(at+1)+' on your own in this round</p>':'')+
    '<button class="sg-primary" id="sgNext">'+(last?prompt:'Next →')+'</button>'+
-   (last&&!stageWon?'<button data-map="here">Back to stages</button>':'')+'</section>');
+   (last&&!stageWon&&!homeAfterRound?'<button data-map="here">Back to stages</button>':'')+'</section>');
   $('sgNext').onclick=()=>{
    if(mode!=='stages'||page!=='result'||adventure.isPaused())return;
-   if(!last&&s.day===PokeLearning.dayKey(Date.now())){run.at++;question();}
+   if(homeAfterRound||s.day!==PokeLearning.dayKey(Date.now())){$('backBtn').click();return;}
+   if(!last){run.at++;question();}
    else if(stageWon||path.complete||next.waiting)map();
    else start(next.id);
   };

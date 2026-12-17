@@ -306,6 +306,24 @@
   const eligible=path.list.filter(s=>!s.locked).reverse().flatMap(s=>s.items).filter(s=>!bucket||s.bucket===bucket);
   return eligible.find(s=>!s.clear&&!s.waiting)||eligible.find(s=>!s.clear)||eligible[0];
  }
+ // Keep the two existing routines together: start with supported reading,
+ // then use time in each area once and only offer unlocked work.
+ function todayPlan(state,reading){
+  const target=id=>plan[id][1]*60000;
+  const areas=Object.keys(plan);
+  const total=areas.reduce((n,id)=>n+target(id),0);
+  const ms=areas.reduce((n,id)=>n+Math.min(target(id),state.time[id]),0);
+  const progress={ms,total,day:state.day};
+  if(ms>=total)return {...progress,kind:'done'};
+  if(!reading.complete)return {...progress,kind:'together',title:reading.stage.label};
+  // Mix subjects after the first sitting. Prefer an open check over
+  // repeating a skill that already has all of today's evidence.
+  const options=['maths','sounds','words','reading','writing']
+   .filter(id=>state.time[id]<target(id))
+   .map(id=>recommend(state,id==='maths'?'maths':'english',id));
+  const skill=options.find(s=>!s.clear&&!s.waiting)||options[0];
+  return {...progress,kind:'skill',skill};
+ }
  function round(s,rand=Math.random){
   const practice=s.clear||s.waiting;
   const pool=practice?s.cards:s.ready;
@@ -333,5 +351,5 @@
   }
   return lines.join('\n');
  }
- return {subjects,plan,tracks,skills,status,recommend,round,meta,report};
+ return {subjects,plan,tracks,skills,status,recommend,todayPlan,round,meta,report};
 });

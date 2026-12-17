@@ -26,10 +26,11 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  // "Learn first, then play" (on by default since v101) has its own coverage; this flow opens the games directly.
  // Rewards have their own regression coverage; avoid interrupting this guided session with a catch modal.
  w.eval('addStar=()=>{}');
- // Direct maths learning must remain visible after all runtime UI initialization.
+ const practise=()=>{click($('practiceBtn'));assert($('scr-practice').classList.contains('on'));assert.equal(w.eval('adventure.tracker.current'),null);};
+ // Every lesson is one tap from Practise; browsing must not start the clock.
  const mathStartStatus=w.eval('JSON.stringify(adventure.dailyStatus())');
  for(const [id,go] of [['homeCountBtn','count'],['homeAddBtn','add'],['homeSubBtn','sub']]){
-  const button=$(id);assert.equal(button.closest('.screen').id,'scr-home');
+  practise();const button=$(id);assert.equal(button.closest('.screen').id,'scr-practice');
   assert.equal(button.hidden,false);assert.notEqual(w.getComputedStyle(button).display,'none');
   click(button);await until(()=>w.eval('adventure.tracker.question()')?.section===go,'direct '+go+' lesson');
   assert.equal(w.eval('mode'),go);assert($('scr-quiz').classList.contains('on'));
@@ -68,7 +69,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  // An unfinished sheet with a two-digit answer also covers zero, editing,
  // keyboard input, accidental double submits and the break between rounds.
  w.eval("savePending('sub',{a:20,b:7,n:13,x:20,index:0,rows:[{a:20,b:7},{a:10,b:10},{a:15,b:6},{a:12,b:4}]})");
- click($('homeSubBtn'));
+ practise();click($('homeSubBtn'));
  const press=key=>d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}));
  const keypad=label=>click($('pad').querySelector('[aria-label="'+label+'"]'));
  keypad('1');keypad('2');keypad('Erase a digit');keypad('3');
@@ -85,9 +86,9 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  await until(()=>!$('focusBreak').hidden && w.eval('adventure.tracker.question()'),'next sheet prepared behind the break');
  press('1');assert.equal(w.eval('adventure.tracker.question().responses.length'),0);
  click($('focusDone'));assert.equal(w.eval('mode'),'home');
- click($('homeMathWriteBtn'));assert.equal(w.eval('mode'),'trace');assert($('traceCanvas'));click($('backBtn'));
- click($('homeMathPathBtn'));assert.equal(w.eval('mode'),'path');assert(d.querySelector('.mp-gyms'));click($('backBtn'));
- click($('gamesBtn'));click($('gamesNext'));click($('backBtn'));
+ practise();click($('homeMathWriteBtn'));assert.equal(w.eval('mode'),'trace');assert($('traceCanvas'));click($('backBtn'));
+ practise();click($('homeMathPathBtn'));assert.equal(w.eval('mode'),'path');assert(d.querySelector('.mp-gyms'));click($('backBtn'));
+ practise();click($('gamesBtn'));click($('gamesNext'));click($('backBtn'));
  for(const id of ['homeCountBtn','homeAddBtn','homeSubBtn']){assert.equal($(id).hidden,false);assert.notEqual(w.getComputedStyle($(id)).display,'none');}
  assert.equal(w.eval('JSON.stringify(adventure.dailyStatus())'),mathStartStatus,'maths does not complete or change reading stages');
  assert.equal(w.localStorage.getItem('cubs_caught'),'25,151,382');
@@ -95,7 +96,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  assert.equal(w.localStorage.getItem('cubs_shiny'),'151');
  assert.equal(w.eval('adventure.tracker.sessions["sittings-synthetic"].rev'),old.rev);
  console.log('Direct counting, addition, subtraction, number writing and maths path verified; saved reading and rewards retained.');
- const start=async()=>{click($('startAdventure'));await until(()=>!$('adultReady').hidden,'adult preparation');assert.equal(w.eval('adventure.tracker.current'),null);click($('adultReadyStart'));await until(()=>w.eval('adventure.tracker.question()')?.observer==='grown-up','adult task');};
+ const start=async()=>{practise();click($('startAdventure'));await until(()=>!$('adultReady').hidden,'adult preparation');assert.equal(w.eval('adventure.tracker.current'),null);click($('adultReadyStart'));await until(()=>w.eval('adventure.tracker.question()')?.observer==='grown-up','adult task');};
  const observe=async(outcome='independent')=>{const id=w.eval('adventure.tracker.question().id');click(d.querySelector('[data-outcome="'+outcome+'"]'));await until(()=>w.eval('adventure.tracker.current')===null,'observation saved');click(d.querySelector('#rdActions .read-next'));await until(()=>w.eval('adventure.tracker.question()')?.id!==id&&w.eval('adventure.tracker.question()'),'next task');};
  const draw=()=>{const canvas=d.querySelector('.adult-writing-canvas');assert(canvas);canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:250});for(const [name,x,y] of [['pointerdown',100,70],['pointermove',130,170],['pointerup',180,170]]){const e=new w.Event(name,{bubbles:true,cancelable:true});Object.assign(e,{pointerId:1,pointerType:'pen',button:0,clientX:x,clientY:y});canvas.dispatchEvent(e);}};
  const finishPart=async()=>{assert.equal(w.eval('adventure.tracker.question().kind'),'adultStageEnd');click(d.querySelector('#rdActions .read-next'));await sleep(40);};
@@ -114,7 +115,9 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  w.dispatchEvent(new w.Event('pagehide'));saved=Object.fromEntries(Array.from({length:w.localStorage.length},(_,i)=>{const k=w.localStorage.key(i);return [k,w.localStorage.getItem(k)];}));dom.window.close();
  dom=await load();w=dom.window;d=w.document;$=id=>d.getElementById(id);w.eval('addStar=()=>{}');
  assert.equal(w.eval('adventure.dailyStatus().cycle'),0);assert.equal(w.eval('adventure.dailyStatus().stage.id'),'writing');assert.equal(w.eval('adventure.dailyStatus().creditedMs'),minutes);
- await start();assert.equal(w.eval('adventure.tracker.question().writingMode'),'copy');
+ assert.equal($('todayTitle').textContent,'Continue');
+ click($('todayBtn'));await until(()=>w.eval('adventure.tracker.question()')?.dailyStage==='writing','resume writing directly');
+ assert($('adultReady').hidden);assert.equal(w.eval('adventure.tracker.question().writingMode'),'copy');
  assert.equal(w.eval('adventure.tracker.question().writingSurface'),'tablet');
  click(d.querySelector('[data-outcome="independent"]'));assert(w.eval('adventure.tracker.current'),'a blank pad cannot be marked as written');assert.match($('rdFeedback').textContent,/writing in the box/);
  click($('adventurePause'));assert.equal($('adventureIdle').hidden,false);const active=w.eval('adventure.tracker.question().activeMs');now+=3000;w.eval('adventure.tracker.tick()');assert.equal(w.eval('adventure.tracker.question().activeMs'),active);
@@ -136,6 +139,9 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  assert.equal(w.eval('adventure.dailyStatus().cycle'),0);assert(w.eval('adventure.dailyStatus().ms')<720000,'adult may finish below the pacing guide');
  assert.equal(w.localStorage.getItem('cubs_caught'),'25,151,382');assert.equal(w.localStorage.getItem('cubs_pbuddy'),'151');assert.equal(w.localStorage.getItem('cubs_shiny'),'151');
  assert.equal(w.eval('adventure.tracker.sessions["sittings-synthetic"].rev'),old.rev,'old history unchanged');
+ click($('todayBtn'));await until(()=>w.eval('adventure.tracker.question()')?.section==='goals','next guided lesson');
+ assert.equal(w.PokeStages.skills[w.eval('adventure.tracker.question().skill')].bucket,'maths');
+ click($('backBtn'));
  now=Date.parse('2026-10-12T15:00:00Z');assert.equal(w.eval('adventure.dailyStatus().stage.id'),'sounds');assert.equal(w.eval('adventure.dailyStatus().creditedMs'),0);
  // The actual alphabet screen mounts the same tested stylus component. It
  // records guided tracing only, and never changes the next adult sitting.
@@ -149,8 +155,8 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  const traceRecords=w.eval('Object.values(adventure.tracker.sessions).flatMap(s=>Object.values(s.questions)).filter(q=>q.kind==="alphabetTrace")');assert.equal(traceRecords.length,1);assert.equal(traceRecords[0].teach,true);assert.equal(traceRecords[0].letterCase,'lower');assert.equal(traceRecords[0].responses.length,0);assert.equal(w.PokeLearning.independent(traceRecords[0]),false);
  click(d.querySelector('[aria-label="Next letter"]'));assert.equal($('rdPrompt').textContent,'Trace b');assert(d.querySelector('.trace-pen-lock input').checked);click(d.querySelector('[aria-label="Back to Pokémon A to Z"]'));assert.equal(d.querySelector('.trace-board'),null);
  assert.equal(w.eval('adventure.dailyStatus().stage.id'),nextStage);assert.equal(w.localStorage.getItem('cubs_caught'),'25,151,382');assert.equal(w.eval('adventure.tracker.sessions["sittings-synthetic"].rev'),old.rev);
- // A separate front-page chart uses 26 real image files, keeping the same trace guides.
- click($('backBtn'));click($('everydayAlphabetBtn'));assert.equal($('rdTitle').textContent,'Everyday A–Z');
+ // A separate alphabet chart uses 26 real image files, keeping the same trace guides.
+ click($('backBtn'));practise();click($('everydayAlphabetBtn'));assert.equal($('rdTitle').textContent,'Everyday A–Z');
  const illustrations=[...d.querySelectorAll('.everyday-picture')];assert.equal(illustrations.length,26);assert.equal(new Set(illustrations.map(i=>i.src)).size,26);
  for(const img of illustrations)assert(fs.existsSync(path.join(root,new URL(img.src).pathname)),'illustration exists: '+img.alt);
  assert.equal(d.querySelector('[data-letter="o"] .buddy-card-name').textContent,'octopus');assert.match(d.querySelector('[data-letter="x"]').textContent,/x at the end/);
@@ -171,7 +177,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  await until(()=>vq.voiceFeedback,'automatic correction');assert.equal(vq.voiceFeedback.verdict,'different');assert(vq.helped);assert.equal(vq.adultOutcome,undefined);assert(d.querySelector('.adult-memory-model'));assert(vq.voiceAnswer.saved);assert(stopped>0);
  click(d.querySelector('[aria-label="Next letter practice"]'));await until(()=>w.eval('adventure.tracker.question()')?.id!==vq.id,'next voice turn');
  vq=w.eval('adventure.tracker.question()');recognized=vq.letter;click(d.querySelector('.voice-tap'));await until(()=>d.querySelector('.voice-answer').classList.contains('is-recording'),'second recording');now+=700;click(d.querySelector('.voice-tap'));await until(()=>vq.voiceFeedback,'matching name');assert.equal(vq.voiceFeedback.verdict,'match');assert.equal(vq.adultOutcome,undefined);
- click($('backBtn'));click($('everydayAlphabetBtn'));click(d.querySelector('[aria-label="Play find the sound"]'));await until(()=>w.eval('adventure.tracker.question()')?.kind==='everydaySoundPick','sound game');
+ click($('backBtn'));practise();click($('everydayAlphabetBtn'));click(d.querySelector('[aria-label="Play find the sound"]'));await until(()=>w.eval('adventure.tracker.question()')?.kind==='everydaySoundPick','sound game');
  const sq=w.eval('adventure.tracker.question()');click([...d.querySelectorAll('#rdOptions button')].find(b=>b.dataset.letter!==sq.expected));assert(sq.helped);assert.match($('rdFeedback').textContent,/This sound goes with/);assert(d.querySelector('#rdOptions .tutor-guided'));assert.equal(sq.adultOutcome,undefined);
  assert.equal(w.eval('adventure.dailyStatus().stage.id'),nextStage);assert.equal(w.localStorage.getItem('cubs_caught'),'25,151,382');
  assert.deepEqual(errors,[]);w.close();server.close();console.log('PASS: adult start, all four stages, stylus writing, blank memory pad, saved ink, honest helped/not-yet outcomes, paper option, midpoint break, reload/resume, pause, completion without forced minutes, next day, old history and Pokémon preserved, all 26 alphabet choices, uppercase/lowercase tracing, pen lock across letters and guided-only trace records.');

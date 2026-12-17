@@ -1,3 +1,10 @@
+## v116 · Jonah’s shark home
+
+- **Start today** starts or resumes reading with a grown-up using the saved school letters. **Continue** offers an unlocked activity after reading, starting with maths. A short guided round returns to home. The daily bar caps each area at its planned minutes.
+- **Practise** contains the two stage maps, reading settings and progress, Sound quest, both A–Z charts, maths lessons, number writing and Games.
+- **My shark** opens the great white or a selected hammerhead. Choosing another pet remains available in the tank. The smaller **Pokémon** button opens the existing collection, subject to the family's Learn first setting.
+- The app displays a shark picture while 3D loads and keeps the existing audio cache, saved sessions and collections.
+
 ## v115 · My learning path
 
 - Pick **English** or **Maths** on the home screen. Each path has four stages. Preview later stages, practise an earlier one or continue with the next open skill. Original home lessons, including number-only subtraction rows, remain available.

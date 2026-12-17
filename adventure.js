@@ -26,6 +26,12 @@ function createAdventure() {
     $('adultReadyError').textContent='';adultReady.hidden=false;modal=true;
     tracker.setBlocked(true);render();$('adultReadyStart').focus();
   };
+  // The daily shortcut uses the last school-letter selection. Settings and
+  // an optional second cycle are still available through Read together.
+  function resumeTogether(){
+    if(!loaded||modal||dailyStatus().complete)return;
+    enableMission();render();newQuestion();
+  }
   function routeMission(){
     if(!mission.enabled)return false;
     if(mission.day!==today()){mission.day=today();mission.cycle=PokeAdultReading.progress(tracker?.sessions||{},today()).cycle;}
@@ -42,7 +48,7 @@ function createAdventure() {
     if(value&&(letters.length<2||tokens.length>6||tokens.some(g=>!letters.includes(g)))){$('adultReadyError').textContent='Enter 2–6 single letters, like s a t, or leave this blank.';return;}
     settings.adultLetters=letters;saveSettings();adultReady.hidden=true;modal=false;tracker.setBlocked(blocked());enableMission();render();newQuestion();
   };
-  $('adultReadyCancel').onclick=()=>{adultReady.hidden=true;modal=false;tracker.setBlocked(blocked());render();missionButton.focus();};
+  $('adultReadyCancel').onclick=()=>{adultReady.hidden=true;modal=false;tracker.setBlocked(blocked());render();(mode==='practice'?missionButton:$('backBtn')).focus();};
   const idle=document.createElement('div');idle.id='adventureIdle';idle.className='adventure-modal';idle.hidden=true;
   idle.innerHTML='<div class="adventure-dialog" role="dialog" aria-modal="true" aria-labelledby="idleTitle"><h2 id="idleTitle">Paused</h2><button class="btn" id="adventureResume" aria-label="Keep playing">'+PokeVisuals.icon('play')+'<span>Play</span></button><button class="btn secondary" id="adventureRest" aria-label="Finish and go home">'+PokeVisuals.icon('home')+'<span>Home</span></button></div>';
   document.body.append(idle);
@@ -55,7 +61,7 @@ function createAdventure() {
   const dashboard=document.createElement('section');dashboard.id='learningDashboard';dashboard.className='learning-dashboard';
   dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · Madison time</p><p>Read together with a grown-up for about 10–12 minutes: names and sounds 4 + blend/build 3, then writing 2 + supported reading 3. A grown-up records each attempt and finishes each part. Shorter practice is fine. Pause and resume later today; old app-choice history stays separate.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
   document.querySelector('#parentPanel .parent-head').after(dashboard);
-  // Maths stays in Jonah's existing home choices. It is optional and outside the daily reading path.
+  // The optional 12-minute reading checklist is under Practise.
   const path=document.createElement('ol');path.id='dailyReadingPath';path.className='daily-reading-path';path.setAttribute('aria-label','Today’s reading path');
   for(const [i,stage] of PokeAdultReading.STAGES.entries()){
     const li=document.createElement('li');li.dataset.stage=stage.id;
@@ -134,7 +140,7 @@ function createAdventure() {
   function respond(value,correct) {if(!loaded)return;tracker.answer(value,correct);save();render();}
   function help(kind){tracker?.help(kind);save();}
   function observe(outcome){if(!loaded)return null;const result=tracker.observe(outcome);save();render();return result;}
-  function section(name){if(['home','games','team','cards','badges'].includes(name))mission.enabled=false;tracker?.setSection(name);save();render();}
+  function section(name){if(['home','practice','games','team','cards','badges'].includes(name))mission.enabled=false;tracker?.setSection(name);save();render();}
   function celebrate() {
     if(modal || !mission.enabled || !dailyStatus().complete || tracker.current || blocked() || !speechIdle())return false;
     const key=today()+':adult92:'+dailyStatus().cycle;if(goalShown[key])return false;
@@ -216,7 +222,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:115,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:116,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -243,16 +249,17 @@ function createAdventure() {
   document.addEventListener('pointerdown',ev=>{if(!blocked() && ev.target.closest('.screen.on'))tracker?.interact();},true);
   document.addEventListener('pointermove',ev=>{if(ev.buttons && !blocked() && ev.target.closest('canvas'))tracker?.interact();},true);
   document.addEventListener('keydown',ev=>{if(!blocked() && ev.target.closest('.screen.on'))tracker?.interact();},true);
-  document.addEventListener('visibilitychange',()=>{tracker?.setVisible(!document.hidden);if(document.hidden){releaseLease();save();}else{updateLease();getSyncCfg().then(sync);}});
+  document.addEventListener('visibilitychange',()=>{tracker?.setVisible(!document.hidden);if(document.hidden){releaseLease();save();}else{updateLease();if(loaded&&mode==='home')stages.home();getSyncCfg().then(sync);}});
   window.addEventListener('pagehide',()=>{tracker?.setVisible(false);releaseLease();save();});
   window.addEventListener('online',()=>getSyncCfg().then(sync));
   // Merge other tabs' snapshots before writing the shared local journal.
   window.addEventListener('storage',ev=>{if(ev.key===KEY && ev.newValue){try{const v=JSON.parse(ev.newValue);tracker?.merge(v.sessions);for(const id of v.dirty || [])dirty.add(id);goalShown={...goalShown,...v.goalShown};breakShown={...breakShown,...v.breakShown};}catch(e){}}});
   setInterval(()=>{
     if(!loaded)return;updateLease();tracker.setBlocked(blocked());tracker.tick();
+    if(mode==='home'&&$('todayBtn').dataset.day!==today())stages.home();
     if(tracker.idle && tracker.current && !document.hidden && !blocked()){idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();}
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,dailyStatus,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,dailyStatus,resumeTogether,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }

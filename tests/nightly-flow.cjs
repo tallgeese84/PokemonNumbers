@@ -23,7 +23,7 @@ async function until(fn,label,ms=10000){const t=Date.now();while(Date.now()-t<ms
  const w=dom.window,d=w.document,$=id=>d.getElementById(id),click=el=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
  await until(()=>w.JonahNightly?.report().received,'receipt');await w.eval('adventure.ready');await until(()=>w.eval('collectionReady'),'collection loaded');
  assert.equal(w.JonahNightly.report().active,null);assert.equal(w.localStorage.getItem('cubs_caught'),'25,151,382');assert.equal(w.localStorage.getItem('cubs_pbuddy'),'151');
- click($('startAdventure'));
+ click($('practiceBtn'));click($('startAdventure'));
  await until(()=>!$('adultReady').hidden,'adult preparation');click($('adultReadyStart'));w.eval('addStar=()=>{}');
  await until(()=>w.eval('adventure.tracker.question()')?.kind==='adultLetterRecall','spoken recall starts');
  // Name turns stay separate from the sound priority. Reach the actual sound
