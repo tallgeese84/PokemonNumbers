@@ -40,6 +40,13 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   w.close();now+=86400000;
   dom=await load();w=dom.window;d=w.document;w.eval('addStar=()=>{}');
  };
+ const shells=w.eval('fox.state.earned');
+ w.eval('addStar(ballNeed());awardStreakCard()');
+ assert.equal(w.eval('caught.length'),4);
+ assert(w.eval('cards.length')>=1);
+ assert(w.eval('fox.state.earned')>shells);
+ assert(!w.eval('rewardPending()'),'collection rewards never block the next lesson');
+ assert.equal(w.localStorage.getItem('cubs_caught').split(',').length,4);
  w.eval('addStar=()=>{}');
  assert.equal($('todayTitle').textContent,'Start today');
  click($('foxBtn'));assert.equal(w.eval('mode'),'fox');assert.equal(w.eval('fox.buddy().id'),'shark');

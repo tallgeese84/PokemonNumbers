@@ -259,53 +259,11 @@
   .shiny{ filter:hue-rotate(155deg) saturate(1.8) brightness(1.12) drop-shadow(0 0 9px rgba(255,215,0,.95)); }
   .tcard.shinycard{ background:linear-gradient(180deg,#FFFBEA,#FFE9A8); border-color:#C79A16;
     box-shadow:0 5px 0 rgba(30,32,70,.4), 0 0 16px rgba(255,215,0,.75); }
-  #catch .box.shinybox{
-    background:linear-gradient(180deg,#FFFBEA,#FFF0C4); border-color:#C79A16;
-    box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 46px rgba(255,215,0,.95);
-  }
-  #catch .box.ultrabox{
-    background:linear-gradient(180deg,#FFFBEA,#FFE9F5 45%,#E9F4FF);
-    border-color:#B8860B;
-    box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 60px rgba(255,215,0,1);
-    animation:ultraglow 1.1s ease-in-out infinite alternate;
-  }
-  @keyframes ultraglow{
-    from{ box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 34px rgba(255,215,0,.85) }
-    to{ box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 70px rgba(255,120,220,.95) }
-  }
-  #catch .ultrabanner{
-    font-size:19px; font-weight:bold; letter-spacing:2px;
-    background:linear-gradient(90deg,#E0A517,#E0503F,#9B7BEF,#3F9BE0,#2FA97F,#E0A517);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-    filter:drop-shadow(0 1px 0 rgba(255,255,255,.9));
-    animation:hintpop .7s ease;
-  }
-  #catch .box.megabox{
-    background:linear-gradient(180deg,#F3E8FF,#D9C2FF 55%,#FFE0F2);
-    border-color:#6C3FB5;
-    box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 52px rgba(155,123,239,.95);
-    animation:megaglow 1s ease-in-out infinite alternate;
-  }
-  @keyframes megaglow{
-    from{ box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 30px rgba(155,123,239,.85) }
-    to{ box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 66px rgba(255,120,220,.95) }
-  }
-  #catch .megabanner{
-    font-size:20px; font-weight:bold; letter-spacing:2px;
-    background:linear-gradient(90deg,#7A58D0,#E0503F,#FFC93C,#7A58D0);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-    filter:drop-shadow(0 1px 0 rgba(255,255,255,.9));
-    animation:hintpop .7s ease;
-  }
   .tcard.megacard{
     background:linear-gradient(180deg,#F3E8FF,#D9C2FF); border-color:#6C3FB5;
     box-shadow:0 5px 0 rgba(30,32,70,.4), 0 0 16px rgba(155,123,239,.85);
   }
   .tcard.megacard::before{ content:"⚡"; display:block; font-size:12px; margin-top:-4px; }
-  #catch .shinybanner{
-    font-size:20px; font-weight:bold; letter-spacing:3px; color:#B8860B;
-    text-shadow:0 1px 0 #fff; animation:hintpop .6s ease;
-  }
   #abCanvas{
     display:block; margin:0 auto; touch-action:none; max-width:100%;
     border:4px solid var(--ink); border-radius:24px;
@@ -339,24 +297,6 @@
   }
   .cardslot.noimg img{ display:none; }
   .cardslot.noimg .fallback{ display:block; }
-  .cardwon{ margin-top:8px; }
-  .cardwon img{ width:110px; border-radius:8px; box-shadow:0 4px 10px rgba(0,0,0,.35); }
-  .cardwon.noimg img{ display:none; }
-  .cardwontxt{ font-size:14px; font-weight:bold; margin-top:4px; }
-  #cardWin{
-    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
-    z-index:76; pointer-events:none;
-  }
-  #cardWin.on{ display:flex; }
-  #cardWin .cwbox{
-    background:linear-gradient(180deg,#FFFDF4,#FFE9A8);
-    border:5px solid var(--ink); border-radius:26px; padding:14px 20px; text-align:center;
-    box-shadow:0 10px 0 rgba(30,32,70,.5), 0 0 30px rgba(255,201,60,.8);
-    animation:cheer .5s ease;
-  }
-  #cardWin img{ width:130px; border-radius:8px; box-shadow:0 5px 14px rgba(0,0,0,.4); }
-  #cardWin .cwtitle{ font-size:19px; font-weight:bold; margin-bottom:6px; }
-  #cardWin .cwmeta{ font-size:14px; font-weight:bold; margin-top:6px; }
   #cardView{
     position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     background:rgba(24,26,64,.72); z-index:78; padding:18px;
@@ -486,26 +426,6 @@
   }
   .pkfloat.wrongwob{ animation:wob .4s; }
   #throwBall{ position:absolute; z-index:4; width:26px; height:26px; }
-  #catch{
-    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
-    background:rgba(24,26,64,.6); z-index:70;
-  }
-  #catch .box{
-    background:linear-gradient(180deg,#FFFDF4,#FBF3DF); border:5px solid var(--ink); border-radius:32px;
-    padding:22px 34px; text-align:center; box-shadow:0 10px 0 rgba(30,32,70,.55);
-    animation:cheer .5s ease; max-width:320px;
-  }
-  #catch .ballwob{ animation:ballwob .5s ease-in-out infinite; display:inline-block; }
-  @keyframes ballwob{ 0%,100%{ transform:rotate(-14deg) } 50%{ transform:rotate(14deg) } }
-  #catch img{ width:150px; height:150px; object-fit:contain; }
-  #catch .box.legendary{
-    background:linear-gradient(180deg,#FFF6D8,#FFE9A8);
-    border-color:#C79A16; box-shadow:0 10px 0 rgba(30,32,70,.55), 0 0 40px rgba(255,201,60,.85);
-  }
-  #catch .legbanner{
-    font-size:20px; font-weight:bold; letter-spacing:2px; color:#B8860B;
-    text-shadow:0 1px 0 #fff; margin-bottom:2px; animation:hintpop .6s ease;
-  }
   .tcard.legend{
     background:linear-gradient(180deg,#FFF6D8,#FFE39A);
     border-color:#C79A16;
@@ -513,8 +433,6 @@
   }
   .tcard.legend::before{ content:"✨"; display:block; font-size:12px; margin-top:-4px; }
   #teamAll.on, #teamLeg.on{ background:linear-gradient(180deg,#FFF3C8,#FFD86B); }
-  #catch .newname{ font-size:24px; font-weight:bold; margin-top:6px; }
-  #catch .hint{ font-size:15px; margin-top:4px; }
   #wrongWarn{
     position:fixed; inset:0; display:none; align-items:center; justify-content:center;
     z-index:75; pointer-events:none;
@@ -814,7 +732,7 @@
 <script src="writing-pad.js?v=97"></script>
 <script src="letter-formation.js?v=97"></script>
 <script src="alphabet-tracing.js?v=97"></script>
-<script src="reading-ui.js?v=115"></script>
+<script src="reading-ui.js?v=116"></script>
 <script src="math-path-core.js?v=114"></script>
 <script src="math-tutor.js?v=97"></script>
 <script src="math-path-ui.js?v=97"></script>
@@ -1271,9 +1189,7 @@
 
 <div id="fx"></div>
 <div id="bigcheer"><span id="cheerText">Great job! ⭐</span></div>
-<div id="catch"><div class="box" id="catchBox"></div></div>
 <div id="cardView"><div class="cvbox" id="cardViewBox"></div></div>
-<div id="cardWin"><div class="cwbox" id="cardWinBox"></div></div>
 <div id="wrongWarn"><div class="ww"><span class="wwsign">⚠️</span><span class="wwtxt">Wrong number!</span></div></div>
 <div id="rightPraise"><div class="rp"><span class="rpsign">🌟</span><span class="rptxt">Well done!</span></div></div>
 <div id="parentPanel" role="dialog" aria-modal="true" aria-label="Learning journal and parent settings">
@@ -1526,12 +1442,8 @@ function addStar(n){
     ballStars += n;
     if (ballStars >= ballNeed()){
       ballStars = 0;
-      beginCeremony(20000);
-      setTimeout(function waitClear(){
-        if (!speechIdle() || overlayBusy()){ setTimeout(waitClear, 250); return; }
-        clearSigns();
-        catchMon();
-      }, 1600);
+      catchMon();
+      return;
     }
     pkState(); updateBallPill();
   }
@@ -1605,7 +1517,7 @@ function ballNeed(){
 function streakNeed(){
   return 10;                      // ten correct in a row wins a legendary
 }
-let streak = 0, bestStreak = 0, legendPending = false;
+let streak = 0, bestStreak = 0;
 let cards = [];        // trading cards earned, by card id
 let shinies = [];      // ids caught in their rare shiny form
 let badges = [];       // earned badge ids
@@ -1727,7 +1639,7 @@ const BADGES = [
   { id:'card25',   ico:'📚', name:'25 cards',       test:() => cards.length >= 25 },
   { id:'holo1',    ico:'🌠', name:'First holo',     test:() => cards.some(c => HOLO.includes(cardInfo(c).rIdx)) }
 ];
-function checkBadges(){
+function checkBadges(quiet=false){
   BADGES.forEach(b => {
     if (badges.includes(b.id)) return;
     let ok = false;
@@ -1736,6 +1648,7 @@ function checkBadges(){
     badges.push(b.id);
     store.set('cubs_badges', badges.join(','));
     schedulePush();
+    if(quiet)return;
     setTimeout(() => {
       showPraise('🏅 New badge: ' + b.name + '!');
       say('New badge! ' + b.name + '!');
@@ -1824,11 +1737,11 @@ function renderBadges(){
   }
 }
 
-function catchMon(forced){
-  // forced: a Pokémon whose name he just read (reading wing)
-  const id = (forced != null && !caught.includes(forced)) ? forced : PokeCatalog.nextCatch(caught, legendPending);
-  if (forced == null) legendPending = false;
-  if (id === null){ endCeremony(); return; }
+// New catches and cards still belong to Jonah. Save them immediately,
+// without stopping a question, playing a reveal or fetching card art.
+function catchMon(forced,rare=false){
+  const id = forced == null ? PokeCatalog.nextCatch(caught,rare) : forced;
+  if (id == null || caught.includes(id)) return;
   const legendary = isLegend(id);
   const shiny = !isShiny(id) &&
     Math.random() < (legendary ? SHINY_CHANCE_LEGEND : SHINY_CHANCE);
@@ -1843,57 +1756,8 @@ function catchMon(forced){
   caught.push(id);
   if (!pkBuddy) pkBuddy = id;
   pkState();
-  beginCeremony(20000);
-  const box = document.getElementById('catchBox');
-  const ov = document.getElementById('catch');
-  const leg = isLegend(id) || isMega(id);
-  const mega = isMega(id);
-  box.className = 'box' + (mega ? ' megabox' : (leg && shiny) ? ' ultrabox' : leg ? ' legendary' : shiny ? ' shinybox' : '');
-  box.innerHTML = '<span class="ballwob">' + BALL_SVG.replace('width="26" height="26"','width="86" height="86"') + '</span>' +
-    '<div class="newname">' + (mega ? 'Something POWERFUL is in the ball!!' :
-       (leg && shiny) ? 'The ball is GLOWING!!' :
-       leg ? 'Whoa! This one is STRONG!' : 'Something is in the ball!') + '</div>';
-  ov.style.display = 'flex';
-  if (leg){
-    blip(330,0,.2); blip(392,.25,.2); blip(494,.5,.2); blip(587,.75,.25); blip(784,1.05,.4);
-  } else {
-    blip(392,0,.15); blip(440,.3,.15); blip(494,.6,.15);
-  }
-  setTimeout(() => {
-    box.innerHTML = (mega && shiny ? '<div class="ultrabanner">💎 SHINY ' + (isPrimal(id) ? 'PRIMAL' : 'MEGA') + '! 💎</div>'
-                     : mega ? '<div class="megabanner">' + (isPrimal(id) ? '🌋 PRIMAL REVERSION! 🌋' : '⚡ MEGA EVOLUTION! ⚡') + '</div>'
-                     : (leg && shiny) ? '<div class="ultrabanner">💎✨ SHINY LEGENDARY ✨💎</div>'
-                     : leg ? '<div class="legbanner">✨ LEGENDARY ✨</div>'
-                     : shiny ? '<div class="shinybanner">💎 SHINY! 💎</div>' : '') +
-      '<img class="' + (shiny ? 'shiny' : '') + '" src="' + imgArt(id) + '" alt="" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{textContent:\'🎉\',style:\'font-size:80px\'}))">' +
-      '<div class="newname">You caught ' + monName(id) + '! 🎉</div>' +
-      '<div class="hint">Find them in My Pokémon</div>' +
-      (newCard ? '<div class="cardwon"><img src="' + cardImg(newCard) + '" alt="" ' +
-        'onerror="this.parentElement.classList.add(\'noimg\')">' +
-        '<div class="cardwontxt">🃏 Bonus card! ' + cardInfo(newCard).rarity + '</div></div>' : '');
-    sndGood();
-    const bursts = (leg && shiny) ? 30 : leg ? 24 : shiny ? 20 : 12;
-    burst(document.getElementById('catchBox'), bursts);
-    if (leg || shiny){ setTimeout(() => burst(document.getElementById('catchBox'), bursts - 6), 350); }
-    if (leg && shiny){
-      setTimeout(() => burst(document.getElementById('catchBox'), 24), 750);
-      blip(523,0,.18); blip(659,.2,.18); blip(784,.4,.18); blip(1047,.6,.22); blip(1319,.85,.45);
-    }
-    say(mega ? (isPrimal(id) ? 'Whoa ' + (childName || '') + '! ' + monName(id) + '! Ancient power!'
-                             : 'Incredible ' + (childName || '') + '! ' + monName(id) + '! It mega evolved!')
-       : leg && shiny ? 'Unbelievable ' + (childName || '') + '! A shiny legendary ' + monName(id) +
-          '! That is the rarest Pokemon in the whole game!'
-       : shiny ? 'Incredible! A shiny ' + monName(id) + '! Those are super rare!'
-       : leg ? 'Wow! A legendary ' + monName(id) + '!'
-       : 'You caught ' + monName(id) + '!');
-    checkBadges();
-    renderBuddyHome(); updateBallPill(); renderCardTally();
-    setTimeout(function close(){
-      if (!speechIdle()){ setTimeout(close, 250); return; }   // let the announcement finish
-      ov.style.display = 'none'; box.className = 'box';
-      endCeremony();
-    }, (leg && shiny) ? 6000 : leg ? 4000 : shiny ? 3600 : 2800);
-  }, (leg && shiny) ? 3200 : leg ? 2600 : 1800);
+  checkBadges(true);
+  renderBuddyHome(); updateBallPill(); renderCardTally(); refreshOpenCollection();
 }
 
 /* ---------- screens ---------- */
@@ -2386,9 +2250,7 @@ function praiseLine(firstTry){
   const pool = firstTry ? perfect : good;
   return pool[Math.floor(Math.random() * pool.length)];
 }
-/* True while a card win, legendary unlock or catch ceremony is playing out.
-   Nothing may start the next question until this clears, so a reward is never
-   spoken over. Every setter pairs with a safety timeout so it cannot stick. */
+/* Let spoken rank announcements finish before the next question. */
 let ceremonyBusy = false, ceremonyGuard = null;
 function beginCeremony(maxMs){
   adventure.tracker?.setBlocked(true);
@@ -2402,14 +2264,10 @@ function endCeremony(){
   clearTimeout(ceremonyGuard);
 }
 function rewardPending(){
-  return ceremonyBusy || legendPending || overlayBusy();
+  return ceremonyBusy;
 }
 function readyForNext(){
   return speechIdle() && !rewardPending() && adventure.beforeQuestion();
-}
-function overlayBusy(){
-  const c = document.getElementById('catch');
-  return c && c.style.display === 'flex';
 }
 function clearSigns(){
   const a = document.getElementById('rightPraise'), b = document.getElementById('wrongWarn');
@@ -2419,7 +2277,7 @@ function clearSigns(){
 }
 function showPraise(text){
   const w = document.getElementById('rightPraise');
-  if (!w || overlayBusy()) return;          // never sit on top of a catch ceremony
+  if (!w) return;
   const other = document.getElementById('wrongWarn');
   if (other) other.classList.remove('on');  // and never both signs at once
   w.querySelector('.rptxt').textContent = text;
@@ -2430,7 +2288,7 @@ function showPraise(text){
 let wwTimer = null;
 function showWrongWarn(){
   const w = document.getElementById('wrongWarn');
-  if (!w || overlayBusy()) return;
+  if (!w) return;
   const other = document.getElementById('rightPraise');
   if (other) other.classList.remove('on');
   const tries = ['So close, ', 'Nearly there, ', 'Good try, ', 'Almost, '];
@@ -2496,7 +2354,7 @@ function addXp(n){
   if (after[1] !== before[1]){
     beginCeremony(9000);
     setTimeout(function announce(){
-      if (!speechIdle() || overlayBusy()){ setTimeout(announce, 300); return; }
+      if (!speechIdle()){ setTimeout(announce, 300); return; }
       showPraise(after[2] + ' New rank: ' + after[1] + '!');
       say('Well done ' + (childName || '') + '! You are now a ' + after[1] + '!');
       blip(523,0,.14); blip(659,.16,.14); blip(784,.32,.14); blip(1047,.5,.26);
@@ -2521,41 +2379,13 @@ function awardStreakCard(){
   const special = streak >= 12;          // long streaks pull the good cards
   const cid = pickCard(pid, special);
   if (!cid) return;
-  beginCeremony(9000);
   if (!cards.includes(cid)){
     cards.push(cid);
     store.set('cubs_cards', cards.join(','));
     schedulePush();
   }
   renderCardTally();
-  showCardWin(cid);
-  checkBadges();
-}
-function showCardWin(cid){
-  const info = cardInfo(cid);
-  const ov = document.getElementById('cardWin');
-  if (!ov){ endCeremony(); return; }
-  // wait for the praise and the answer fact to finish before announcing
-  if (overlayBusy() || !speechIdle()){
-    clearTimeout(showCardWin.w);
-    showCardWin.w = setTimeout(() => showCardWin(cid), 300);
-    return;
-  }
-  clearSigns();
-  document.getElementById('cardWinBox').innerHTML =
-    '<div class="cwtitle">🃏 ' + streak + ' in a row — new card!</div>' +
-    '<img src="' + cardImg(cid) + '" alt="" onerror="this.replaceWith(Object.assign(' +
-    'document.createElement(\'div\'),{textContent:\'🃏\',style:\'font-size:70px\'}))">' +
-    '<div class="cwmeta">' + monName(info.pid) + ' · ' + info.rarity + '</div>';
-  ov.classList.add('on');
-  blip(659,0,.12); blip(880,.14,.16); blip(1047,.3,.2);
-  say('Four in a row! You won a ' + info.rarity + ' ' + monName(info.pid) + ' card!');
-  clearTimeout(showCardWin.t);
-  showCardWin.t = setTimeout(function close(){
-    if (!speechIdle()){ showCardWin.t = setTimeout(close, 250); return; }
-    ov.classList.remove('on');
-    if (!legendPending) endCeremony();       // a legendary may still be queued behind this
-  }, 2600);
+  checkBadges(true);
 }
 
 function bumpStreak(firstTry){
@@ -2571,20 +2401,7 @@ function bumpStreak(firstTry){
     if (streak % CARD_EVERY === 0) awardStreakCard();
     if (streak >= streakNeed() && PokeCatalog.rareIds.some(i => !caught.includes(i)) && caught.length >= 10){
       streak = 0;
-      legendPending = true;            // claimed at the next catch ceremony
-      beginCeremony(20000);
-      setTimeout(function announce(){
-        if (!speechIdle() || overlayBusy()){ setTimeout(announce, 250); return; }
-        showPraise('✨ LEGENDARY UNLOCKED! ✨');
-        say('Amazing ' + (childName || '') + '! You unlocked a legendary Pokemon!');
-        blip(523,0,.16); blip(659,.18,.16); blip(784,.36,.16); blip(1047,.54,.3);
-        setTimeout(function waitClear(){
-          if (!legendPending) return;
-          if (!speechIdle()){ setTimeout(waitClear, 250); return; }
-          clearSigns();
-          catchMon();
-        }, 900);
-      }, 400);
+      catchMon(null,true);
     }
   } else {
     streak = 0;

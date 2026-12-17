@@ -24,7 +24,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  }
  let dom=await load(),w=dom.window,d=w.document,$=id=>d.getElementById(id),click=el=>{assert(el,'button exists');el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
  // "Learn first, then play" (on by default since v101) has its own coverage; this flow opens the games directly.
- // Rewards have their own regression coverage; avoid interrupting this guided session with a catch modal.
+ // Rewards have their own regression coverage; keep the collection fixed while checking saved data across reloads.
  w.eval('addStar=()=>{}');
  const practise=()=>{click($('practiceBtn'));assert($('scr-practice').classList.contains('on'));assert.equal(w.eval('adventure.tracker.current'),null);};
  // Every lesson is one tap from Practise; browsing must not start the clock.

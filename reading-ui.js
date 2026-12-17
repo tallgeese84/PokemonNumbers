@@ -473,9 +473,7 @@ function createReading(){
    b.dataset.id=m.id;b.append(monImg(m.id));$('rdOptions').append(b);});
  };
  function catchNamed(id){
-  if(caught.includes(id))return;
-  beginCeremony(20000);
-  setTimeout(function w(){if(!speechIdle()||busy){setTimeout(w,250);return;}catchMon(id);},600);
+  if(!caught.includes(id))catchMon(id);
  }
  RENDER.quiz=it=>{
   const q=it.quiz;$('rdPrompt').textContent=q.q;replay=()=>speak(q.q,{rate:.85});setTimeout(replay,250);
