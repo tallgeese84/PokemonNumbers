@@ -789,10 +789,12 @@
 <script src="visuals.js?v=97"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=114"></script>
+<script src="learning-core.js?v=115"></script>
+<script src="stages-core.js?v=115"></script>
+<script src="stages-ui.js?v=115"></script>
 <script src="subtraction.js?v=114"></script>
 <script src="drive-mirror.js?v=97"></script>
-<script src="adventure.js?v=114"></script>
+<script src="adventure.js?v=115"></script>
 <script src="foundations.js?v=97"></script>
 <script src="foundation-ui.js?v=97"></script>
 <script src="reading-data.js?v=97"></script>
@@ -811,7 +813,7 @@
 <script src="writing-pad.js?v=97"></script>
 <script src="letter-formation.js?v=97"></script>
 <script src="alphabet-tracing.js?v=97"></script>
-<script src="reading-ui.js?v=97"></script>
+<script src="reading-ui.js?v=115"></script>
 <script src="math-path-core.js?v=114"></script>
 <script src="math-tutor.js?v=97"></script>
 <script src="math-path-ui.js?v=97"></script>
@@ -840,6 +842,7 @@
 <link rel="stylesheet" href="large-type.css?v=97">
 <link rel="stylesheet" href="alphabet-tracing.css?v=97">
 <link rel="stylesheet" href="focus.css?v=101">
+<link rel="stylesheet" href="stages.css?v=115">
 <style id="homeMathStyles">
 /* Direct lesson choices are separate from the paginated Games menu. */
 #homeMathLearning{margin:20px 0;padding:20px;border:1px solid #b8d3f1;border-radius:26px;background:#f5faff;color:#173b67;text-align:left}
@@ -970,6 +973,10 @@
       <div id="buddyBox"></div>
       <div id="missionSlot"></div>
     </section>
+    <section id="homeStages" aria-labelledby="homeStageTitle">
+      <h2 id="homeStageTitle">My learning path</h2>
+      <div id="stageChoices"></div>
+    </section>
     <section id="homeSoundQuest" aria-labelledby="homeSoundTitle">
       <h2 id="homeSoundTitle">Sound quest</h2>
       <p class="home-quest-note">Play by yourself. Find the sounds to earn stars and new letters.</p>
@@ -1020,7 +1027,7 @@
       <button class="quiet-choice home-art-choice" id="teamBtn" aria-label="My Pokémon"><img class="home-icon-art" src="assets/sound-buddies/25.png" alt="" width="112" height="88"><span class="home-team-copy"><strong>My Pokémon</strong><small>Browse &amp; choose your buddy</small></span><small id="teamTally" hidden></small></button>
       <button class="quiet-choice home-art-choice" id="foxBtn" aria-label="My buddy"><img class="home-icon-art" src="assets/home/orca-v103.png" alt="" width="112" height="88"><span class="home-team-copy"><strong>My buddy</strong><small>Feed, wash and play</small></span></button>
     </div>
-    <footer class="home-footer"><span id="parentEntry"></span><span class="build-label">v114</span></footer>
+    <footer class="home-footer"><span id="parentEntry"></span><span class="build-label">v115</span></footer>
   </div>
 
   <!-- The other activities stay available, three pictures at a time. -->
@@ -1847,6 +1854,7 @@ function catchMon(forced){
 const screens = { home:'scr-home', games:'scr-games', trace:'scr-trace', quiz:'scr-quiz', zap:'scr-zap', tower:'scr-tower', team:'scr-team', badges:'scr-badges', line:'scr-line', cards:'scr-cards', abacus:'scr-abacus', hide:'scr-hide' };
 let mode = 'home';
 function show(name){
+  if(name!=='stages') stages.leave();
   adventure.section(mode);
   document.getElementById('scr-quiz').classList.toggle('sub-sheet',name==='quiz' && mode==='sub');
   document.getElementById('subtractionStatus').textContent='';
@@ -1862,6 +1870,7 @@ function show(name){
 function renderEarnedSteps(){
   try{
     if (!adventure.tracker) return;
+    stages.home();
     for (const [m, id] of [['count','homeCountStep'],['add','homeAddStep'],['sub','homeSubStep']]){
       const p = adventure.plan(m), el = document.getElementById(id); if (!el || !p) continue;
       const steps = p.steps || 1, part = Math.min(1, (p.successes || 0) / 5);
@@ -4495,6 +4504,7 @@ const mathPath=createMathPath();
 const fox=createFox();
 const focusTraining=createFocus();
 const subtractionRows=createSubtractionRows();
+const stages=createStages();
 const collection=PokeCollection.create({
   state:collectionState, catalog:PokeCatalog, name:monName, art:imgArt, small:imgSmall,
   tap:sndTap, speak:text=>say(text,true),

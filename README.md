@@ -1,3 +1,11 @@
+## v115 · My learning path
+
+- Pick **English** or **Maths** on the home screen. Each path has four stages. Preview later stages, practise an earlier one or continue with the next open skill. Original home lessons, including number-only subtraction rows, remain available.
+- **English:** names in both cases, sounds and oral blending → initial and final sounds, short words and sentences aloud → segmentation, rhymes, spelling and instructions → decoding, stories, retelling, explaining and independent writing.
+- **Maths:** counting, reading, writing, comparison and repeating patterns → calculations and spoken problems within 5 → larger numbers, counting to 100 and more complex patterns → number bonds, calculations, missing parts and stories within 10.
+- On two distinct school days, demonstrate every fixed target or complete the stated run of different examples. Only an independent first try counts. Grown-ups mark speaking, reading aloud and handwriting. Number tasks are marked automatically. Hints and retries are practice. Unlocking requires every skill in a stage, with no penalty to the other subject.
+- The five daily time targets total 30 minutes, including matching activities in the 12-minute reading routine. They are suggestions for short sittings, not advancement criteria. Open **Grown-ups → Learning journal → Learning path** for progress. Existing letter checks and matching number-only facts also count. The app shares its usual Madison calendar, saved history and offline cache.
+
 ## v114 · Subtraction in rows
 
 - Open **Math learning → Subtraction** or **Games → Take** for four equations at a time. Answer the highlighted row on the keypad or keyboard. For the range up to 20, use ✓ or Enter to check the answer.

@@ -931,7 +931,8 @@ function createReading(){
  // read-only hook for the browser regression script; children never see it
  const _current=()=>run&&{item:run.item,act:run.round.act,i:run.i,placement:!!run.round.placement};
  const _round=(act,n)=>startRound(R.makeRound(act,n,sessions(),st()),()=>{});
- return {_current,_round,startBuddies,startDailyBlock,startBlock,startFree,openShelf,openLetters,openEverydayLetters:()=>openLetters('everyday'),leave,importLegacy,renderPanel,
+ return {playStageSounds(parts){stop();chain(parts.map(p=>next=>sound(p,next)),190);},stopStageSounds:stop,
+  _current,_round,startBuddies,startDailyBlock,startBlock,startFree,openShelf,openLetters,openEverydayLetters:()=>openLetters('everyday'),leave,importLegacy,renderPanel,
   get state(){return state;},applyState(m){if(!m)return;state=R.mergeState(state,m);save();},
   payload:()=>state,isReading:()=>mode==='read'};
 }

@@ -20,16 +20,16 @@ function report(sessions,devices,date){
     `Previous 7 days: ${(previousDays.practiceMs/60000/7).toFixed(1)} active minutes/day; ${pct(previousDays.accuracy)} independent (${previousDays.attempted} attempts).`,
     '', 'Adult observations are reported separately below.', 'Sections worked on:',...Object.entries(daily.sections).map(([k,v])=>`• ${C.LABELS[k] || k}: ${mins(v)} active minutes.`),
     '', 'Skill detail (built-in supports kept separate):',
-    ...Object.values(daily.groups).map(g=>`• ${C.LABELS[g.section]} / ${g.skill}, within ${g.range}, ${g.support}, ${g.format}: ${g.independent}/${g.n} independent; ${g.helped} helped; median independent response ${g.medianMs===null?'not available':(g.medianMs/1000).toFixed(1)+' seconds'}.`),
+    ...Object.values(daily.groups).map(g=>`• ${C.LABELS[g.section]} / ${g.skill}, ${g.section==='goals'?'stage ':'within '}${g.range}, ${g.support}, ${g.format}: ${g.independent}/${g.n} independent; ${g.helped} helped; median independent response ${g.medianMs===null?'not available':(g.medianMs/1000).toFixed(1)+' seconds'}.`),
     '', 'Last 7 days vs previous 7 days (matching tasks only):',
-    ...C.comparisons(week,previous).map(g=>`• ${C.LABELS[g.section]} / ${g.skill}, within ${g.range}, ${g.support}, ${g.format}: ${g.accuracyChange===null?'too little data for a trend':(g.accuracyChange>=0?'+':'')+Math.round(g.accuracyChange*100)+' percentage points independent accuracy'} (n=${g.n} vs ${g.previousN}).${g.timeChange===null?'':' Median independent response changed by '+(g.timeChange>=0?'+':'')+(g.timeChange/1000).toFixed(1)+' seconds.'}`),
+    ...C.comparisons(week,previous).map(g=>`• ${C.LABELS[g.section]} / ${g.skill}, ${g.section==='goals'?'stage ':'within '}${g.range}, ${g.support}, ${g.format}: ${g.accuracyChange===null?'too little data for a trend':(g.accuracyChange>=0?'+':'')+Math.round(g.accuracyChange*100)+' percentage points independent accuracy'} (n=${g.n} vs ${g.previousN}).${g.timeChange===null?'':' Median independent response changed by '+(g.timeChange>=0?'+':'')+(g.timeChange/1000).toFixed(1)+' seconds.'}`),
     '', `Later-day checks this week: ${week.retention.independent}/${week.retention.checked} independent.`,
     `Comparable early/late sessions this week: ${week.fatigue.sessions}${week.fatigue.sessions ? '; independent accuracy '+pct(week.fatigue.early)+' → '+pct(week.fatigue.late) : '; too little evidence for a fatigue comparison'}.`,
     '', 'Difficulty changes:'];
   const keys=[...new Set(C.allQuestions(sessions).map(q=>q.section+':'+q.skill))];
-  const changes=keys.flatMap(key=>{const [section,skill]=key.split(':');return C.planFor(section,skill,sessions).changes.filter(c=>C.dayKey(c.at)===date).map(c=>`• ${C.LABELS[section]} / ${skill}: step ${c.from+1} → ${c.to+1}. ${c.reason}.`);});
+  const changes=keys.filter(k=>!k.startsWith('goals:')).flatMap(key=>{const [section,skill]=key.split(':');return C.planFor(section,skill,sessions).changes.filter(c=>C.dayKey(c.at)===date).map(c=>`• ${C.LABELS[section]} / ${skill}: step ${c.from+1} → ${c.to+1}. ${c.reason}.`);});
   lines.push(...(changes.length?changes:['No confirmed change today.']), '', 'Recent first-response mistakes:',
-    ...daily.mistakes.slice(-8).map(m=>`• ${C.LABELS[m.section]} / ${m.skill}, ${m.format}: operands ${m.a}, ${m.b}; first answer ${m.first}; expected ${m.expected}.`),
+    ...daily.mistakes.slice(-8).map(m=>`• ${C.LABELS[m.section]} / ${m.skill}, ${m.format}: ${m.task||'operands '+m.a+', '+m.b}; first answer ${m.first}; expected ${m.expected}.`),
     '', 'Next practice:',advice.focus,advice.duration,`Offline activity: ${advice.offline}`, '',
     `Last device upload: ${syncLine}.`,
     ...(daily.practiceMs===0?['No activity is recorded for this day. This does not prove no practice: a device may be offline or may not have synced.']:[]),
@@ -38,6 +38,7 @@ function report(sessions,devices,date){
     '', 'Timing counts visible questions and thinking, pauses after 60 seconds without interaction, and excludes rewards and collection browsing. It estimates activity, not attention. Independent means no extra help; built-in pictures and manipulatives are compared separately. Guided tracing completion is not freehand handwriting mastery.',
     'Difficulty thresholds are adjustable design rules (8/10 across varied questions plus 3 independent, varied later-day checks), not validated diagnostic cutoffs.');
   lines.push('',require('../adult-reading.js').report(sessions,date),'',require('../reading-daily.js').report(sessions,date),'',require('../reading-buddies.js').report(sessions,date));
+  lines.push('',require('../stages-core.js').report(sessions,date));
   const text=lines.join('\n');
   return {subject:`PokéMath daily adventure · ${date}`,text,html:`<!doctype html><html><body style="font:16px/1.6 system-ui,sans-serif;color:#253858;max-width:720px;margin:auto;padding:24px"><h1 style="font-size:25px">PokéMath learning journal</h1><div style="white-space:pre-wrap">${esc(text)}</div></body></html>`};
 }

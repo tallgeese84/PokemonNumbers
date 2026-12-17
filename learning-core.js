@@ -6,7 +6,7 @@
   'use strict';
   const ZONE = 'America/Chicago';
   const IDLE_MS = 60000;
-  const LABELS = {foundation:'Number foundations',count:'Counting', add:'Adding', sub:'Taking away', zap:'Wild Catch', hide:'Hide and Seek', abacus:'Bead Counter', line:'Number Line', trace:'Number writing', tower:'Number Race', read:'Reading', path:'Maths path'};
+  const LABELS = {goals:'Learning path',foundation:'Number foundations',count:'Counting', add:'Adding', sub:'Taking away', zap:'Wild Catch', hide:'Hide and Seek', abacus:'Bead Counter', line:'Number Line', trace:'Number writing', tower:'Number Race', read:'Reading', path:'Maths path'};
   /* Addition climbs in small earned steps. Each step changes ONE thing:
      the size of the numbers, the picture support, or what is unknown.
      Pictures come back whenever the numbers get bigger or the question changes shape,
@@ -59,7 +59,7 @@
   const values = x => Object.values(x || {});
   function allQuestions(sessions) { return values(sessions).flatMap(s=>values(s.questions)).sort((a,b)=>(a.completedAt || a.startedAt)-(b.completedAt || b.startedAt)); }
   function independent(q) { return !!q.completedAt && !q.teach && !q.helped && !q.echo && !q.unverifiedResume && q.responses?.length === 1 && q.responses[0].correct; }
-  function factKey(q) { return [q.skill,q.a,q.b,q.expected,q.format].join(':'); }
+  function factKey(q) { if(q.section==='goals')return q.item; return [q.skill,q.a,q.b,q.expected,q.format].join(':'); }
   function groupKey(q) { return [q.section,q.skill,q.range,q.support,q.format].join('|'); }
   function planFor(section, skill, sessions) {
     const arithmetic = section === 'add' || section === 'sub';
@@ -134,7 +134,7 @@
       this.now=now; this.id=id; this.sessions=sessions; this.onChange=onChange;
       this.sessionId=String(now())+'_'+id(); this.current=null; this.visible=true; this.blocked=false;
       this.section='home'; this.lastTick=now(); this.lastInteraction=now(); this.idle=false;
-      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:114};
+      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:115};
     }
     changed(sid=this.sessionId) { const s=this.sessions[sid]; s.rev++; s.updatedAt=this.now(); this.onChange(sid); }
     tick() {
@@ -157,7 +157,8 @@
           const eligible=Math.max(0,Math.min(to,this.lastInteraction+IDLE_MS)-from);
           if (eligible>0) {
             const q=this.question(); q.activeMs+=eligible;this.lastPracticeAt=now;
-            if(q.dailyVersion){q.activeByDay||={};const day=dayKey(from);q.activeByDay[day]=(q.activeByDay[day]||0)+eligible;}
+            if(!q.activeByDay)q.activeByDay=q.activeMs>eligible?{[q.day]:q.activeMs-eligible}:{};
+            const day=dayKey(from);q.activeByDay[day]=(q.activeByDay[day]||0)+eligible;
             meter.practiceMs+=eligible;
             meter.sections[q.section]=(meter.sections[q.section] || 0)+eligible;
             if (this.current.sid!==this.sessionId) this.changed(this.current.sid);
@@ -177,7 +178,7 @@
       if(this.lastPracticeAt && this.now()-this.lastPracticeAt>300000){
         const deviceId=this.sessions[this.sessionId].deviceId;
         this.sessionId=String(this.now())+'_'+this.id();
-        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:114};
+        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:115};
         this.lastPracticeAt=this.now();
       }
       if (ref && this.sessions[ref.sid]?.questions?.[ref.qid] && !this.sessions[ref.sid].questions[ref.qid].completedAt) this.current=ref;
@@ -232,7 +233,7 @@
     for(const q of attempted) {
       const k=groupKey(q), g=summary.groups[k] ||= {section:q.section,skill:q.skill,range:q.range,support:q.support,format:q.format,n:0,independent:0,helped:0,times:[]};
       g.n++; if(independent(q)){g.independent++;g.times.push(q.firstResponseMs);} if(q.helped)g.helped++;
-      if (!q.responses[0].correct)summary.mistakes.push({section:q.section,skill:q.skill,a:q.a,b:q.b,expected:q.expected,first:q.responses[0].value,format:q.format});
+      if (!q.responses[0].correct)summary.mistakes.push({section:q.section,skill:q.skill,...(q.task?{task:q.task}:{}),a:q.a,b:q.b,expected:q.expected,first:q.responses[0].value,format:q.format});
       const earlier=history.find(p=>p.day<q.day && factKey(p)===factKey(q) && p.section===q.section && p.completedAt);
       if(earlier){summary.retention.checked++;if(independent(q))summary.retention.independent++;}
     }

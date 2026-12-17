@@ -1,0 +1,75 @@
+/* Real app DOM integration with a synthetic learner and no external traffic. */
+const {JSDOM,VirtualConsole,requestInterceptor}=require('jsdom'),assert=require('node:assert/strict');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const C=require('../learning-core.js');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label){const start=Date.now();while(Date.now()-start<10000){if(fn())return;await sleep(20);}throw Error('Timeout: '+label);}
+const test=require('node:test');
+test('stage map, writing, help, saved answers, recheck and a real unlock in the app',async t=>{
+ let now=Date.parse('2026-10-11T15:00:00Z');
+ const G=require('../stages-core.js');
+ const prev={};
+ for(const item of G.tracks.maths[0].skills.slice(1))prev[item.id]=C.dayKey(now);
+ const old={id:'goals-old',rev:1,days:{},questions:{},learningState:{goals:{state:{version:1,cleared:prev}}}};
+ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{const url=req.url.split('?')[0],file=path.resolve(root,'.'+decodeURIComponent(url==='/'?'/index.html':url));if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.html')?'text/html':'text/css');fs.createReadStream(file).on('error',()=>res.writeHead(404).end()).pipe(res);});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const BASE=`http://127.0.0.1:${server.address().port}/`;
+ t.after(()=>server.close());
+ const errors=[];let saved;
+ async function load(){
+  const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Not implemented|getContext|scrollTo|HTMLMediaElement/.test(e.message))errors.push(e.message);});
+  const dom=await JSDOM.fromURL(BASE,{runScripts:'dangerously',resources:{interceptors:[requestInterceptor(request=>request.url.startsWith(BASE)?undefined:new Response('',{status:403}))]},pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
+   w.Date.now=()=>now;w.TextEncoder=TextEncoder;w.AbortController=AbortController;w.AbortSignal=AbortSignal;
+   const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?()=>({width:10}):k==='getImageData'?()=>({data:new Uint8ClampedArray(4)}):()=>{},set:()=>true});w.HTMLCanvasElement.prototype.getContext=()=>ctx;
+   w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.confirm=()=>true;w.alert=()=>{};
+   for(const [k,v] of Object.entries(saved||{pokemath_learning_v1:JSON.stringify({sessions:{[old.id]:old}}),cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off',pokemath_focus_settings:JSON.stringify({firstThen:false,v:2})}))w.localStorage.setItem(k,v);
+   w.fetch=async(u,o)=>{if(!String(new URL(u,BASE)).startsWith(BASE))throw Error('External requests disabled in test');return fetch(new URL(u,BASE),o);};
+  }});
+  t.after(()=>dom.window.close());
+  await until(()=>dom.window.eval('typeof adventure!=="undefined"'),'app boot');await dom.window.eval('adventure.ready');await until(()=>dom.window.eval('collectionReady'),'collection');return dom;
+ }
+ let dom=await load(),w=dom.window,d=w.document,$=id=>d.getElementById(id),click=el=>{assert(el,'button exists');el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));};
+ const select=sel=>d.querySelector('#scr-stages '+sel),tap=sel=>click(select(sel)),read=()=>w.eval('adventure.tracker.question()');
+ const open=async subject=>{
+  await until(()=>$('stageChoices').children.length===2,'ready');
+  click(d.querySelector('#stageChoices [data-track="'+subject+'"]'));
+  await until(()=>select('.sg-trail'),'stage map');
+ };
+ const reload=async()=>{
+  saved=Object.fromEntries(Object.entries(w.localStorage).filter(([k])=>k!=='pokemath_timer_lease'));
+  w.close();now+=86400000;
+  dom=await load();w=dom.window;d=w.document;w.eval('addStar=()=>{}');
+ };
+ w.eval('addStar=()=>{}');
+ await open('english');
+ tap('[data-level="2"]');
+ assert(select('[data-skill="first"]').disabled);
+ assert.equal(read(),null);
+ tap('[data-level="1"]');tap('[data-skill="name"]');
+ const writing=read();
+ tap('[data-result=independent]');assert.equal(writing.completedAt,undefined);
+ tap('#sgPaper');tap('#sgHelp');assert(select('[data-result=independent]').disabled);
+ tap('[data-result=helped]');assert.equal(writing.adultOutcome,'helped');
+ tap('[data-map]');tap('[data-skill="blend"]');
+ assert.equal(select('.sg-face'),null,'blending is not a printed word');
+ tap('#sgListen');tap('[data-result=independent]');
+ tap('[data-map]');tap('[data-track=maths]');tap('[data-skill=count30]');
+ tap('[data-result=independent]');tap('[data-map]');
+ assert.match(select('[data-skill=count30]').textContent,/tomorrow/);
+ tap('[data-skill=count30]');tap('[data-result=independent]');tap('[data-map]');
+ assert.match(select('[data-level="2"]').textContent,/Locked/);
+ click($('backBtn'));assert.equal(w.eval('mode'),'home');
+ await reload();await open('maths');tap('[data-skill=count30]');
+ tap('[data-result=independent]');assert.match(select('h2').textContent,/Stage 2 is open/);
+ tap('#sgNext');tap('[data-skill=sub5]');
+ assert.equal(select('.sg-rows').children.length,4);
+ assert.equal(select('.sg-rows img,.sg-rows svg'),null);
+ const q=read();
+ tap('[data-answer="'+(q.expected==='1'?'2':'1')+'"]');
+ assert(q.helped);assert.match($('sgFeedback').textContent,/\+ \? =/);
+ tap('[data-answer="'+q.expected+'"]');assert.equal(q.responses.length,2);
+ tap('#sgNext');assert.notEqual(q.goalItem,read().goalItem);
+ click($('backBtn'));assert.equal(read(),null);
+ w.eval('adventure.journal()');
+ assert.match(d.querySelector('#journalBody [data-k=stages]').textContent,/Maths · Stage 2/);
+ assert.deepEqual(errors,[]);
+});

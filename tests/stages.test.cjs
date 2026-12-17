@@ -1,0 +1,126 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const G=require('../stages-core.js'),C=require('../learning-core.js'),P=require('../reading-phonics.js');
+function learner(){
+ let now=Date.parse('2026-11-02T18:00:00Z');
+ const t=new C.Tracker({now:()=>now});
+ function mark(id,index=0,outcome='independent'){
+  const skill=G.skills[id],c=skill.cards[index];
+  t.begin(G.meta(skill,c));const q=t.question();now+=900;
+  if(outcome==='model')t.help('answer');
+  if(outcome==='leave')return q;
+  if(c.adult)t.observe(outcome==='model'?'independent':outcome);
+  else{
+   if(outcome==='wrong')t.answer('wrong',false);
+   t.answer(c.answer,true);
+  }
+  return q;
+ }
+ return {t,mark,day:()=>C.dayKey(now),next:()=>{now+=86400000;},get:()=>G.status(t.sessions,C.dayKey(now))};
+}
+test('the playable paths cover both alphabets, all sounds, legal number rows and recorded phonemes',()=>{
+ const all=Object.values(G.skills),cards=all.flatMap(s=>s.cards);
+ const az='abcdefghijklmnopqrstuvwxyz';
+ for(const form of ['upper','lower']){
+  assert.equal(cards.filter(c=>c.letterSkill==='name'&&c.letterCase===form).map(c=>c.letter).sort().join(''),az);
+ }
+ assert.equal(cards.filter(c=>c.letterSkill==='sound').map(c=>c.letter).sort().join(''),az);
+ for(const s of all){
+  assert.equal(new Set(s.cards.map(c=>c.key)).size,s.cards.length,s.id);
+  for(const c of s.cards){
+   for(const part of [...c.parts||[],...c.modelParts||[]])for(const key of P.clipKeys(part))assert(P.clips.includes(key),key);
+   if(!c.adult)assert(c.options.includes(c.answer),c.face);
+   if(c.equation){
+    const [a,op,b,equals,total]=c.face.replace('?',c.answer).split(' ');
+    assert.equal(equals,'=');
+    assert.equal(op==='+'?Number(a)+Number(b):Number(a)-Number(b),Number(total),c.face);
+    assert(Math.max(+a,+b,+total)<=(s.level===2?5:10));
+   }
+  }
+ }
+});
+test('complete both paths using real rounds, without granting a second day by replaying or skipping a skill',()=>{
+ const l=learner();
+ for(const subject of ['maths','english']){
+  for(let i=0;i<4;i++){
+   const check=()=>l.get().paths[subject];
+   for(let day=1;day<=2;day++){
+    const path=check();assert.equal(path.current.level,i+1);assert(!path.complete);
+    assert(path.list.slice(i+1).every(g=>g.locked));
+    for(const item of path.current.items){
+     let skill=l.get().skills[item.id],guard=0;
+     while(!skill.waiting&&!skill.clear){
+      const round=G.round(skill);
+      assert(round.cards.length>0&&round.cards.length<=4,skill.id);
+      for(const c of round.cards)l.mark(skill.id,skill.cards.indexOf(c));
+      skill=l.get().skills[item.id];
+      assert(++guard<=10,item.id);
+     }
+     if(day===1){
+      assert.equal(skill.clear,false,skill.id);
+      l.mark(skill.id);
+      assert(!l.get().skills[item.id].clear);
+     }
+    }
+    if(day===1)assert.equal(check().current.level,i+1);
+    else assert(check().list[i].complete);
+    l.next();
+   }
+   if(subject==='maths')assert.equal(l.get().paths.english.current.level,1);
+  }
+  assert(l.get().paths[subject].complete);
+ }
+ const final=l.get(),recent={recent:{learningState:{goals:{state:{version:1,cleared:final.cleared}}}}};
+ assert(G.status(recent,l.day()).paths.english.complete);
+ assert(!G.status(recent,'2026-10-01').paths.english.complete,'future mastery does not leak into yesterday');
+});
+test('a help tap, abandoned or incorrect answer cannot turn into unaided evidence after a fresh launch that day',()=>{
+ const l=learner();
+ const a=l.mark('name',0,'model');assert.equal(a.adultOutcome,'helped');
+ l.mark('name');
+ const c=l.mark('compare10',0,'wrong');l.mark('compare10',0);
+ const h=l.mark('names1',0,'leave');l.t.help('reveal');l.mark('names1');
+ l.next();l.mark('name');l.mark('compare10');l.mark('names1');
+ const s=G.status(JSON.parse(JSON.stringify(l.t.sessions)),l.day());
+ assert(!s.skills.name.clear);
+ assert.equal(s.skills.compare10.byItem[c.goalItem].length,1);
+ assert.equal(s.skills.names1.byItem[h.goalItem].length,1);
+ l.next();l.mark('name');assert(l.get().skills.name.clear);
+});
+test('matching independent maths and adult letter history transfers, never pictures, models, tracing or guesses',()=>{
+ const l=learner();
+ for(let d=0;d<2;d++){
+  for(const [a,b] of [[5,1],[5,2],[3,2],[4,1]]){
+   const meta={section:'sub',skill:'sub',format:'result',expected:a-b,a,b};
+   l.t.begin({...meta,support:'pictures'});l.t.answer(a-b,true);
+   l.t.begin({...meta,support:'numbers',manual:true});l.t.answer(a-b,true);
+  }
+  const m={section:'read',letterRecallVersion:1,letterSkill:'name',letterCase:'lower',kind:'adultLetterRecall',observer:'grown-up'};
+  l.t.begin({...m,letter:'s'});l.t.observe('independent');
+  l.t.begin({...m,letter:'a',letterCase:undefined,kind:'letterModel',teach:true});l.t.answer('a',true);
+  l.t.begin({...m,letter:'a'});l.t.observe('independent');
+  l.next();
+ }
+ assert(!l.get().skills.sub5.clear);
+ assert.equal(l.get().skills.names1.byItem['s:lower'].length,2);
+ assert.equal(l.get().skills.names1.byItem['a:lower'],undefined);
+ for(let d=0;d<2;d++){
+  for(const [a,b] of [[5,1],[5,2],[3,2],[4,1]]){
+   l.t.begin({section:'sub',skill:'sub',format:'result',support:'numbers',expected:a-b,a,b});
+   l.t.answer(a-b,true);
+  }
+  l.next();
+ }
+ assert(l.get().skills.sub5.clear);assert(!l.get().skills.sub10.clear);
+ assert(l.get().paths.maths.list[1].locked,'the rest of stage one is still needed');
+});
+test('daily plan splits active work across midnight and does not count passive taps or double-count daily reading',()=>{
+ let now=Date.parse('2026-12-10T05:59:59Z');
+ const t=new C.Tracker({now:()=>now});
+ t.begin({section:'read',dailyVersion:2,dailyStage:'words',kind:'adultBlend'});
+ now+=3500;t.observe('independent');t.setSection('home');
+ now+=4000;t.tick();
+ t.begin(G.meta(G.skills.read20,G.skills.read20.cards[0]));now+=2500;t.observe('independent');
+ t.begin({section:'cards'});now+=3000;t.tick();
+ assert.equal(G.status(t.sessions,'2026-12-09').time.words,1000);
+ assert.deepEqual(G.status(t.sessions,'2026-12-10').time,{sounds:0,words:2500,writing:0,reading:0,maths:2500});
+});
