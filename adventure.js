@@ -112,14 +112,14 @@ function createAdventure() {
     const key=section+':'+skill;
     const p=C.planFor(section,skill,tracker?.sessions || {});
     const cap=typeof capOverride!=='undefined' && capOverride[section];
-    if(cap)p.range=Math.min(cap,p.range);
+    if(cap && (section!=='sub' || [5,10,20].includes(cap)))p.range=Math.min(cap,p.range);
     return plans[key]=p;
   }
   function begin(meta, pendingRef) {
     if(!loaded)return null;
     tracker.setSection(meta.section);
     const p=plans[meta.section+':'+meta.skill] || plan(meta.section,meta.skill);
-    const manual=(meta.section==='add'||meta.section==='sub') && picMode!=='auto';
+    const manual=meta.section==='add' && picMode!=='auto';
     const ref=tracker.begin({...meta,level:['foundation','path','read'].includes(meta.section)?(meta.level??0):p.level,manual,echo:!!meta.echo},pendingRef);
     tracker.setBlocked(blocked());save();render();return ref;
   }
@@ -215,7 +215,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:113,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:114,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);

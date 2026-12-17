@@ -784,14 +784,15 @@
   }
 </style>
 <link rel="stylesheet" href="adventure.css?v=97">
-<link rel="stylesheet" href="visuals.css?v=100">
+<link rel="stylesheet" href="visuals.css?v=114">
 <script src="grownup-gate.js?v=97"></script>
 <script src="visuals.js?v=97"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=113"></script>
+<script src="learning-core.js?v=114"></script>
+<script src="subtraction.js?v=114"></script>
 <script src="drive-mirror.js?v=97"></script>
-<script src="adventure.js?v=113"></script>
+<script src="adventure.js?v=114"></script>
 <script src="foundations.js?v=97"></script>
 <script src="foundation-ui.js?v=97"></script>
 <script src="reading-data.js?v=97"></script>
@@ -811,7 +812,7 @@
 <script src="letter-formation.js?v=97"></script>
 <script src="alphabet-tracing.js?v=97"></script>
 <script src="reading-ui.js?v=97"></script>
-<script src="math-path-core.js?v=98"></script>
+<script src="math-path-core.js?v=114"></script>
 <script src="math-tutor.js?v=97"></script>
 <script src="math-path-ui.js?v=97"></script>
 <script src="buddies.js?v=113"></script>
@@ -1019,7 +1020,7 @@
       <button class="quiet-choice home-art-choice" id="teamBtn" aria-label="My Pokémon"><img class="home-icon-art" src="assets/sound-buddies/25.png" alt="" width="112" height="88"><span class="home-team-copy"><strong>My Pokémon</strong><small>Browse &amp; choose your buddy</small></span><small id="teamTally" hidden></small></button>
       <button class="quiet-choice home-art-choice" id="foxBtn" aria-label="My buddy"><img class="home-icon-art" src="assets/home/orca-v103.png" alt="" width="112" height="88"><span class="home-team-copy"><strong>My buddy</strong><small>Feed, wash and play</small></span></button>
     </div>
-    <footer class="home-footer"><span id="parentEntry"></span><span class="build-label">v113</span></footer>
+    <footer class="home-footer"><span id="parentEntry"></span><span class="build-label">v114</span></footer>
   </div>
 
   <!-- The other activities stay available, three pictures at a time. -->
@@ -1166,6 +1167,7 @@
       <div class="bubbles" id="bubbles"></div>
       <div class="eq" id="eqline"></div>
       <div class="speech" id="quizSpeech"></div>
+      <div class="sr-only" role="status" id="subtractionStatus"></div>
     </div>
     <div class="card answer-card">
       <p class="answer-label">Tap your answer</p>
@@ -1251,7 +1253,7 @@
     <div style="font-weight:bold;font-size:18px;margin-bottom:4px">🎚️ Number range</div>
     <div style="font-size:13px;margin-bottom:6px">Auto starts within 5 and advances in small steps after varied independent answers and a later-day check. Speed does not decide the level. Number settings below are ceilings.</div>
     <div class="caprow" style="margin-bottom:4px">
-      <span>Pictures in Adding / Taking away</span>
+      <span>Pictures in Addition</span>
     </div>
     <div class="caprow" style="margin-top:0">
       <button id="picStory">Story problems</button>
@@ -1259,7 +1261,7 @@
       <button id="picAuto">Automatic</button>
       <button id="picNone">Never</button>
     </div>
-    <div style="font-size:12px;margin:2px 0 10px">"Story problems" asks in words with objects he can see — how five-year-olds actually solve these — and shows the number sentence afterwards. "Above the numbers" shows the sum with Pokémon standing above each number — nothing above the answer, so it can't be counted. Counting, Bead Counter and Number Line always stay visual.</div>
+    <div style="font-size:12px;margin:2px 0 10px">Addition can use story problems or pictures above the numbers. Subtraction always uses rows of numbers. Counting, Bead Counter and Number Line stay visual.</div>
     <div id="capRows"></div>
     <div class="caprow" style="margin-top:10px">
       <span>Encourage by name</span>
@@ -1846,6 +1848,8 @@ const screens = { home:'scr-home', games:'scr-games', trace:'scr-trace', quiz:'s
 let mode = 'home';
 function show(name){
   adventure.section(mode);
+  document.getElementById('scr-quiz').classList.toggle('sub-sheet',name==='quiz' && mode==='sub');
+  document.getElementById('subtractionStatus').textContent='';
   Object.values(screens).forEach(id => document.getElementById(id).classList.remove('on'));
   document.getElementById(screens[name]).classList.add('on');
   document.getElementById('backBtn').style.display = (name === 'home') ? 'none' : 'block';
@@ -1917,7 +1921,11 @@ document.querySelectorAll('.mode').forEach(btn => {
     else if (go === 'books'){ reading.openShelf(); }
     else if (go === 'letters'){ reading.openLetters(); }
     else if (go === 'gyms'){ mathPath.openGyms(); }
-    else { mode = go; show('quiz'); newQuestion(); }
+    else {
+      mode = go; show('quiz');
+      if(go==='sub' && !collectionReady)profileReady.then(()=>{if(mode==='sub')newQuestion();});
+      else newQuestion();
+    }
   });
 });
 
@@ -2280,14 +2288,9 @@ function savePending(m, obj){ pending[m] = obj; store.set('cubs_pending', JSON.s
 function clearPending(m){ delete pending[m]; store.set('cubs_pending', JSON.stringify(pending)); }
 let buildFrames = null;
 function buildFramesFor(monId, emoji){
-  if (mode === 'add'){
-    return buildFrames(q.ans, (cell, i) => {
-      cell.classList.add(i < q.a ? 'pa' : 'pb');
-      cell.appendChild(objSpan(monId, emoji, i < q.a ? 'grpA' : 'grpB', 0));
-    });
-  }
-  return buildFrames(q.a, (cell, i) => {
-    cell.appendChild(objSpan(monId, emoji, i >= q.a - q.b ? 'gone' : '', 0));
+  return buildFrames(q.ans, (cell, i) => {
+    cell.classList.add(i < q.a ? 'pa' : 'pb');
+    cell.appendChild(objSpan(monId, emoji, i < q.a ? 'grpA' : 'grpB', 0));
   });
 }
 const progress = { count: 0, add: 0, sub: 0, zap: 0, tower: 0, line: 0, abacus: 0, hide: 0 };
@@ -2552,7 +2555,7 @@ function fluent(m){
 /* Which shape the question takes. 'result' asks for the answer; the others
    hide one of the starting numbers, so he has to think about what the
    operation MEANS instead of counting a pile. */
-/* How much picture support adding / taking away gives:
+/* How much picture support addition gives:
    'ask'  - the number sentence leads; pictures only if he asks   (default)
    'auto' - the app decides (pictures -> hidden -> numbers)
    'none' - numbers only, no help button at all                  */
@@ -2562,20 +2565,19 @@ function fluent(m){
 let picMode = 'auto';
 
 function questionForm(m){
-  if (m !== 'add' && m !== 'sub' || picMode !== 'auto') return 'result';
+  if (m !== 'add' || picMode !== 'auto') return 'result';
   return adventure.plan(m).format;
 }
 
 /* Concrete -> Pictorial -> Abstract.
    0: pictures stay on screen (counting is fine, he is still building meaning)
    1: pictures show briefly, then hide — he must hold them in his head
-   2: no pictures at all, just the number sentence
-   Subtraction stories cover the whole before showing what leaves. */
+   2: no pictures at all, just the number sentence */
 function cpaStage(m){
-  if (m !== 'add' && m !== 'sub') return 0;
+  if (m !== 'add') return 0;
   if (picMode === 'story') return 3;
   if (picMode !== 'auto') return 2;
-  return ['pictures','covered pictures'].includes(adventure.plan(m).support) ? 3 : 2;
+  return adventure.plan(m).support === 'pictures' ? 3 : 2;
 }
 function baseMax(m){ return adventure.plan(m).range; }
 function levelMax(m){ return adventure.plan(m).range; }
@@ -2643,9 +2645,8 @@ function newQuestion(){
   q.form = 'result';
   q.stage = 0;
   q.usedHelp = false;
-  q.subScene = false; q.revealSub = null;
   clearTimeout(q.lookTimer);
-  clearTimeout(q.leaveTimer);
+  if (mode === 'sub') return subtractionRows.start();
   const pend = pending[mode];
   const plan = adventure.plan(mode);
   const echo = !pend && plan.review ? {mode, a:plan.review.a, b:plan.review.b} : null;
@@ -2718,37 +2719,6 @@ function newQuestion(){
     }));
     eq.innerHTML = q.a + ' + ' + q.b + ' = <span class="blank" id="blank">?</span>';
   }
-  else { // sub
-    if (echo){ q.a = echo.a; q.b = echo.b; }
-    else if (pend){ q.a = pend.a; q.b = pend.b; }
-    else { q.a = max >= 10 && Math.random() < 0.6 ? Math.floor(max / 2) + 1 + rnd(max - Math.floor(max / 2)) : 2 + rnd(max - 1); q.b = 1 + rnd(q.a - 1); }
-    q.ans = q.a - q.b;
-    qt.textContent = 'How many left?';
-    q.phrase = 'What is ' + NUM_WORDS[q.a] + ' take away ' + NUM_WORDS[q.b] + '?';
-    bub.appendChild(buildFrames(q.a, (cell, i) => {
-      cell.appendChild(objSpan(monId, emoji, i >= q.a - q.b ? 'goaway' : '', 0));
-    }));
-    // they hop away for real — nothing faded is left behind to count
-    clearTimeout(q.leaveTimer);
-    q.leaveTimer = setTimeout(() => {
-      if (!alive()) return;
-      const leaving = document.querySelectorAll('#bubbles .goaway');
-      if (!leaving.length) return;
-      say(NUM_WORDS[q.b] + ' hopped away!');
-      leaving.forEach((el, k) => {
-        setTimeout(() => {
-          el.classList.add('leaving');
-          blip(560 - k * 20, 0, .1);
-          setTimeout(() => {
-            const cell = el.parentElement;
-            el.remove();
-            if (cell) cell.classList.add('emptied');
-          }, 750);
-        }, k * 110);
-      });
-    }, 900);
-    eq.innerHTML = q.a + ' − ' + q.b + ' = <span class="blank" id="blank">?</span>';
-  }
   // flash-and-cover: past the basics, see it briefly, then hold it in your head
   q.covered = false;
   if (q.stage === 1){
@@ -2770,63 +2740,39 @@ function newQuestion(){
         cov.style.display = 'none';
         setTimeout(() => { if (q.covered) cov.style.display = 'flex'; }, 1200);
       });
-    }, P().look + (mode === 'sub' ? 3400 : 2600));
+    }, P().look + 2600);
   }
   // Guard: the three numbers must agree before anything is drawn. If they
   // don't (stale state, an old saved question, anything), rebuild them here.
-  if (mode === 'add' || mode === 'sub'){
-    const sane = (mode === 'add') ? (q.a + q.b === q.ans && q.a >= 1 && q.b >= 1)
-                                  : (q.a - q.b === q.ans && q.b >= 1 && q.ans >= 0);
-    if (!sane || !Number.isInteger(q.a) || !Number.isInteger(q.b) || !Number.isInteger(q.ans)){
-      clearPending(mode);
-      if (mode === 'add'){
-        q.ans = 2 + rnd(Math.max(1, max - 1));
-        q.a = 1 + rnd(Math.max(1, q.ans - 1));
-        q.b = q.ans - q.a;
-      } else {
-        q.a = 2 + rnd(Math.max(1, max - 1));
-        q.b = 1 + rnd(Math.max(1, q.a - 1));
-        q.ans = q.a - q.b;
-      }
-      q.phrase = (mode === 'add')
-        ? 'What is ' + NUM_WORDS[q.a] + ' plus ' + NUM_WORDS[q.b] + '?'
-        : 'What is ' + NUM_WORDS[q.a] + ' take away ' + NUM_WORDS[q.b] + '?';
-    }
+  if (mode === 'add' && !(Number.isInteger(q.a) && Number.isInteger(q.b) &&
+        q.a >= 1 && q.b >= 1 && q.a + q.b === q.ans)){
+    clearPending(mode);
+    q.ans = 2 + rnd(Math.max(1, max - 1));
+    q.a = 1 + rnd(q.ans - 1);
+    q.b = q.ans - q.a;
+    q.phrase = 'What is ' + NUM_WORDS[q.a] + ' plus ' + NUM_WORDS[q.b] + '?';
   }
   q.form = (q.isEcho || mode === 'count') ? 'result' : (pend ? (pend.f || 'result') : questionForm(mode));
-  // A missing part is first met with pictures above the known numbers (earned step before bare numbers).
-  q.annotate = picMode === 'above' || (q.form !== 'result' && (pend ? !!pend.an : picMode === 'auto' && ['pictures','covered pictures'].includes(plan.support)));
+  // Addition shows pictures above the known numbers before moving to bare numbers.
+  q.annotate = picMode === 'above' || (q.form !== 'result' && (pend ? !!pend.an : picMode === 'auto' && plan.support === 'pictures'));
   if (q.form !== 'result'){
     q.stage = 2;
-    const shown = (mode === 'add')
-      ? (q.form === 'missingB'
-          ? q.a + ' + <span class="blank" id="blank">?</span> = ' + q.ans
-          : '<span class="blank" id="blank">?</span> + ' + q.b + ' = ' + q.ans)
-      : (q.form === 'missingB'
-          ? q.a + ' − <span class="blank" id="blank">?</span> = ' + q.ans
-          : '<span class="blank" id="blank">?</span> − ' + q.b + ' = ' + q.ans);
-    q.showEq = shown;
+    q.showEq = q.form === 'missingB'
+      ? q.a + ' + <span class="blank" id="blank">?</span> = ' + q.ans
+      : '<span class="blank" id="blank">?</span> + ' + q.b + ' = ' + q.ans;
     q.target = (q.form === 'missingB') ? q.b : q.a;
-    q.phrase = (mode === 'add')
-      ? (q.form === 'missingB'
-          ? NUM_WORDS[q.a] + ' plus what makes ' + NUM_WORDS[q.ans] + '?'
-          : 'What plus ' + NUM_WORDS[q.b] + ' makes ' + NUM_WORDS[q.ans] + '?')
-      : (q.form === 'missingB'
-          ? NUM_WORDS[q.a] + ' take away what leaves ' + NUM_WORDS[q.ans] + '?'
-          : 'What take away ' + NUM_WORDS[q.b] + ' leaves ' + NUM_WORDS[q.ans] + '?');
-    document.getElementById('qtext').textContent =
-      (mode === 'add') ? 'Find the number' : 'Find the number';
+    q.phrase = q.form === 'missingB'
+      ? NUM_WORDS[q.a] + ' plus what makes ' + NUM_WORDS[q.ans] + '?'
+      : 'What plus ' + NUM_WORDS[q.b] + ' makes ' + NUM_WORDS[q.ans] + '?';
+    qt.textContent = 'Find the number';
   }
   if (q.isEcho){
     const qt2 = document.getElementById('qtext');
     qt2.textContent = 'Same one again — no pictures!';
-    q.phrase = (mode === 'add')
-      ? 'What is ' + NUM_WORDS[q.a] + ' plus ' + NUM_WORDS[q.b] + '?'
-      : 'What is ' + NUM_WORDS[q.a] + ' take away ' + NUM_WORDS[q.b] + '?';
+    q.phrase = 'What is ' + NUM_WORDS[q.a] + ' plus ' + NUM_WORDS[q.b] + '?';
   }
   // stage 3: a story problem — objects he can act on, no symbols yet
-  if (q.stage === 3 && (mode === 'add' || mode === 'sub')){
-    bub.innerHTML = ''; eq.innerHTML = '';
+  if (q.stage === 3 && mode === 'add'){
     const friend = FRIENDS[rnd(FRIENDS.length)];
     const ball = BALL_KINDS[rnd(BALL_KINDS.length)];
     const ballName = ball.replace('-', ' ') + (q.a === 1 ? '' : 's');
@@ -2836,60 +2782,33 @@ function newQuestion(){
     wrap.className = 'storywrap';
     const text = document.createElement('div');
     text.className = 'storyline sr-only';
-    if (mode === 'add'){
-      text.textContent = who + ' has ' + q.a + ' ' + ballName + '. ' +
-        friend.name + ' gives ' + q.b + ' more. How many now?';
-      q.phrase = who + ' has ' + NUM_WORDS[q.a] + ' ' + ballName + '. ' +
-        friend.name + ' gives ' + NUM_WORDS[q.b] + ' more. How many altogether?';
-    } else {
-      text.textContent = who + ' has ' + q.a + ' ' + ballName + '. ' +
-        who + ' gives ' + q.b + ' to ' + friend.name + '. How many are left?';
-      q.phrase = who + ' has ' + NUM_WORDS[q.a] + ' ' + ballName + '. ' +
-        who + ' gives ' + NUM_WORDS[q.b] + ' to ' + friend.name + '. How many are left?';
-    }
+    text.textContent = who + ' has ' + q.a + ' ' + ballName + '. ' +
+      friend.name + ' gives ' + q.b + ' more. How many altogether?';
+    q.phrase = who + ' has ' + NUM_WORDS[q.a] + ' ' + ballName + '. ' +
+      friend.name + ' gives ' + NUM_WORDS[q.b] + ' more. How many altogether?';
     wrap.appendChild(text);
     const scene = document.createElement('div');
     scene.className = 'storyscene';
-    const group = (n, cls) => {
+    const group = n => {
       const g = document.createElement('div');
-      g.className = 'storygroup' + (cls ? ' ' + cls : '');
+      g.className = 'storygroup';
       g.style.gridTemplateColumns = 'repeat(' + Math.min(5, Math.max(1, n)) + ', 1fr)';
       for (let i = 0; i < n; i++){
         const im = document.createElement('img');
-        im.className = 'ballimg' + (cls === 'give' ? ' goaway' : '');
+        im.className = 'ballimg';
         im.src = ballImg(ball); im.alt = '';
         g.appendChild(im);
       }
       return g;
     };
-    if (mode === 'add'){
-      scene.appendChild(group(q.a));
-      const plus = document.createElement('div'); plus.className = 'opsign'; plus.textContent = '+';
-      scene.appendChild(plus);
-      const fr = document.createElement('div');
-      fr.className = 'storyperson';
-      fr.innerHTML = friend.svg + friend.name;
-      scene.appendChild(fr);
-      scene.appendChild(group(q.b));
-    } else {
-      scene.appendChild(group(q.a - q.b));
-      scene.appendChild(group(q.b, 'give'));
-      const fr = document.createElement('div');
-      fr.className = 'storyperson';
-      fr.innerHTML = friend.svg + friend.name;
-      scene.appendChild(fr);
-      // the given-away ones visibly leave
-      clearTimeout(q.leaveTimer);
-      q.leaveTimer = setTimeout(() => {
-        document.querySelectorAll('#bubbles .goaway').forEach((el, k) => {
-          setTimeout(() => {
-            el.classList.add('leaving');
-            blip(540 - k * 18, 0, .1);
-            setTimeout(() => el.remove(), 800);
-          }, k * 120);
-        });
-      }, 1600);
-    }
+    scene.appendChild(group(q.a));
+    const plus = document.createElement('div'); plus.className = 'opsign'; plus.textContent = '+';
+    scene.appendChild(plus);
+    const fr = document.createElement('div');
+    fr.className = 'storyperson';
+    fr.innerHTML = friend.svg + friend.name;
+    scene.appendChild(fr);
+    scene.appendChild(group(q.b));
     wrap.appendChild(scene);
     bub.appendChild(wrap);
   }
@@ -2899,7 +2818,7 @@ function newQuestion(){
     const box = document.createElement('div');
     box.className = 'absq';
     // which value sits in each slot, and which one is the unknown
-    const opSign = (mode === 'add') ? '+' : '−';
+    const opSign = '+';
     const slots = (q.form === 'missingA') ? [null, q.b, q.ans]
                 : (q.form === 'missingB') ? [q.a, null, q.ans]
                 :                           [q.a, q.b, null];
@@ -2953,9 +2872,7 @@ function newQuestion(){
       row.appendChild(addTerm(slots[2], slots[2] === null));
       box.appendChild(row);
     } else {
-      box.innerHTML = q.showEq || ((mode === 'add')
-        ? q.a + ' + ' + q.b + ' = <span class="blank" id="blank">?</span>'
-        : q.a + ' − ' + q.b + ' = <span class="blank" id="blank">?</span>');
+      box.innerHTML = q.showEq || (q.a + ' + ' + q.b + ' = <span class="blank" id="blank">?</span>');
     }
     bub.appendChild(box);
     eq.innerHTML = '';
@@ -2974,8 +2891,7 @@ function newQuestion(){
       bub.appendChild(help);
     }
   }
-  if (mode === 'sub' && q.stage === 3) buildSubtractionStory(monId, alive);
-  const ref = adventure.begin({section:mode,skill:mode,a:q.a,b:q.b,expected:q.form==='missingA'?q.a:q.form==='missingB'?q.b:q.ans,range:max,format:q.form,support:q.subScene?'covered pictures':q.stage===3?'pictures':q.stage===2?(q.annotate?'pictures':'numbers'):'pictures'}, pend?.learning);
+  const ref = adventure.begin({section:mode,skill:mode,a:q.a,b:q.b,expected:q.form==='missingA'?q.a:q.form==='missingB'?q.b:q.ans,range:max,format:q.form,support:q.stage===3?'pictures':q.stage===2?(q.annotate?'pictures':'numbers'):'pictures'}, pend?.learning);
   if (pend && !pend.learning) adventure.help('resumed legacy question');
   savePending(mode, {a:q.a,b:q.b,n:q.ans,e:emoji,m:monId,x:max,s:q.stage,t:q.tries,f:q.form,an:q.annotate,help:q.usedHelp,learning:ref});
   say(q.phrase);
@@ -2983,11 +2899,7 @@ function newQuestion(){
   // patience beat: look at the picture before the buttons wake up
   const lookMs = P().look;
   const sp = document.getElementById('quizSpeech');
-  if (q.subScene){
-    padLocked = true;
-    document.getElementById('pad').classList.add('locked');
-    sp.textContent = '';
-  } else if (lookMs > 0){
+  if (lookMs > 0){
     padLocked = true;
     document.getElementById('pad').classList.add('locked');
     sp.textContent = '👀 Look carefully...';
@@ -3004,66 +2916,13 @@ function newQuestion(){
     q.asked = Date.now();
   }
 }
-// The whole is covered BEFORE anything leaves; the remainder is never on view
-// until a response or an explicitly recorded request for help.
-function buildSubtractionStory(monId, alive){
-  clearTimeout(q.leaveTimer);
-  q.subScene = true;
-  const bub = document.getElementById('bubbles');
-  bub.innerHTML = '';
-  const scene = document.createElement('div'); scene.className = 'subtraction-story';
-  const whole = document.createElement('div'); whole.className = 'subtraction-whole';
-  const pile = n => {
-    const g = document.createElement('div'); g.className = 'subtraction-pile';
-    for(let i=0;i<n;i++) g.appendChild(objSpan(monId,'','',64));
-    return g;
-  };
-  whole.appendChild(pile(q.a)); scene.appendChild(whole);
-  const away = document.createElement('div'); away.className = 'subtraction-away';
-  scene.appendChild(away);
-  const action = document.createElement('button'); action.className = 'btn subtraction-action';
-  action.innerHTML = PokeVisuals.icon('play'); action.setAttribute('aria-label','Cover the Pokémon and take some away');
-  scene.appendChild(action); bub.appendChild(scene);
-  document.getElementById('qtext').textContent = String(q.a);
-  q.phrase = 'Here are '+NUM_WORDS[q.a]+' Pokémon. Tap play to cover them and take some away.';
-  q.revealSub = () => {
-    whole.replaceChildren(pile(q.ans));
-    if(q.ans===0) whole.textContent='0';
-    action.remove();
-  };
-  action.addEventListener('click',()=>{
-    if(!alive() || adventure.isPaused()) return;
-    if(action.dataset.phase==='help'){ revealSubtractionHelp(); return; }
-    const cover = document.createElement('div'); cover.className = 'subtraction-cover';
-    cover.textContent = '?'; cover.setAttribute('aria-label','Pokémon remaining are hidden');
-    whole.replaceChildren(cover);
-    const arrow = document.createElement('span'); arrow.textContent='→'; arrow.setAttribute('aria-hidden','true');
-    away.appendChild(arrow); away.appendChild(pile(q.b));
-    document.getElementById('qtext').textContent='How many left?';
-    document.getElementById('eqline').innerHTML=q.a+' − '+q.b+' = <span class="blank" id="blank">?</span>';
-    q.phrase='We started with '+NUM_WORDS[q.a]+'. '+NUM_WORDS[q.b]+' came out. How many are still hiding?';
-    say(q.phrase,true);
-    action.dataset.phase='help'; action.textContent='👀'; action.setAttribute('aria-label','Show me the remaining Pokémon');
-    padLocked=false; document.getElementById('pad').classList.remove('locked'); q.asked=Date.now();
-  });
-}
-function revealSubtractionHelp(){
-  q.usedHelp=true; adventure.help('reveal subtraction');
-  if(pending[mode]) savePending(mode,{...pending[mode],help:true});
-  if(q.revealSub) q.revealSub();
-  const back=Array.from({length:q.b},(_,i)=>NUM_WORDS[q.a-i-1]).join(', ');
-  say('Start at '+NUM_WORDS[q.a]+'. Count back '+NUM_WORDS[q.b]+': '+back+'. '+NUM_WORDS[q.ans]+' left.',true);
-}
-
 function showFramesForQuestion(monId, emoji){
   const bub = document.getElementById('bubbles');
   const abs = bub.querySelector('.absq');
   if (abs) abs.remove();
   const frames = buildFramesFor(monId, emoji);
   bub.insertBefore(frames, bub.firstChild);
-  document.getElementById('eqline').innerHTML = (mode === 'add')
-    ? q.a + ' + ' + q.b + ' = <span class="blank" id="blank">?</span>'
-    : q.a + ' − ' + q.b + ' = <span class="blank" id="blank">?</span>';
+  document.getElementById('eqline').innerHTML = q.a + ' + ' + q.b + ' = <span class="blank" id="blank">?</span>';
 }
 function uncover(){
   q.covered = false;
@@ -3074,6 +2933,7 @@ function uncover(){
 
 function buildPad(){
   const pad = document.getElementById('pad');
+  pad.classList.remove('sub-entry');
   pad.innerHTML = '';
   const lo = (mode === 'count') ? 1 : 0;
   // Derive from THIS question's range AND its actual answer, so the right
@@ -3098,7 +2958,6 @@ function answer(n, btn){
   if (n === want){
     padLocked = true;
     uncover();
-    if (q.revealSub) q.revealSub();
     btn.classList.add('right');
     const blank = document.getElementById('blank');
     if (blank) blank.textContent = n;
@@ -3110,20 +2969,17 @@ function answer(n, btn){
     checkBadges();
     sndGood(); burst(btn, independent ? 10 : 8);
     addStar(independent ? 2 : 1);   // accuracy is the fast path to catches
-    if (q.stage === 3 && !q.subScene && (mode === 'add' || mode === 'sub')){
+    if (q.stage === 3 && mode === 'add'){
       const rev = document.createElement('div');
       rev.className = 'eqreveal';
-      rev.textContent = (mode === 'add')
-        ? q.a + ' + ' + q.b + ' = ' + q.ans
-        : q.a + ' − ' + q.b + ' = ' + q.ans;
+      rev.textContent = q.a + ' + ' + q.b + ' = ' + q.ans;
       document.getElementById('bubbles').appendChild(rev);
     }
     const fact = mode === 'add' ? NUM_WORDS[q.a] + ' plus ' + NUM_WORDS[q.b] + ' equals ' + NUM_WORDS[q.ans] + '!'
-               : mode === 'sub' ? NUM_WORDS[q.a] + ' take away ' + NUM_WORDS[q.b] + ' equals ' + NUM_WORDS[q.ans] + '!'
                : NUM_WORDS[q.ans] + '!';
     q.form = 'result';
     if (q.usedHelp && q.tries === 0) q.tries = 1;      // helped: single star, not double
-    if (picMode !== 'story' && (mode === 'add' || mode === 'sub') && q.stage < 2 && !q.isEcho){
+    if (picMode !== 'story' && mode === 'add' && q.stage < 2 && !q.isEcho){
       echoNext = { mode: mode, a: q.a, b: q.b };     // ask it again without pictures
     }
     const praise = praiseLine(independent);
@@ -3142,15 +2998,12 @@ function answer(n, btn){
     setTimeout(() => { btn.classList.remove('wrong'); btn.disabled = true; }, 500);   // guessing burns options
     const lost = loseStar();
     bumpStreak(false);
-    if (mode === 'add' || mode === 'sub') sayWrong();
+    if (mode === 'add') sayWrong();
     // A brief feedback beat before guided correction.
     const lockMs = 900;
     padLocked = true;
     const pad = document.getElementById('pad');
     pad.classList.add('locked');
-    if (q.subScene){
-      revealSubtractionHelp();
-    }
     if (q.tries === 1){
       if (q.covered) uncover();
       document.getElementById('quizSpeech').textContent =
@@ -3177,22 +3030,20 @@ function countHint(){
   padLocked=true;
   const sp=document.getElementById('quizSpeech');
   const bub=document.getElementById('bubbles');
-  if(q.form === 'missingB' && (mode==='add' || mode==='sub')){
+  if(q.form === 'missingB' && mode==='add'){
     // Worked example: start from what we know and count the missing part one at a time.
     const old=bub.querySelector('.guided-frames');if(old)old.remove();
     const holder=document.createElement('div');holder.className='guided-frames';
-    const p=pending[mode], whole=mode==='add'?q.ans:q.a, known=mode==='add'?q.a:q.ans, part=q.b;
+    const p=pending[mode], whole=q.ans, known=q.a, part=q.b;
     holder.appendChild(buildFrames(whole,(cell,i)=>{const o=objSpan(p?.m || 25,'⭐',i<known?'grpA':'grpB',0);if(i>=known)o.classList.add('missing-part');cell.appendChild(o);}));
     bub.appendChild(holder);
     const extra=[...holder.querySelectorAll('.missing-part')];
-    const lead=mode==='add'
-      ? 'Start with '+NUM_WORDS[q.a]+'. Count on until we have '+NUM_WORDS[q.ans]+'.'
-      : 'Start with '+NUM_WORDS[q.a]+'. Take some away until '+NUM_WORDS[q.ans]+(q.ans===1?' is':' are')+' left.';
+    const lead='Start with '+NUM_WORDS[q.a]+'. Count on until we have '+NUM_WORDS[q.ans]+'.';
     sp.textContent=lead;say(lead,true);
     const t0=2600;
-    extra.forEach((o,i)=>setTimeout(()=>{if(!alive())return;o.classList.add('hintpop','counted');if(mode==='sub')o.classList.add('taken');sp.textContent=String(i+1);speakNumber(i+1);},t0+i*700));
+    extra.forEach((o,i)=>setTimeout(()=>{if(!alive())return;o.classList.add('hintpop','counted');sp.textContent=String(i+1);speakNumber(i+1);},t0+i*700));
     setTimeout(()=>{if(!alive())return;padLocked=false;document.getElementById('pad').classList.remove('locked');
-      const end=mode==='add'?'That is '+NUM_WORDS[part]+' more. Tap '+NUM_WORDS[part]+'.':'We took away '+NUM_WORDS[part]+'. Tap '+NUM_WORDS[part]+'.';
+      const end='That is '+NUM_WORDS[part]+' more. Tap '+NUM_WORDS[part]+'.';
       sp.textContent=end;say(end);},t0+extra.length*700+300);
     return;
   }
@@ -3204,7 +3055,7 @@ function countHint(){
   const old=bub.querySelector('.guided-frames');if(old)old.remove();
   const holder=document.createElement('div');holder.className='guided-frames';
   const p=pending[mode];
-  const count=mode==='count'?q.ans:mode==='add'?q.a+q.b:q.a-q.b;
+  const count=q.ans;
   holder.appendChild(buildFrames(count,(cell,i)=>cell.appendChild(objSpan(p?.m || 25,'⭐',mode==='add'?(i<q.a?'grpA':'grpB'):'',0))));
   bub.appendChild(holder);
   const objs=[...holder.querySelectorAll('.obj')];
@@ -4531,7 +4382,7 @@ document.addEventListener('visibilitychange', () => {
       const good = f.filter(x => x.first).length;
       return label + ': ' + good + '/' + Math.max(f.length, 1) + (fluent(m) ? ' ✓ fluent' : '');
     });
-    note.textContent = 'Automatic difficulty uses independent accuracy and later-day checks. Number settings are ceilings. Choose Auto pictures to enable the full adaptive sequence.';
+    note.textContent = 'Automatic difficulty uses independent accuracy and later-day checks. Number settings are ceilings. Choose Auto pictures for adaptive addition.';
   }
   document.getElementById('syGen').addEventListener('click', () => {
     const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -4643,6 +4494,7 @@ const reading=createReading();
 const mathPath=createMathPath();
 const fox=createFox();
 const focusTraining=createFocus();
+const subtractionRows=createSubtractionRows();
 const collection=PokeCollection.create({
   state:collectionState, catalog:PokeCatalog, name:monName, art:imgArt, small:imgSmall,
   tap:sndTap, speak:text=>say(text,true),
@@ -4657,7 +4509,7 @@ document.getElementById('foxBtn').addEventListener('click', () => { audio(); snd
 PokeVisuals.init();
 PokeVisuals.screen('home', 'home');
 buildNumRow();
-loadStars().then(() => { reading.importLegacy(); fox.updateHomeBadge(); });
+const profileReady=loadStars().then(() => { reading.importLegacy(); fox.updateHomeBadge(); });
 window.addEventListener('resize', () => {
   if (mode === 'trace'){ sizeCanvas(); drawTrace(); }
   if (mode === 'line'){ lnSize(); }

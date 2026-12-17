@@ -59,10 +59,12 @@ test('guided Play prioritizes subtraction in every practice cycle',()=>{
     assert.equal(cycle.filter(x=>x==='add').length,1);assert.equal(cycle.filter(x=>x==='count').length,1);
   }
 });
-test('counting a visible remainder cannot promote the new covered subtraction step',()=>{
+test('neither visible nor covered pictures can earn a number-only subtraction step',()=>{
   const qs=Array.from({length:6},(_,i)=>record(i,'2026-09-17',{section:'sub',skill:'sub',a:5,b:1+i%4,expected:4-i%4}));
   assert.equal(C.planFor('sub','sub',sessions(qs)).level,0);
   qs.forEach(q=>q.support='covered pictures');
+  assert.equal(C.planFor('sub','sub',sessions(qs)).level,0);
+  qs.forEach(q=>q.support='numbers');
   assert.equal(C.planFor('sub','sub',sessions(qs)).level,1);
   qs[5].helped=true;
   assert.equal(C.planFor('sub','sub',sessions(qs)).level,0);
@@ -78,7 +80,7 @@ test('each step changes one thing, and a missing part is met with pictures befor
   assert.deepEqual([S[m].range,S[m].support],[5,'pictures']);
   assert.ok(S.findIndex(s=>s.id==='m10-num')>S.findIndex(s=>s.id==='m10-pic'));
   assert.ok(S.findIndex(s=>s.id==='r10-num')>S.findIndex(s=>s.id==='r10-pic'),'pictures come back when the numbers grow');
-  assert.equal(C.stagesFor('sub')[0].support,'covered pictures');assert.equal(C.stagesFor('sub')[4].support,'pictures');
+  assert.deepEqual(C.stagesFor('sub').map(s=>s.id),['r5-num','r10-num','r20-num']);
 });
 test('old history is replayed by what was asked, not by its old level number',()=>{
   const S=C.ARITHMETIC,by=id=>S.find(s=>s.id===id);
@@ -102,11 +104,36 @@ test('from 10 upward a step cannot be earned on tiny facts alone',()=>{
   assert.equal(C.planFor('add','add',sessions([...base,...facts(by('r10-pic'),SMALL),...facts(by('r10-pic'),SMALL)])).id,'r10-pic');
   assert.equal(C.planFor('add','add',sessions([...base,...facts(by('r10-pic'),[...SMALL.slice(0,4),[4,3],[5,4]])])).id,'r10-num');
 });
-test('take-away keeps covered pictures as its own evidence and steps down after repeated difficulty',()=>{
-  const S=C.stagesFor('sub'),by=id=>S.find(s=>s.id===id);
+test('subtraction steps down in range rather than showing objects; the maths path tracks both ladders',()=>{
+  const M=require('../math-path-core.js'), S=C.stagesFor('sub');
   const sub=p=>p.map(([a,b,ok=true])=>[a,b,ok,'sub']);
-  const up=[...facts(by('r5-pic'),sub([[2,1],[3,1],[4,2],[5,3],[5,1],[4,1]]))];
-  assert.equal(C.planFor('sub','sub',sessions(up)).id,'r5-num');
-  const hard=facts(by('r5-num'),sub([[5,4,false],[2,1,false],[3,2,false],[5,4],[3,2]]),{});
-  assert.equal(C.planFor('sub','sub',sessions([...up,...hard])).id,'r5-pic');
+  const up=facts(S[0],sub([[2,1],[3,1],[4,2],[5,3],[5,1],[4,1]]));
+  assert.equal(C.planFor('sub','sub',sessions(up)).id,'r10-num');
+  const hard=facts(S[1],sub([[8,4,false],[6,1,false],[7,2,false],[5,4],[3,2]]));
+  assert.equal(C.planFor('sub','sub',sessions([...up,...hard])).id,'r5-num');
+  const add=C.stagesFor('add').slice(0,4).flatMap(s=>facts(s,s.range===5?SMALL:BIG));
+  assert.equal(M.delegatedStatus('addsub10',sessions(add)).secure,false);
+  assert.equal(M.delegatedStatus('addsub10',sessions([...add,...up])).secure,true);
+  const large=facts(S[1],sub([[9,2],[6,1],[7,4],[8,6],[10,4],[9,9]]));
+  assert.equal(C.planFor('sub','sub',sessions([...up,...large])).id,'r20-num');
+  assert.equal(M.delegatedStatus('addsub10',sessions([...add,...up,...large])).mastered,true);
+});
+test('short subtraction sheets mix facts, stay in range and space missed facts',()=>{
+  for(const range of [5,10,20]){
+    let recentFacts=[];
+    for(let i=0;i<50;i++){
+      const page=C.subtractionRows({range,recentFacts});
+      assert.equal(new Set(page.map(f=>f.a+'-'+f.b)).size,4);
+      assert.ok(page.every(f=>f.a<=range && f.b>0 && f.a>=f.b));
+      assert.ok(page.every(f=>!recentFacts.some(r=>f.a===r.a && f.b===r.b)));
+      if(range>5)assert.ok(page.filter(f=>f.a>range/2).length>=2);
+      recentFacts=page;
+    }
+  }
+  const stage=C.stagesFor('sub')[0], day=C.dayKey(Date.now());
+  const missed=facts(stage,[[4,4,false,'sub'],[3,1,true,'sub'],[5,3,true,'sub'],[4,4,true,'sub']],{day});
+  const plan=n=>C.planFor('sub','sub',sessions(missed.slice(0,n)));
+  assert.equal(plan(2).review,null);
+  assert.deepEqual(C.subtractionRows(plan(3))[0],{a:4,b:4});
+  assert.equal(plan(4).review,null);
 });

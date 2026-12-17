@@ -7,7 +7,7 @@
   const ZONE = 'America/Chicago';
   const IDLE_MS = 60000;
   const LABELS = {foundation:'Number foundations',count:'Counting', add:'Adding', sub:'Taking away', zap:'Wild Catch', hide:'Hide and Seek', abacus:'Bead Counter', line:'Number Line', trace:'Number writing', tower:'Number Race', read:'Reading', path:'Maths path'};
-  /* Adding and taking away climb in small earned steps. Each step changes ONE thing:
+  /* Addition climbs in small earned steps. Each step changes ONE thing:
      the size of the numbers, the picture support, or what is unknown.
      Pictures come back whenever the numbers get bigger or the question changes shape,
      and a missing part is met with pictures within 5 before it is asked with bare numbers. */
@@ -23,12 +23,14 @@
     {id:'m20-num',    range:20, support:'numbers',  format:'missingB', label:'missing part within 20 with numbers'}
   ];
   const PICTORIAL = ['pictures','covered pictures'];
-  const stagesFor = section => section==='sub' ? ARITHMETIC.map(st=>st.format==='result'&&st.support==='pictures'?{...st,support:'covered pictures'}:st) : ARITHMETIC;
+  // Only independently solving a numeral equation establishes subtraction fluency.
+  // Historical picture questions stay in the journal but cannot move this ladder.
+  const SUBTRACTION = ARITHMETIC.filter(st=>st.format==='result' && st.support==='numbers');
+  const stagesFor = section => section==='sub' ? SUBTRACTION : ARITHMETIC;
   const stageIndex = (section, id) => stagesFor(section).findIndex(st=>st.id===id);
   /* Evidence for a step: the same numbers and question shape, with the same support or with LESS
      (an unaided answer with bare numbers also shows he can do it with pictures).
-     A different kind of picture is different evidence: counting a visible remainder does not
-     earn the covered take-away step. */
+     Picture questions never stand in for number work. */
   const fitsStage = (q, st) => q.range===st.range && q.format===st.format &&
     (q.support===st.support || (PICTORIAL.includes(st.support) && q.support==='numbers'));
   /* A step is earned on facts that belong to it: from 10 upward at least two of the successes
@@ -85,20 +87,54 @@
     }
     const last=qs.at(-1);
     // Revisit a difficult fact after at least two intervening questions (or the next day).
-    const review=qs.slice(-30).reverse().find(q=> !independent(q) && q.range===stages[level].range && q.format===stages[level].format &&
+    const review=qs.slice(-30).reverse().find(q=> !independent(q) &&
+      (section==='sub' ? q.support==='numbers' && q.a<=stages[level].range : q.range===stages[level].range) && q.format===stages[level].format &&
       (qs.indexOf(q)<qs.length-2 || q.day<dayKey(Date.now())) &&
       !qs.some(x=>x.startedAt>q.startedAt && factKey(x)===factKey(q) && independent(x)));
     return {...stages[level], level, steps:stages.length, next:stages[level+1]||null, samples:window.length, successes:window.filter(independent).length,
       recentAnswers:qs.slice(-3).map(q=>q.expected),
+      ...(section==='sub' ? {recentFacts:qs.slice(-4).map(({a,b})=>({a,b}))} : {}),
       changes, review:review ? {a:review.a,b:review.b,expected:review.expected} : null,
       needsSupport:!!last && !independent(last)};
+  }
+  // Four distinct subtraction facts. Keep a due fact away from the
+  // answer on its previous sheet; vary both the amounts taken and the results.
+  function subtractionRows(plan, first=null, random=Math.random) {
+    const range=plan.range, rows=[], pool=[];
+    if(![5,10,20].includes(range))throw new RangeError("Invalid subtraction range");
+    const same=(x,y)=>x.a===y.a && x.b===y.b;
+    const preferred=first || plan.review;
+    if (preferred && Number.isInteger(preferred.a) && Number.isInteger(preferred.b) &&
+        preferred.a<=range && preferred.b>=1 && preferred.b<=preferred.a)
+      rows.push({a:preferred.a,b:preferred.b});
+    for (let a=2;a<=range;a++)
+      for (let b=1;b<=a;b++) pool.push({a,b});
+    // At most one zero fact; normally use a non-zero difference.
+    const includeZero=random()<0.25;
+    while(rows.length<4) {
+      const last=rows.at(-1), prev=last || plan.recentFacts?.at(-1);
+      let choices=pool.filter(f=>!rows.some(r=>same(r,f)) &&
+        (f.a!==f.b || (includeZero && rows.length>0 && !rows.some(r=>r.a===r.b))));
+      const prefer=predicate=>{ const better=choices.filter(predicate); if(better.length)choices=better; };
+      prefer(f=>!(plan.recentFacts||[]).some(r=>same(r,f)));
+      if (range>=10 && rows.filter(r=>r.a>range/2).length<2) prefer(f=>f.a>range/2);
+      if (prev) {
+        prefer(f=>f.a-f.b!==prev.a-prev.b);
+        prefer(f=>f.b!==prev.b);
+        prefer(f=>f.a!==prev.a);
+      }
+      if(rows.length>=2 && new Set(rows.map(r=>r.a-r.b)).size<3)
+        prefer(f=>!rows.some(r=>r.a-r.b===f.a-f.b));
+      rows.push(choices[Math.floor(random()*choices.length)]);
+    }
+    return rows;
   }
   class Tracker {
     constructor({now=()=>Date.now(), id=()=>Math.random().toString(36).slice(2), sessions={}, onChange=()=>{}}={}) {
       this.now=now; this.id=id; this.sessions=sessions; this.onChange=onChange;
       this.sessionId=String(now())+'_'+id(); this.current=null; this.visible=true; this.blocked=false;
       this.section='home'; this.lastTick=now(); this.lastInteraction=now(); this.idle=false;
-      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:113};
+      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:114};
     }
     changed(sid=this.sessionId) { const s=this.sessions[sid]; s.rev++; s.updatedAt=this.now(); this.onChange(sid); }
     tick() {
@@ -141,7 +177,7 @@
       if(this.lastPracticeAt && this.now()-this.lastPracticeAt>300000){
         const deviceId=this.sessions[this.sessionId].deviceId;
         this.sessionId=String(this.now())+'_'+this.id();
-        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:113};
+        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:114};
         this.lastPracticeAt=this.now();
       }
       if (ref && this.sessions[ref.sid]?.questions?.[ref.qid] && !this.sessions[ref.sid].questions[ref.qid].completedAt) this.current=ref;
@@ -229,5 +265,5 @@
       offline:weak?.skill==='sub' ? 'Use five toys: hide some and ask how many are hidden.' : 'Use five toys: make two groups and ask how many altogether.'
     };
   }
-  return {ARITHMETIC,stagesFor,stageIndex,fitsStage,missionSection,ZONE,IDLE_MS,LABELS,dayKey,shiftDay,median,Tracker,planFor,summarize,comparisons,guidance,allQuestions,independent,factKey,groupKey};
+  return {ARITHMETIC,subtractionRows,stagesFor,stageIndex,fitsStage,missionSection,ZONE,IDLE_MS,LABELS,dayKey,shiftDay,median,Tracker,planFor,summarize,comparisons,guidance,allQuestions,independent,factKey,groupKey};
 });

@@ -37,8 +37,54 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
   assert($('qtext').textContent.trim(),'original lesson prompt is rendered');
   const expected=w.eval('adventure.tracker.question().expected');
   assert([...d.querySelectorAll('#pad button')].some(b=>Number(b.textContent)===expected),'original answer pad includes the answer');
+  if(go==='sub'){
+    const rows=()=>[...d.querySelectorAll('#bubbles .sub-row')];
+    const tap=n=>click([...d.querySelectorAll('#pad button')].find(b=>b.textContent===String(n)));
+    const a=w.eval('q.a'),b=w.eval('q.b');
+    assert.equal(rows().length,4);assert.equal(rows()[0].textContent,a+'−'+b+'=?');
+    const id=w.eval('adventure.tracker.question().id');
+    const wrong=expected===0 ? 1 : 0;
+    tap(wrong);
+    assert.equal($('quizSpeech').textContent,b+' + ? = '+a);
+    assert(!$('bubbles').querySelector('img,.obj,.tenframe,button'));
+    click($('backBtn'));click(button);
+    assert.equal(w.eval('adventure.tracker.question().id'),id);
+    assert.equal($('quizSpeech').textContent,b+' + ? = '+a);
+    tap(wrong);
+    assert.equal($('quizSpeech').textContent,b+' + '+expected+' = '+a);
+    assert(!$('bubbles').querySelector('img,.obj,.tenframe,button'));
+    await until(()=>!$('pad').classList.contains('locked'),'retry');
+    const task=w.eval('adventure.tracker.question()');
+    tap(expected);
+    assert.equal(C.independent(task),false);assert.equal(task.helped,true);
+    await until(()=>w.eval('adventure.tracker.question()')?.kind==='subtractionRow','row two');
+    assert.equal(rows()[0].lastChild.textContent,String(expected));
+    assert.equal(rows()[1].getAttribute('aria-current'),'step');
+    const next=w.eval('adventure.tracker.question()');
+    tap(next.expected);assert(C.independent(next));
+  }
   click($('backBtn'));assert.equal(w.eval('mode'),'home');
  }
+ // An unfinished sheet with a two-digit answer also covers zero, editing,
+ // keyboard input, accidental double submits and the break between rounds.
+ w.eval("savePending('sub',{a:20,b:7,n:13,x:20,index:0,rows:[{a:20,b:7},{a:10,b:10},{a:15,b:6},{a:12,b:4}]})");
+ click($('homeSubBtn'));
+ const press=key=>d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true}));
+ const keypad=label=>click($('pad').querySelector('[aria-label="'+label+'"]'));
+ keypad('1');keypad('2');keypad('Erase a digit');keypad('3');
+ assert.equal(w.eval('adventure.tracker.question().responses.length'),0);
+ keypad('Check answer');keypad('Check answer');
+ await until(()=>w.eval('adventure.tracker.question()')?.expected===0,'zero row');
+ assert.equal(d.querySelectorAll('.sub-row.solved').length,1);
+ for(const n of [0,9,8]){
+   assert.equal(w.eval('adventure.tracker.question().expected'),n);
+   press(String(n));press('Enter');
+   if(n!==8)await until(()=>w.eval('adventure.tracker.question()'),'new row after keypress');
+ }
+ assert.equal(d.querySelectorAll('.sub-row.solved').length,4);
+ await until(()=>!$('focusBreak').hidden && w.eval('adventure.tracker.question()'),'next sheet prepared behind the break');
+ press('1');assert.equal(w.eval('adventure.tracker.question().responses.length'),0);
+ click($('focusDone'));assert.equal(w.eval('mode'),'home');
  click($('homeMathWriteBtn'));assert.equal(w.eval('mode'),'trace');assert($('traceCanvas'));click($('backBtn'));
  click($('homeMathPathBtn'));assert.equal(w.eval('mode'),'path');assert(d.querySelector('.mp-gyms'));click($('backBtn'));
  click($('gamesBtn'));click($('gamesNext'));click($('backBtn'));

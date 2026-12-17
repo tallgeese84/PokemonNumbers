@@ -1,3 +1,9 @@
+## v114 · Subtraction in rows
+
+- Open **Math learning → Subtraction** or **Games → Take** for four equations at a time. Answer the highlighted row on the keypad or keyboard. For the range up to 20, use ✓ or Enter to check the answer.
+- A miss turns the fact around: for 5 − 2, the hint is 2 + ? = 5. A second miss shows the completed addition. Help is recorded, and a missed fact can return on a later sheet.
+- The ranges are 5, 10 and 20. Only number work counts toward these steps. Picture exercises remain in the journal. Returning to a sheet restores the current row and earlier attempts.
+
 ## v113 · The fish is in his mouth
 
 - **The caught fish now sits in the shark's mouth.** Before, it was held at a guessed spot that turned out to be under the great white's chin, not in his jaws. Each animal's mouth was measured on the model itself (great white: under the snout, about 81% of the way to the nose; hammerhead and orca: about 85%, lower down), and the fish follows a few points of skin around the mouth, so it stays in his jaws while his head jerks and shakes.
