@@ -28,7 +28,7 @@ test('the playable paths cover both alphabets, all sounds, legal number rows and
   assert.equal(new Set(s.cards.map(c=>c.key)).size,s.cards.length,s.id);
   for(const c of s.cards){
    for(const part of [...c.parts||[],...c.modelParts||[]])for(const key of P.clipKeys(part))assert(P.clips.includes(key),key);
-   if(!c.adult)assert(c.options.includes(c.answer),c.face);
+   if(!c.adult)assert((c.tiles||[c.answer]).every(x=>c.options.includes(x)),c.face);
    if(c.equation){
     const [a,op,b,equals,total]=c.face.replace('?',c.answer).split(' ');
     assert.equal(equals,'=');
@@ -51,7 +51,10 @@ test('complete both paths using real rounds, without granting a second day by re
      while(!skill.waiting&&!skill.clear){
       const round=G.round(skill);
       assert(round.cards.length>0&&round.cards.length<=4,skill.id);
-      for(const c of round.cards)l.mark(skill.id,skill.cards.indexOf(c));
+      for(const c of round.cards){
+       assert(!c.adult,'cannot require an observer: '+skill.id);
+       l.mark(skill.id,skill.cards.indexOf(c));
+      }
       skill=l.get().skills[item.id];
       assert(++guard<=10,item.id);
      }
@@ -126,12 +129,12 @@ test('daily plan splits active work across midnight and does not count passive t
 });
 
 test('daily clock counts each subject once and never lets extra practice replace the other',()=>{
- const state=G.status(),next=()=>G.todayPlan(state,{complete:true}),min=60000;
+ const state=G.status(),next=()=>G.todayPlan(state),min=60000;
  const reading={complete:false,stage:{label:'Writing'}};
  const first=G.todayPlan(state,reading);
- assert.equal(first.kind,'together');assert.equal(first.title,'Writing');
+ assert.equal(first.kind,'skill');assert.equal(first.skill.id,'solo_names1');
  assert.equal(first.remaining,30*min);
- assert.equal(next().skill.bucket,'maths');
+ state.time.sounds=1000;assert.equal(next().skill.bucket,'maths');
  state.time={sounds:8*min,words:0,reading:0,writing:0,maths:4*min};
  assert.equal(next().remaining,18*min,'work in a single English area still counts toward English');
  state.time.maths=30*min;
@@ -159,4 +162,45 @@ test('lesson timer excludes passive viewing and the grown-up check-in, but count
  const time=G.practiceTime({session:{questions}},day);
  assert.equal(time.maths,9000);
  assert.equal(G.dailyProgress(time).english,0);
+});
+
+test('each playable solo card has a solvable answer, supported audio and illustrations, and no observed marks',()=>{
+ const Solo=require('../solo-lessons.js'),Art=require('../reading-art.js'),F=require('../letter-formation.js');
+ for(const item of Object.values(G.skills).filter(x=>!x.solo)){
+  for(const c of item.cards){
+   const meta=G.meta(item,c),context=item.id+' '+c.key;
+   assert(!c.adult&&!meta.observer,context);
+   const choices=Solo.choices(c,()=>.16);
+   assert(choices.length>=2,context);
+   if(!c.tiles)assert.equal(choices.filter(v=>v===c.answer).length,1,context);
+   else{
+    const left=[...choices];
+    for(const v of c.tiles){
+     assert(left.includes(v),context);
+     if(!c.keypad)left.splice(left.indexOf(v),1);
+    }
+    assert.equal(c.tiles.join(' '),meta.expected);
+   }
+   if(c.pictures)for(const x of c.options)assert(Art.has(x),x);
+   if(c.trace)assert(F.DATA[c.trace],context);
+   if(item.id.startsWith('solo_sounds'))assert(!choices.includes('c')||!choices.includes('k'),'same sound');
+  }
+ }
+});
+test('observed and solo evidence are separate while either full clearance opens a skill',()=>{
+ const l=learner();
+ for(let i=0;i<2;i++){
+  for(const [k] of G.skills.solo_names1.cards.entries())l.mark('solo_names1',k);
+  l.mark('name');
+  l.mark('solo_listen',0,'wrong');
+  l.mark('solo_listen',1,'model');
+  l.mark('solo_listen',2);
+  l.next();
+ }
+ const s=l.get(),items=s.paths.english.list[0].items;
+ assert(s.skills.solo_names1.clear);assert(!s.skills.names1.clear);
+ assert(s.skills.name.clear);assert(!s.skills.solo_name.clear);
+ assert(items.find(x=>x.id==='solo_name').clear);
+ assert(!s.skills.solo_listen.clear);assert(!s.skills.listen.clear);
+ assert(!s.cleared.solo_name&&!s.cleared.names1);
 });

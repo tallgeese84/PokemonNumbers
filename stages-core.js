@@ -1,11 +1,11 @@
 /* Learning path. The journal, the app and the daily report replay the same evidence. */
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./learning-core.js'));
- else root.PokeStages=factory(root.PokeLearning);
-})(typeof globalThis!=='undefined'?globalThis:this,function(C){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./learning-core.js'),require('./solo-lessons.js'));
+ else root.PokeStages=factory(root.PokeLearning,root.PokeSolo);
+})(typeof globalThis!=='undefined'?globalThis:this,function(C,Solo){
  'use strict';
  const subjects={english:'English',maths:'Maths'};
- const plan={sounds:['Letters & sounds',5],words:['Word skills',5],reading:['Reading & talk',5],writing:['Writing',5],maths:['Maths',10]};
+ const plan={sounds:['Letters & sounds',5],words:['Word skills',5],reading:['Reading & stories',5],writing:['Writing & spelling',5],maths:['Maths',10]};
  const tracks={english:[],maths:[]}, skills={}, alphabet={};
  const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>i+a);
  const words=s=>s.split(' ');
@@ -188,6 +188,8 @@
  m3('patternABC','Three-part patterns',patterns(['ABC','AAB','ABB','AABB']),4);
  equations(maths(4,'Solve within ten'),10);
 
+ Solo.register(skills);
+
  // Only transfer work that really asked the same question. No tracing,
  // listening-only exposure, multiple-choice reading or pictorial arithmetic.
  function evidence(q){
@@ -246,6 +248,7 @@
  const pick=(skill,key)=>skill.cards.find(c=>c.key===key);
  function status(sessions={},day=C.dayKey(Date.now())){
   const time=practiceTime(sessions,day),events={},cleared={},seen={},models=new Set();
+  let soloCount=0;
   for(const s of Object.values(sessions)){
    const saved=s.learningState?.goals?.state;
    if(saved?.version!==1)continue;
@@ -255,6 +258,7 @@
   }
   const history=C.allQuestions(sessions);
   for(const q of history){
+   if(q.soloVersion===1&&q.section==='goals'&&q.completedAt&&!q.teach&&stamp(q.completedAt,q.day)===day)soloCount++;
    const ref=evidence(q);
    if(!ref)continue;
    const [id,key]=ref,card=skills[id]?.cards&&pick(skills[id],key);
@@ -265,7 +269,7 @@
    const date=stamp(at,stamp(q.completedAt,q.day));
    if(!date||date>day)continue;
    const ok=!model&&C.independent(q)&&(card.adult?q.observer==='grown-up'&&q.adultOutcome==='independent':
-    (q.observer!=='grown-up'&&String(q.expected)===card.answer));
+    (q.observer!=='grown-up'&&String(q.expected)===card.answer&&String(first?.value)===card.answer));
    (events[id]||=[]).push({key,date,at:Number.isFinite(at)?at:q.startedAt,ok,letter:card.letter,model:model||q.helped});
   }
   const result={};
@@ -317,7 +321,15 @@
   for(const [subject,groups] of Object.entries(tracks)){
    let current=null;
    const list=groups.map(g=>{
-    const items=g.skills.map(s=>result[s.id]),n=items.filter(s=>s.clear).length;
+    // A completed observed check still opens the path. Never save a
+    // recognition pass under the ID for speaking, recall or handwriting.
+    const items=g.skills.map(s=>{
+     const observed=result[s.id];
+     if(!s.solo)return observed;
+     const solo=result[s.solo];
+     if(!observed.clear||solo.clear)return solo;
+     return {...solo,clear:true,progress:1,label:'Cleared together',via:observed.id};
+    }),n=items.filter(s=>s.clear).length;
     const locked=!!current,complete=!locked&&n===items.length;
     const row={...g,items,locked,complete,n,progress:locked?0:items.reduce((v,x)=>v+x.progress,0)/items.length};
     if(!complete&&!locked)current=row;
@@ -325,26 +337,25 @@
    });
    paths[subject]={list,current:current||list.at(-1),complete:!current};
   }
-  return {day,paths,skills:result,cleared,time};
+  return {day,paths,skills:result,cleared,time,soloCount};
  }
  function recommend(state,subject,bucket){
   const path=state.paths[subject];
   const eligible=path.list.filter(s=>!s.locked).reverse().flatMap(s=>s.items).filter(s=>!bucket||s.bucket===bucket);
-  return eligible.find(s=>!s.clear&&!s.waiting)||eligible.find(s=>!s.clear)||eligible[0];
+  const pool=eligible.filter(s=>!s.clear&&!s.waiting);
+  if(!pool.length)pool.push(...eligible.filter(s=>!s.clear));
+  // Rotate skills even after today's first attempts are used up.
+  const recent=s=>Math.max(0,...Object.values(s.last));
+  return (pool.length?pool:eligible).sort((a,b)=>recent(a)-recent(b))[0];
  }
- // Keep the two existing routines together: start with supported reading,
- // then use time in each area once and only offer unlocked work.
- function todayPlan(state,reading){
+ // Use the same plan on Start, after each short round, and on reopening.
+ // Balance time across the two subjects, then across English areas.
+ function todayPlan(state){
   const progress={...dailyProgress(state.time),day:state.day};
   if(!progress.remaining)return {...progress,kind:'done'};
-  const needEnglish=progress.english<englishTarget;
-  if(needEnglish&&!reading.complete)return {...progress,kind:'together',title:reading.stage.label};
-  // Mix subjects after the first sitting. Prefer an open check over
-  // repeating a skill that already has all of today's evidence.
-  const options=['maths','sounds','words','reading','writing']
-   .filter(id=>id==='maths'?progress.maths<mathsTarget:needEnglish&&state.time[id]<targets[id])
-   .map(id=>recommend(state,id==='maths'?'maths':'english',id));
-  const skill=options.find(s=>!s.clear&&!s.waiting)||options[0];
+  const maths=progress.maths/mathsTarget<progress.english/englishTarget;
+  const id=maths?'maths':areas.filter(x=>x!=='maths').sort((a,b)=>state.time[a]-state.time[b])[0];
+  const skill=recommend(state,maths?'maths':'english',id);
   return {...progress,kind:'skill',skill};
  }
  function round(s,rand=Math.random){
@@ -356,17 +367,21 @@
  }
  function meta(s,c){
   return {section:'goals',goalVersion:1,goalItem:c.key,skill:s.id,level:s.level,range:s.level,
-   item:s.id+':'+c.key,support:c.adult?'observed':'independent',format:c.write?'writing':c.adult?'oral':c.equation?'equation':'choice',
-   kind:'stageCheck',task:c.face||c.listen||c.prompt,...(c.adult?{observer:'grown-up'}:{expected:c.answer})};
+   item:s.id+':'+c.key,support:c.adult?'observed':'independent',
+   kind:'stageCheck',task:c.listen||c.face||c.prompt,...(c.adult?{observer:'grown-up',format:c.write?'writing':'oral'}:
+     {soloVersion:1,expected:c.answer,format:c.keypad?'digits':c.tiles?'sequence':c.pictures?'picture':c.equation?'equation':'choice'})};
  }
  function report(sessions,day){
   const state=status(sessions,day);
-  const lines=['Learning path · '+day,
+  const lines=['Learning path · '+day,'Solo checks measure recognition, sequencing and answers. Speaking and free writing are observed separately.',
    Object.entries(plan).map(([id,[label,min]])=>label+' '+(state.time[id]/60000).toFixed(1)+'/'+min+' min').join(' · ')];
   for(const [id,path] of Object.entries(state.paths)){
    const s=path.current;
    lines.push(subjects[id]+' · '+(path.complete?'All four stages cleared':'Stage '+s.level+' of 4 · '+s.title));
-   for(const item of s.items)lines.push('  '+item.title+': '+item.label+(item.waiting&&!item.label.includes('tomorrow')?' · check tomorrow':''));
+   for(const item of s.items){
+    lines.push('  '+item.title+': '+item.label+(item.waiting&&!item.clear&&!item.label.includes('tomorrow')?' · check tomorrow':''));
+    if(item.observed)lines.push('    Optional observation · '+state.skills[item.observed].title+': '+state.skills[item.observed].label);
+   }
    if(!path.complete){
     const next=recommend(state,id);
     lines.push('  Next: '+(next.waiting?'recheck tomorrow — ':'')+next.title);

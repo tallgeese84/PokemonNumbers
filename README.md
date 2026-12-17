@@ -1,3 +1,10 @@
+## v118 · Independent daily practice
+
+- **Start today** and **Continue** choose a solo round. Tap an answer or build it in order; one blue arrow leads to the next question or round. The app balances active time against 20 minutes of English and 10 of maths. It uses the same saved day and shark timer.
+- Questions are spoken with sound on. **Listen** repeats the prompt; **Show me** models the answer or highlights the next tile. If speech or a sound clip fails, a written clue is recorded as help. Optional guided tracing is separate from checked spelling.
+- All four stages in both subjects can be cleared independently. The two-day evidence rule stays in place. A solo pass opens the path without claiming spoken recall or free writing. Old clearances are preserved and the distinct checks keep separate histories.
+- **Practise → Optional · Reading with a grown-up** keeps the saved shared routine. Optional observations also live in the stage maps. Four completed solo answers count for Learn first, alongside the existing ways to open games and the collection.
+
 ## v117 · One daily shark timer
 
 - The same countdown follows Jonah from home into lessons. It shows minutes and seconds left, English out of 20 minutes, maths out of 10, and a shark swimming to a flag. Both subjects need a check for **All done for today!**

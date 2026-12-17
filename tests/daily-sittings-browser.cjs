@@ -14,12 +14,15 @@ const old={id:'browser-sittings',rev:1,days:{},questions:{1:q('sounds','1',12000
  await page.goto(BASE);await page.waitForFunction(()=>typeof adventure!=='undefined'&&collectionReady);await page.evaluate(()=>adventure.ready);
  assert.match(await page.locator('#startAdventure').textContent(),/Finish reading/);assert.equal(await page.locator('#todayProgress:visible').count(),1,'one practice clock');
  await page.screenshot({path:'/tmp/jonah-v92-home.png',fullPage:true});
- await page.locator('#todayBtn').click();await page.waitForFunction(()=>!document.getElementById('readingBreak').hidden);assert.equal(await page.evaluate(()=>adventure.tracker.current),null);
+ const together=async()=>{await page.locator('#practiceBtn').click();await page.locator('#togetherProgress summary').click();await page.locator('#startAdventure').click();await page.locator('#adultReadyStart').click();};
+ await page.locator('#todayBtn').click();await page.waitForFunction(()=>adventure.tracker.question()?.soloVersion===1);
+ assert.equal(await page.locator('#sgAdult').count(),0);await page.locator('#backBtn').click();
+ await together();await page.waitForFunction(()=>!document.getElementById('readingBreak').hidden);assert.equal(await page.evaluate(()=>adventure.tracker.current),null);
  await page.screenshot({path:'/tmp/jonah-v92-break.png',fullPage:true});
  const progress=await page.evaluate(()=>adventure.dailyStatus().creditedMs);await page.evaluate(()=>{__sittingsNow+=3000;adventure.tracker.tick();});assert.equal(await page.evaluate(()=>adventure.dailyStatus().creditedMs),progress);
  await page.locator('#readingBreakContinue').click();await page.waitForFunction(()=>adventure.tracker.question()?.dailyStage==='writing');await page.locator('#backBtn').click();assert.match(await page.locator('#dailyReadingNext').textContent(),/Second sitting/);
  await page.reload();await page.waitForFunction(()=>typeof adventure!=='undefined'&&collectionReady);await page.evaluate(()=>adventure.ready);assert.equal(await page.evaluate(()=>adventure.dailyStatus().cycle),0);
- await page.locator('#todayBtn').click();await page.waitForFunction(()=>adventure.tracker.question()?.dailyStage==='writing');assert.equal(await page.locator('#readingBreak').isVisible(),false);
+ await together();await page.waitForFunction(()=>adventure.tracker.question()?.dailyStage==='writing');assert.equal(await page.locator('#readingBreak').isVisible(),false);
  await page.locator('#adventurePause').click();const active=await page.evaluate(()=>adventure.tracker.question().activeMs);await page.evaluate(()=>{__sittingsNow+=3000;adventure.tracker.tick();});assert.equal(await page.evaluate(()=>adventure.tracker.question().activeMs),active);
  await page.locator('#adventureResume').click();await page.evaluate(()=>{__sittingsNow+=1000;adventure.tracker.tick();});assert((await page.evaluate(()=>adventure.tracker.question().activeMs))>active);
  await page.locator('#backBtn').click();await page.evaluate(()=>{document.getElementById('parentPanel').style.display='flex';document.getElementById('app').inert=true;reading.renderPanel();});

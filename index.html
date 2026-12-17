@@ -708,12 +708,13 @@
 <script src="visuals.js?v=117"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=117"></script>
-<script src="stages-core.js?v=117"></script>
-<script src="stages-ui.js?v=117"></script>
+<script src="learning-core.js?v=118"></script>
+<script src="solo-lessons.js?v=118"></script>
+<script src="stages-core.js?v=118"></script>
+<script src="stages-ui.js?v=118"></script>
 <script src="subtraction.js?v=114"></script>
 <script src="drive-mirror.js?v=97"></script>
-<script src="adventure.js?v=117"></script>
+<script src="adventure.js?v=118"></script>
 <script src="foundations.js?v=97"></script>
 <script src="foundation-ui.js?v=97"></script>
 <script src="reading-data.js?v=97"></script>
@@ -732,7 +733,7 @@
 <script src="writing-pad.js?v=97"></script>
 <script src="letter-formation.js?v=97"></script>
 <script src="alphabet-tracing.js?v=97"></script>
-<script src="reading-ui.js?v=116"></script>
+<script src="reading-ui.js?v=118"></script>
 <script src="math-path-core.js?v=114"></script>
 <script src="math-tutor.js?v=97"></script>
 <script src="math-path-ui.js?v=97"></script>
@@ -750,7 +751,7 @@
 <script src="nightly-plan.js?v=97.3"></script>
 <script src="keep-awake.js?v=99"></script>
 <script src="focus-core.js?v=103"></script>
-<script src="focus-ui.js?v=117"></script>
+<script src="focus-ui.js?v=118"></script>
 <link rel="stylesheet" href="foundations.css?v=97">
 <link rel="stylesheet" href="reading.css?v=97">
 <link rel="stylesheet" href="reading-art.css?v=97">
@@ -761,7 +762,7 @@
 <link rel="stylesheet" href="large-type.css?v=97">
 <link rel="stylesheet" href="alphabet-tracing.css?v=97">
 <link rel="stylesheet" href="focus.css?v=101">
-<link rel="stylesheet" href="stages.css?v=117">
+<link rel="stylesheet" href="stages.css?v=118">
 <style id="homeMathStyles">
 /* Direct lesson choices are separate from the paginated Games menu. */
 #homeMathLearning{margin:20px 0;padding:20px;border:1px solid #b8d3f1;border-radius:26px;background:#f5faff;color:#173b67;text-align:left}
@@ -795,7 +796,7 @@
 #homeSoundQuest .quest-letter.next{border-style:dashed;background:#eef4fb}#homeSoundQuest .quest-letter.next b{color:#9db3cc}
 #homeSoundQuest .home-quest-step{font-size:17px;line-height:1.4;margin:12px 0 0;color:#3b5d84}
 </style>
-<link rel="stylesheet" href="home.css?v=117">
+<link rel="stylesheet" href="home.css?v=118">
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -941,7 +942,7 @@
     </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v117</span>
+      <span class="build-label">v118</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
@@ -957,7 +958,6 @@
     <section class="practice-english" aria-labelledby="practiceReads">
       <h2 id="practiceReads">English</h2>
       <div class="practice-read">
-        <div id="missionSlot"></div>
     <section id="homeSoundQuest" aria-labelledby="homeSoundTitle">
       <h2 id="homeSoundTitle">Sound quest</h2>
       <button type="button" class="mode home-quest-play" id="homeSoundQuestBtn" data-go="read" aria-label="Play Sound quest by yourself">
@@ -986,7 +986,8 @@
       </span>
     </button>
       </div>
-      <details class="practice-notes" id="togetherProgress"><summary>Reading together · my progress</summary>
+      <details class="practice-notes" id="togetherProgress"><summary>Optional · Reading with a grown-up</summary>
+        <div id="missionSlot"></div>
         <div class="home-progress" id="homeProgress"></div>
       </details>
     </section>
@@ -4397,7 +4398,7 @@ const collection=PokeCollection.create({
     if (!caught.includes(id)) return;
     pkBuddy=id; pkState(); renderBuddyHome();
   },
-  read:()=>document.getElementById('startAdventure').click(),
+  read:()=>document.getElementById('homeSoundQuestBtn').click(),
   grownups:()=>document.getElementById('cloudBtn').click()
 });
 document.getElementById('foxBtn').addEventListener('click', () => { audio(); sndTap(); fox.openShark(); });

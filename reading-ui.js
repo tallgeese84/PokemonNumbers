@@ -56,25 +56,26 @@ function createReading(){
  function waitTurn(fn,tries=0){if(speechIdle()||tries>16){if(!speechIdle())shutUp();fn();}else setTimeout(()=>waitTurn(fn,tries+1),250);}
  function speak(text,opts={}){
   const g=gen,done=()=>{if(g===gen){busy=false;opts.done?.();}};
-  if(!soundOn||!window.speechSynthesis||!text){setTimeout(done,opts.silentMs||250);return;}
+  if(!soundOn||!window.speechSynthesis||!text){opts.failed?.();setTimeout(done,opts.silentMs||250);return;}
   busy=true;
   waitTurn(()=>{if(g!==gen)return;try{window.speechSynthesis.cancel();}catch(e){}
    const u=new SpeechSynthesisUtterance(String(text));if(!voice)pickVoice();if(voice){u.voice=voice;u.lang=voice.lang;}else u.lang='en-US';
    const slow=root.classList.contains('alphabet-view')||run?.round?.act==='buddies';
    u.rate=(opts.rate||0.82)*(slow?.85:1);u.pitch=opts.pitch||1.05;let fin=false;const end=()=>{if(fin)return;fin=true;done();};
-   u.onend=end;u.onerror=end;setTimeout(end,Math.min(30000,Math.max(9000,1700+String(text).length*85/u.rate)));
-   try{window.speechSynthesis.speak(u);}catch(e){end();}});
+   const failed=()=>{if(!fin&&g===gen)opts.failed?.();end();};
+   u.onend=end;u.onerror=failed;setTimeout(failed,Math.min(30000,Math.max(9000,1700+String(text).length*85/u.rate)));
+   try{window.speechSynthesis.speak(u);}catch(e){failed();}});
  }
  function playKey(p){return typeof p==='string'?p:(p.play||p.g);}
- function sound(p,done){
+ function sound(p,done,failedClip){
   const key=playKey(p),g=gen;
   const fin=()=>{if(g===gen){busy=false;done?.();}};
   if(p&&p.cls==='silent'){setTimeout(fin,150);return;}
   if(p&&p.suffix&&p.g==='ed'&&!p.play){speak('id',{rate:.75,done});return;}
-  if(soundOn&&REC[key]){busy=true;waitTurn(()=>{if(g!==gen)return;playClip(REC[key],fin,fin);});return;}
+  if(soundOn&&REC[key]){busy=true;waitTurn(()=>{if(g!==gen)return;playClip(REC[key],fin,()=>{failedClip?.();fin();});});return;}
   const keys=PokePhonics.clipKeys(p),files=PokePhonics.clipFiles(p);
   if(soundOn&&keys.every(k=>PokePhonics.clips.includes(k))){busy=true;let at=0,failed=false;
-   const next=()=>{if(g!==gen)return;if(at>=files.length){fin();return;}playClip(files[at++],next,()=>{if(failed||g!==gen)return;failed=true;if(run?.ref)help('sound clip unavailable');feedback('Tap listen to try the sound again.');fin();});};waitTurn(next);return;
+   const next=()=>{if(g!==gen)return;if(at>=files.length){fin();return;}playClip(files[at++],next,()=>{if(failed||g!==gen)return;failed=true;if(failedClip)failedClip();else{if(run?.ref)help('sound clip unavailable');feedback('Tap listen to try the sound again.');}fin();});};waitTurn(next);return;
   }
   const text=(p&&p.magic==='start')?p.sound:(D.G[key]?D.G[key][0]:(p&&p.sound)||key);
   speak(text,{rate:.72,pitch:1,done});
@@ -929,7 +930,14 @@ function createReading(){
  // read-only hook for the browser regression script; children never see it
  const _current=()=>run&&{item:run.item,act:run.round.act,i:run.i,placement:!!run.round.placement};
  const _round=(act,n)=>startRound(R.makeRound(act,n,sessions(),st()),()=>{});
- return {playStageSounds(parts){stop();chain(parts.map(p=>next=>sound(p,next)),190);},stopStageSounds:stop,
+ // Say the instruction first, then play the actual phonemes, never a
+ // synthesised spelling. A new question / replay cancels the entire chain.
+ function stageCue(text,parts,failed){
+  stop();
+  const clips=()=>{if(parts?.length)chain(parts.map(p=>next=>sound(p,next,failed)),190);};
+  if(text)speak(text,{done:clips,failed:parts?.length?undefined:failed});else clips();
+ }
+ return {stageCue,playStageSounds(parts){stop();chain(parts.map(p=>next=>sound(p,next)),190);},stopStageSounds:stop,
   _current,_round,startBuddies,startDailyBlock,startBlock,startFree,openShelf,openLetters,openEverydayLetters:()=>openLetters('everyday'),leave,importLegacy,renderPanel,
   get state(){return state;},applyState(m){if(!m)return;state=R.mergeState(state,m);save();},
   payload:()=>state,isReading:()=>mode==='read'};

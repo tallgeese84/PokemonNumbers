@@ -59,7 +59,15 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.equal(w.eval('fox.state.animal'),'fox','visiting a shark keeps the saved buddy');
  assert($('homeSharkPoster').src.endsWith('/shark-v105.png'));
  click($('teamBtn'));assert($('scr-team').classList.contains('on'));click($('backBtn'));
- click($('todayBtn'));await until(()=>read()?.dailyStage==='sounds','start today goes straight to reading');
+ click($('todayBtn'));await until(()=>read()?.skill==='solo_names1','start today goes straight to an independent question');
+ assert(!$('sgAdult')&&!select('[data-result]')&&!read().observer);
+ assert.equal(select('#sgKeys').children.length,3);
+ assert($('sgListen').classList.contains('sg-play-cue'),'a muted audio question highlights Listen');
+ const muted=read();click(select('#sgKeys button'));
+ assert.equal(muted.responses.length,0,'a tap before the prompt plays is not a guess');
+ assert(w.eval('soundOn'));
+ assert(muted.helped&&$('sgFeedback').textContent,'no speech engine gives a visual clue and records help');
+ click($('soundBtn'));
  assert($('adultReady').hidden);assert(!$('todayProgress').hidden);
  assert.equal($('todayProgress').parentElement.id,'app');
  advance(2300);assert.equal(remaining(),'29:58 left today');
@@ -71,9 +79,9 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.equal(d.querySelectorAll('#todayMeter').length,1);
  await open('english');
  tap('[data-level="2"]');
- assert(select('[data-skill="first"]').disabled);
+ assert(select('[data-skill="solo_first"]').disabled);
  assert.equal(read(),null);
- tap('[data-level="1"]');tap('[data-skill="name"]');
+ tap('[data-level="1"]');select('.sg-observe').open=true;tap('[data-skill="name"]');
  const writing=read();
  advance(2000);assert.equal(remaining(),'29:54 left today');
  assert.equal($('todayMeter').getAttribute('aria-valuenow'),'6');
@@ -122,5 +130,50 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.equal($('todayMeter').getAttribute('aria-valuenow'),'1800');
  click($('backBtn'));assert.equal($('todayTitle').textContent,'All done!');
  assert.equal(remaining(),'All done for today!');
+ // A full fresh day using only Start, the answers and the blue arrow.
+ // This learner previously cleared maths stage one on the observed route.
+ await reload();
+ const heard=[];
+ w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+ w.speechSynthesis={getVoices:()=>[],cancel(){},speak(u){heard.push(u.text);u.onend?.();}};
+ w.Audio=class{constructor(src){this.src=src;}play(){heard.push(this.src);this.onended?.();return Promise.resolve();}pause(){}};
+ if(!w.eval('soundOn'))click($('soundBtn'));
+ const seen=new Set();
+ let count=0,trace=false;
+ click($('todayBtn'));await until(()=>read()?.soloVersion===1,'start fresh');
+ assert.match(heard[0],/Tap the letter|Which letter makes this sound/);
+ if(read().skill==='solo_sounds1')assert.match(heard.at(-1),/recorded-v82.*wav/);
+ const target=read(),prompt=heard.at(-1);tap('#sgListen');
+ assert.equal(heard.at(-1),prompt);assert(!target.helped);
+ while(read()){
+  const q=read(),item=G.skills[q.skill],card=item.cards.find(c=>c.key===q.goalItem);
+  seen.add(item.bucket);
+  assert(q.soloVersion===1&&!q.observer&&$('adultReady').hidden&&!$('sgAdult'),q.skill);
+  assert(!select('.sg-script')&&!select('[data-result]'));
+  if(card.pictures)assert.equal(select('#sgKeys').querySelectorAll('.word-art').length,3);
+  if(!count){
+   tap('[data-answer]:not([data-answer="'+q.expected+'"])');
+   assert(q.helped);tap('#sgHelp');
+   assert.equal(select('.sg-guide').dataset.answer,q.expected);
+  }
+  for(let i=0;i<11;i++)advance(5000);
+  for(const part of card.tiles||[card.answer]){
+   const button=[...select('#sgKeys').children].find(b=>b.dataset.answer===part&&!b.disabled);
+   assert(button,'enabled option '+part+' for '+q.skill);click(button);
+  }
+  assert(q.completedAt&&$('sgNext'),q.skill);
+  if(!count)assert(!C.independent(q),'guided correction is not mastery');
+  if(!trace&&$('sgTrace')){
+   tap('#sgTrace');assert(read().teach);trace=true;
+   assert(select('.trace-board'));assert(select('#sgNext'));
+  }
+  assert(++count<50,'must reach the finish without an adult');
+  tap('#sgNext');
+ }
+ assert(trace);
+ assert.deepEqual([...seen].sort(),['maths','reading','sounds','words','writing']);
+ assert.equal(w.eval('mode'),'home');assert.equal(remaining(),'All done for today!');
+ assert.equal(w.eval('adventure.dailyStatus().ms'),0);
+ assert.equal($('todayTitle').textContent,'All done!');
  assert.deepEqual(errors,[]);
 });

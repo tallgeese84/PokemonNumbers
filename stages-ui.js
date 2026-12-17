@@ -23,21 +23,21 @@ function createStages(){
  }
  const today=$('todayBtn');
  function paintToday(s){
-  const dp=adventure.dailyStatus(),p=G.todayPlan(s,dp);
-  const done=p.kind==='done',reading=p.kind==='together';
-  const title=done?'All done!':p.ms||dp.index>0||dp.complete?'Continue':'Start today';
-  const label=done?'See my progress':reading?p.title:p.skill.title;
-  const note=done?'':reading||p.skill.cards[0].adult?'Together':'Solo';
-  $('todayTitle').textContent=title;
-  $('todayNext').textContent=label+(note?' · '+note:'');
+  const p=G.todayPlan(s),done=p.kind==='done';
+  $('todayTitle').textContent=done?'All done!':p.ms||s.soloCount?'Continue':'Start today';
+  $('todayNext').textContent=done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
   adventure.paintClock(p);
   today.dataset.day=s.day;today.disabled=false;
+ }
+ function nextDaily(){
+  const p=G.todayPlan(state());
+  if(p.kind==='done'){$('backBtn').click();return;}
+  start(p.skill.id,true);
  }
  today.onclick=async()=>{
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='home'||$('app').inert)return;
-  const p=G.todayPlan(state(),adventure.dailyStatus());
-  if(p.kind==='together'){adventure.resumeTogether();return;}
+  const p=G.todayPlan(state());
   adventure.cancelMission();mode='stages';show('stages');
   if(p.kind==='done'){subject='english';map();root.querySelector('.sg-plan')?.scrollIntoView?.({block:'center'});}
   else start(p.skill.id,true);
@@ -45,7 +45,7 @@ function createStages(){
  function home(){
   const s=state();save(s);
   paintToday(s);
-  focusTraining.renderGate();
+  focusTraining.renderGate(s.soloCount);
   const box=$('stageChoices');
   box.innerHTML=Object.entries(s.paths).map(([id,path])=>
    '<button type="button" data-track="'+id+'"><b>'+G.subjects[id]+' <span aria-hidden="true">›</span></b>'+
@@ -81,6 +81,7 @@ function createStages(){
   const s=state();save(s);
   const path=s.paths[subject];level=showLevel||path.current.level;
   const selected=path.list[level-1],next=G.recommend(s,subject);
+  const optional=selected.items.filter(item=>item.observed).map(item=>s.skills[item.observed]);
   const nav=Object.entries(G.subjects).map(([id,label])=>'<button data-track="'+id+'" aria-pressed="'+(id===subject)+'">'+label+'</button>').join('');
   const trail=path.list.map(st=>
    '<button data-level="'+st.level+'" aria-pressed="'+(level===st.level)+'" aria-label="Stage '+st.level+': '+st.title+
@@ -98,13 +99,21 @@ function createStages(){
    '<div class="sg-items">'+selected.items.map(x=>
     '<button data-skill="'+x.id+'" '+(selected.locked?'disabled':'')+'><span><b>'+x.title+'</b>'+
     (!selected.locked?'<small>'+x.label+(x.waiting&&!x.label.includes('tomorrow')?' · check tomorrow':'')+'</small>'+bar(x.progress):'')+
-    '</span><em>'+(selected.locked?'Locked':x.clear?'✓ Review':x.waiting?'Practise':x.cards[0].adult?'Together':'Solo')+'</em></button>'
-   ).join('')+'</div></section>'+daily(s));
+    '</span><em>'+(selected.locked?'Locked':x.clear?'✓ Review':x.waiting?'Practise':'Play')+'</em></button>'
+   ).join('')+'</div>'+
+   (!selected.locked&&optional.length?'<details class="sg-observe"><summary>Optional · With a grown-up</summary>'+
+    '<p>Listen or watch, then mark the attempt. These checks are separate from solo answers.</p><div class="sg-items">'+
+    optional.map(x=>'<button data-skill="'+x.id+'"><span>'+x.title+'<small>'+x.label+(x.waiting&&!x.label.includes('tomorrow')?' · check tomorrow':'')+'</small></span><em>Together</em></button>').join('')+'</div></details>':'')+
+    '</section>'+daily(s));
   if(keepPosition)window.scrollTo(0,y);
  }
  function start(id,guided=false){
-  const s=state(),skill=s.skills[id];
-  if(!skill||s.paths[skill.subject].list[skill.level-1].locked)return;
+  const s=state(),stored=s.skills[id];
+  if(!stored)return;
+  const step=s.paths[stored.subject].list[stored.level-1];
+  const skill=stored.solo?stored:step.items.find(x=>x.id===id);
+  if(!skill||step.locked)return;
+  if(guided&&skill.cards[0].adult)return;
   subject=skill.subject;level=skill.level;
   run={skill,guided,...G.round(skill),at:0,score:0};
   question();
@@ -121,11 +130,11 @@ function createStages(){
  function journal(host){
   const s=state(),box=document.createElement('details');box.dataset.k='stages';
   box.innerHTML='<summary>Learning path · English &amp; maths</summary>'+
-   '<p>All-time progress. Each skill needs first tries without hints on two different days. Together activities need your observation. A missed or helped item can be checked again another day. Time and stars do not open stages.</p>'+
+   '<p>All-time progress. Each skill needs first tries without hints on two different days. Solo tasks check taps, spelling and word order. Tracing is guided practice. Reading aloud, speech and free handwriting are optional observations; solo answers never mark those checks. A missed or helped item can be checked again another day. Time and stars do not open stages.</p>'+
    Object.entries(s.paths).map(([id,path])=>'<h3>'+G.subjects[id]+' · '+(path.complete?'Complete':'Stage '+path.current.level+' of 4')+'</h3>'+
     path.list.map(g=>'<p><b>'+g.level+'. '+g.title+(g.locked?' · locked':g.complete?' · cleared':'')+'</b></p><ul>'+
-     g.items.map(x=>'<li>'+x.title+' — '+(g.locked?'later':x.clear?'cleared '+safe(s.cleared[x.id]):x.label+
-     (x.waiting&&!x.label.includes('tomorrow')?' · check tomorrow':'')+'<br><small>'+rule(x)+'</small>')+'</li>').join('')+'</ul>').join('')).join('')+
+     g.items.map(x=>'<li>'+x.title+' — '+(g.locked?'later':x.clear?'cleared '+safe(s.cleared[x.via||x.id])+(x.via?' together':''):x.label+
+     (x.waiting&&!x.label.includes('tomorrow')?' · check tomorrow':'')+'<br><small>'+rule(x)+'</small>'+(x.observed?'<br><small>Observed · '+s.skills[x.observed].title+': '+s.skills[x.observed].label+'</small>':''))+'</li>').join('')+'</ul>').join('')).join('')+
    '<p>Today · '+Object.entries(G.plan).map(([id,[label,min]])=>label+' '+timer(s.time[id])+' / '+min+' min').join(' · ')+'</p>';
   host.prepend(box);
  }
@@ -147,7 +156,8 @@ function createStages(){
    say((card.equation?message.replace(/\?/g,' what '):message).replace(/−/g,' minus ').replace(/\+/g,' plus ').replace(/=/g,' equals '),true);
   }
  }
- const header=()=>'<div class="sg-round"><button data-map="here">‹ Stages</button><span>'+
+ const header=()=>'<div class="sg-round">'+(run.guided?'<span class="sg-dots" aria-hidden="true">'+
+  run.cards.map((_,i)=>'<i class="'+(i<run.at?'past':i===run.at?'now':'')+'"></i>').join('')+'</span>':'<button data-map="here">‹ Stages</button>')+'<span>'+
   G.subjects[subject]+' · '+level+' · '+(run.at+1)+' / '+run.cards.length+'</span></div>';
  function activity(c){
   if(c.retell)return '<div class="sg-book" id="sgBook">'+safe(c.face)+'</div><button id="sgRetell" class="sg-primary">Close story &amp; retell</button>';
@@ -156,6 +166,7 @@ function createStages(){
     (i===run.at?'aria-current="step"':'')+'>'+v.face.replace('?',i<run.at?v.answer:'<span>?</span>')+'</div>').join('')+'</div>';
   }
   if(!c.face)return '';
+  if(c.passage)return '<div class="sg-book">'+safe(c.face)+'</div>';
   return '<div class="sg-face '+(c.pattern?'sg-pattern':c.face.length>8?'sg-text':'')+'">'+safe(c.face)+'</div>';
  }
  const listenBtn=label=>'<button id="sgListen" class="sg-listen">'+PokeVisuals.icon('listen')+' '+label+'</button>';
@@ -165,16 +176,15 @@ function createStages(){
   stop();page='question';const {skill,cards,at}=run,c=cards[at];
   const ref=adventure.begin(G.meta(skill,c));if(!ref)return map(level);
   const q=run.q=adventure.tracker.question();
-  const keySize=c.options?.length||0;
+  if(!c.adult)return soloQuestion(c,q);
   panel(header()+'<section class="sg-box sg-task"><span class="sg-tag">'+(run.practice?'Practice · ':'')+skill.title+'</span>'+
    '<h2 id="sgPrompt" tabindex="-1">'+c.prompt+'</h2>'+activity(c)+
    '<div class="sg-listening">'+listenBtn(c.parts?'Play sounds':c.listen?'Listen':'Hear question')+'</div>'+
    (c.listen||c.parts?'<details class="sg-script"><summary>'+(c.dictate||c.parts?'Show prompt · counts as help':'Grown-up: read the prompt')+'</summary>'+safe(c.listen||c.parts.join(' · '))+'</details>':'')+
    (c.write?'<div id="sgPad"></div>':'')+
    '<div id="sgFeedback" role="status"></div>'+
-   (c.adult?'<div id="sgAdult" '+(c.retell?'hidden':'')+'><p>Grown-up check'+(c.criteria?' · '+c.criteria:'')+'</p><div class="sg-marks">'+
-    '<button data-result="independent">On my own</button><button data-result="helped">With help</button><button data-result="not-yet">Not yet</button></div></div>':
-    '<div id="sgKeys" class="'+(keySize>3?'sg-keys':'sg-choose')+'">'+c.options.map(x=>'<button data-answer="'+x+'">'+x+'</button>').join('')+'</div>')+
+   '<div id="sgAdult" '+(c.retell?'hidden':'')+'><p>Grown-up check'+(c.criteria?' · '+c.criteria:'')+'</p><div class="sg-marks">'+
+    '<button data-result="independent">On my own</button><button data-result="helped">With help</button><button data-result="not-yet">Not yet</button></div></div>'+
    '<button id="sgHelp">Show me</button><p class="sg-rule">'+rule(skill)+'</p></section>');
   let heard=!(c.listen||c.parts);
   $('sgListen').onclick=()=>{if(trigger()){heard=true;play(c);}};
@@ -207,13 +217,6 @@ function createStages(){
    if(heard)return false;
    $('sgFeedback').textContent='Listen first.';heard=true;play(c);return true;
   }
-  root.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{
-   if(!trigger()||run.q!==q||promptFirst())return;
-   const val=b.dataset.answer,ok=val===c.answer;
-   adventure.respond(val,ok);
-   if(ok)finish();
-   else{sndOops();b.disabled=true;hint(q.responses.length>=2);}
-  });
   root.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>{
    if(!trigger()||run.q!==q||(b.dataset.result==='independent'&&promptFirst()))return;
    if(pad){
@@ -225,6 +228,195 @@ function createStages(){
    }
    if(adventure.observe(b.dataset.result))finish();
   });
+ }
+ // In a solo task the app, never the learner, judges the answer. A
+ // wrong tile is recorded immediately, even if he later fixes the word.
+ const spokenMath=text=>text.replace(/−/g,' minus ').replace(/\+/g,' plus ').replace(/=/g,' equals ').replace(/\?/g,' what ');
+ function soloQuestion(c,q){
+  const options=PokeSolo.choices(c),tiles=c.tiles||[c.answer],picked=[];
+  const group=c.pictures?'sg-pics':c.textRows?'sg-lines':c.sentence?'sg-words':
+   c.keypad||options.length>3?'sg-keys':'sg-choose';
+  const letter=c.name&&PokeReadingData.LETTER_NAME[c.name];
+  const instruction=letter?'Tap the letter '+letter+'.':
+   c.readOptions?c.listen+' '+options.join(', or '):c.listen||
+   (c.equation?spokenMath(c.face):c.pattern?'What comes next? '+c.face.replace('?','').trim().split(/\s+/).join(', '):
+    c.prompt);
+  const slots=c.tiles?'<div id="sgSlots" class="'+(c.sentence?'sg-sentence':'')+'" aria-label="Your answer">'+
+   tiles.map(()=>'<span></span>').join('')+'</div>':'';
+  panel(header()+'<section class="sg-box sg-task sg-solo">'+
+   '<h2 id="sgPrompt" tabindex="-1">'+safe(c.prompt)+'</h2>'+activity(c)+
+   '<div class="sg-listening">'+listenBtn('Listen')+'<button id="sgHelp"><b aria-hidden="true">?</b> Show me</button></div>'+
+   '<div id="sgFeedback" role="status"></div>'+slots+
+   '<div id="sgKeys" class="'+group+'"></div></section>');
+  const live=()=>trigger()&&run.q===q;
+  let cued=false;
+  const msg=$('sgFeedback');
+  const silent=()=>{
+   if(!live())return;
+   if(c.parts||c.name||c.listen){
+    const cue=c.parts?c.parts.join(' · '):c.name?c.name.toUpperCase():c.listen;
+    msg.textContent=cue;
+    // A printed clue can give away an audio-only question.
+    if(!q.helped)adventure.help('visual prompt instead of audio');
+   }
+  };
+  function replay(explicit){
+   if(!live())return;
+   if(explicit&&!soundOn){$('soundBtn').click();return;}
+   if(explicit)audio();
+   stop();
+   if(!soundOn){
+    if(c.parts||c.name||c.listen){
+     $('sgListen').classList.add('sg-play-cue');
+     $('sgListen').setAttribute('aria-label','Turn sound on and listen');
+    }
+    return;
+   }
+   cued=true;
+   $('sgListen').classList.remove('sg-play-cue');
+   $('sgListen').removeAttribute('aria-label');
+   reading.stageCue(instruction,c.parts,silent);
+  }
+  $('sgListen').onclick=()=>replay(true);
+  const buttons=options.map(value=>{
+   const b=document.createElement('button');b.type='button';b.dataset.answer=value;
+   if(c.pictures){
+    b.setAttribute('aria-label',value);
+    if(!PokeReadingArt.paint(b,value))b.textContent=value;
+   }else {
+    b.textContent=value;
+    if(group==='sg-choose')b.classList.add(value.length<3?'sg-glyph':'sg-long');
+   }
+   b.onclick=()=>tap(b);
+   $('sgKeys').append(b);return b;
+  });
+  function guide(model){
+   if(!live())return;
+   adventure.help(model?'model':'hint');
+   const want=tiles[picked.length];
+   if(model){
+    const right=buttons.find(b=>b.dataset.answer===want&&!b.disabled);
+    right?.classList.add('sg-guide');
+    msg.textContent=c.tiles?'Next: '+want:c.model;
+    const clue=c.name?letter:c.tiles?(c.keypad||c.sentence||c.pictures?want:PokeReadingData.LETTER_NAME[want.toLowerCase()]):spokenMath(c.model);
+    if(soundOn){
+     stop();
+     reading.stageCue(c.modelParts?'Listen. Tap the green one.':clue+'. Tap the green one.',c.modelParts);
+    }
+   }else{
+    msg.textContent=c.hint||'Try again.';
+    if(soundOn){
+     stop();
+     reading.stageCue(c.hint?spokenMath(c.hint):'Try again. '+instruction,c.parts);
+    }
+   }
+  }
+  $('sgHelp').onclick=()=>guide(true);
+  function tap(b){
+   if(!live()||b.disabled)return;
+   if(!cued&&(c.parts||c.name||c.listen)&&!q.helped){replay(true);return;}
+   const val=b.dataset.answer;
+   if(val!==tiles[picked.length]){
+    adventure.respond([...picked,val].join(' '),false);
+    sndOops();b.disabled=true;b.classList.add('sg-miss');
+    guide(q.responses.length>=2||options.length===2);
+    return;
+   }
+   picked.push(val);
+   if(c.tiles){
+    const slot=$('sgSlots').children[picked.length-1];
+    if(!c.pictures||!PokeReadingArt.paint(slot,val))slot.textContent=val;
+    slot.classList.add('filled');
+    if(!c.keypad){b.disabled=true;b.classList.add('sg-picked');}
+   }
+   if(picked.length===tiles.length){
+    adventure.respond(picked.join(' '),true);finish();return;
+   }
+   msg.textContent='';
+   for(const key of buttons){
+    key.classList.remove('sg-guide','sg-miss');
+    key.disabled=key.classList.contains('sg-picked');
+   }
+   sndTap();
+  }
+  run.replay=()=>replay(false);
+  replay(false);
+ }
+ function pauseSolo(){
+  if(mode==='stages'&&run?.q?.soloVersion===1)stop();
+ }
+ function resumeSolo(){
+  if(mode==='stages'&&page==='question'&&soundOn)run?.replay?.();
+ }
+ $('soundBtn').addEventListener('click',()=>{if(soundOn)resumeSolo();else pauseSolo();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseSolo();});
+
+ // One next action at each boundary. Re-read the plan before advancing
+ // so another session finishing a subject can't send him back into it.
+ function soloResult(c,s,good,last,message){
+  const {guided,skill,q}=run,p=G.todayPlan(s),done=guided&&!p.remaining;
+  const change=guided&&(last||p[subject]>=p[subject+'Target']);
+  const label=done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
+  const answer=c.equation?c.face.replace('?',c.answer):c.keypad?c.tiles.join(''):c.tiles&&!c.sentence&&!c.pictures?
+   c.tiles.join(''):c.answer;
+  const title=done?'All done for today!':good?message:'You got it!';
+  const model=c.pictures&&!c.tiles?'<div id="sgMatch"></div>':'';
+  const line=c.pictures&&c.tiles?c.tiles.join(' → '):answer;
+  const trace=c.trace&&!done;
+  panel(header()+'<section class="sg-box sg-result sg-solo" role="status">'+
+   '<div class="sg-badge" aria-hidden="true">'+(done?'★':'✓')+'</div>'+
+   '<h2 tabindex="-1">'+title+'</h2>'+model+
+   '<div class="sg-solution">'+safe(line)+'</div>'+
+   '<button class="sg-primary" id="sgNext">'+label+(done?'': ' →')+'</button>'+
+   (trace?'<button id="sgTrace">Trace '+safe(c.trace)+'</button>':'')+
+   '</section>');
+  if(model)PokeReadingArt.paint($('sgMatch'),c.answer);
+  const go=()=>{
+   if(mode!=='stages'||page!=='result'||!run||run.q!==q||adventure.isPaused())return;
+   pad?.destroy();pad=null;stop();
+   if(s.day!==PokeLearning.dayKey(Date.now())||done){$('backBtn').click();return;}
+   if(guided){
+    const current=G.dailyProgress(state().time);
+    if(change||current[subject]>=current[subject+'Target'])return nextDaily();
+   }
+   if(!last){run.at++;question();return;}
+   const path=s.paths[subject],next=G.recommend(s,subject);
+   if(path.list[level-1].complete||next.waiting)map();else start(next.id);
+  };
+  $('sgNext').onclick=go;
+  const confirm=c.name?'The letter '+PokeReadingData.LETTER_NAME[c.name]:
+   c.equation?spokenMath(answer):c.modelParts?'':c.pictures&&!c.tiles?c.answer:c.tiles?c.model:answer;
+  if(soundOn)reading.stageCue(done?'Well done, Jonah! All done for today.':
+   (confirm?confirm+'. ':'')+(good?'Well done! ':'You got it! ')+(change?G.subjects[p.skill.subject]+' is next. ':'')+
+   'Tap the blue arrow.'+(trace?' Or trace the letter.':''));
+  if(trace)$('sgTrace').onclick=()=>{
+   if(page!=='result'||adventure.isPaused()||run?.q!==q)return;
+   stop();
+   // A trace is a fresh guided activity. The spelling check above is
+   // final and can never be changed by the trace or its demonstration.
+   const letter=c.trace;
+   adventure.begin({section:'goals',skill:skill.id,level:skill.level,range:skill.level,kind:'guidedTrace',
+    teach:true,format:'trace',support:'trace-guide',task:letter,letter});
+   const task=adventure.tracker.question();
+   panel(header()+'<section class="sg-box sg-task sg-tracing"><h2 tabindex="-1">Trace '+letter+'</h2>'+
+    '<div id="sgTraceBoard"></div><button class="sg-primary" id="sgNext">Next →</button></section>');
+   const leaveTrace=()=>{
+    if(mode!=='stages'||run?.q!==q||adventure.isPaused()||adventure.tracker.question()!==task)return;
+    adventure.section('stages');go();
+   };
+   pad=PokeAlphabetTracing.create($('sgTraceBoard'),letter,{
+    active:()=>adventure.tracker.question()===task&&!adventure.isPaused(),
+    onInteract:()=>adventure.tracker.interact(),onDemonstrate:()=>adventure.help('stroke demo'),
+    onComplete:()=>{
+     if(adventure.tracker.question()!==task||adventure.isPaused())return;
+     adventure.respond(letter,true);pad.destroy();pad=null;
+     $('sgTraceBoard').innerHTML='<div class="sg-solution">'+letter+' ✓</div>';
+     $('sgNext').onclick=go;say('Great tracing! Tap the blue arrow.',true);
+    }
+   });
+   $('sgNext').onclick=leaveTrace;
+   say('Start at the green dot. Follow the arrows.',true);
+  };
  }
  function writing(q,ref){
   $('sgPad').innerHTML='<div class="sg-surfaces"><button id="sgTablet">Tablet</button><button id="sgPaper">Paper</button></div>'+
@@ -251,30 +443,29 @@ function createStages(){
   const {q,skill,at,cards}=run,c=cards[at],good=PokeLearning.independent(q);
   const s=state();save(s);
   const path=s.paths[subject],wasCleared=skill.clear,now=s.skills[skill.id];
-  const skillWon=!wasCleared&&now.clear,stageWon=skillWon&&path.list[level-1].complete;
+  const skillWon=!wasCleared&&now.clear,stageWon=skillWon&&path.list[level-1].complete&&(!skill.solo||!s.skills[skill.solo].clear);
   if(good){run.score++;addStar(1);}
   const last=at===cards.length-1||skillWon;
   const message=stageWon?(level===4?G.subjects[subject]+' path cleared!':'Stage '+(level+1)+' is open!'):
    skillWon?'Skill cleared!':good?'Well done!':'Good practice!';
-  const progress=G.dailyProgress(s.time);
-  const homeAfterRound=run.guided&&(last||progress[subject]>=progress[subject+'Target']);
+  if(!c.adult)return soloResult(c,s,good,last,message);
   const next=G.recommend(s,subject);
-  const prompt=homeAfterRound?'Back home':stageWon?'See my stages':next.waiting?'See my stages':path.complete?'Review my stages':'Next · '+next.title;
+  const prompt=stageWon?'See my stages':next.waiting?'See my stages':path.complete?'Review my stages':'Next · '+next.title;
   panel(header()+'<section class="sg-box sg-result" role="status"><div class="sg-badge" aria-hidden="true">'+
    (stageWon?'★':good?'✓':'↻')+'</div><h2 tabindex="-1">'+message+'</h2>'+
    (c.equation?'<div class="sg-text">'+c.face.replace('?',c.answer)+'</div>':'')+
    (!good?'<p>Try this one again another day.</p>':'')+
    '<h3>'+skill.title+'</h3>'+bar(now.progress)+'<p>'+now.label+(now.waiting&&!now.label.includes('tomorrow')?' · check tomorrow':'')+'</p>'+
    (last?'<p>'+run.score+' / '+(at+1)+' on your own in this round</p>':'')+
-   '<button class="sg-primary" id="sgNext">'+(last||homeAfterRound?prompt:'Next →')+'</button>'+
-   (last&&!stageWon&&!homeAfterRound?'<button data-map="here">Back to stages</button>':'')+'</section>');
+   '<button class="sg-primary" id="sgNext">'+(last?prompt:'Next →')+'</button>'+
+   (last&&!stageWon?'<button data-map="here">Back to stages</button>':'')+'</section>');
   $('sgNext').onclick=()=>{
    if(mode!=='stages'||page!=='result'||adventure.isPaused())return;
-   if(homeAfterRound||s.day!==PokeLearning.dayKey(Date.now())){$('backBtn').click();return;}
+   if(s.day!==PokeLearning.dayKey(Date.now())){$('backBtn').click();return;}
    if(!last){run.at++;question();}
    else if(stageWon||path.complete||next.waiting)map();
    else start(next.id);
   };
  }
- return {leave,refresh,home,journal};
+ return {leave,refresh,home,journal,pauseSolo,resumeSolo};
 }

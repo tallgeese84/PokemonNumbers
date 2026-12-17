@@ -30,12 +30,6 @@ function createAdventure() {
     $('adultReadyError').textContent='';adultReady.hidden=false;modal=true;
     tracker.setBlocked(true);render();$('adultReadyStart').focus();
   };
-  // The daily shortcut uses the last school-letter selection. Settings and
-  // an optional second cycle are still available through Read together.
-  function resumeTogether(){
-    if(!loaded||modal||dailyStatus().complete)return;
-    enableMission();render();newQuestion();
-  }
   function routeMission(){
     if(!mission.enabled)return false;
     if(mission.day!==today()){mission.day=today();mission.cycle=PokeAdultReading.progress(tracker?.sessions||{},today()).cycle;}
@@ -63,7 +57,7 @@ function createAdventure() {
   goal.innerHTML='<div class="adventure-dialog goal-dialog" role="dialog" aria-modal="true" aria-labelledby="goalTitle"><div class="goal-sparkles" aria-hidden="true">★</div><img class="goal-shark" src="assets/home/shark-v105.png" alt=""><h2 id="goalTitle">You did it!</h2><p id="goalMessage"></p><button class="btn" id="adventureFinish" aria-label="Go home after reading">'+PokeVisuals.icon('home')+'<span>Home</span></button><button class="btn secondary" id="adventureBonus" aria-label="Play three bonus minutes" hidden>'+PokeVisuals.icon('play')+'<span>+3 min</span></button></div>';
   document.body.append(goal);
   const dashboard=document.createElement('section');dashboard.id='learningDashboard';dashboard.className='learning-dashboard';
-  dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · Madison time</p><p>Read together with a grown-up for about 10–12 minutes: names and sounds 4 + blend/build 3, then writing 2 + supported reading 3. A grown-up records each attempt and finishes each part. Shorter practice is fine. Pause and resume later today; old app-choice history stays separate.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
+  dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · Madison time</p><p>Start today is independent: 20 minutes of English and 10 of maths across short rounds. Practise → Reading with a grown-up is optional. That 12-minute guide counts towards English, and its observations stay separate from the solo checks.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
   document.querySelector('#parentPanel .parent-head').after(dashboard);
   // The optional 12-minute reading checklist is under Practise.
   const path=document.createElement('ol');path.id='dailyReadingPath';path.className='daily-reading-path';path.setAttribute('aria-label','Today’s reading path');
@@ -80,7 +74,6 @@ function createAdventure() {
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const today=()=>C.dayKey(Date.now());
   const goalMs=()=>720000;
-  const total=()=>dailyStatus().creditedMs;
   const parentOpen=()=>$('parentPanel').style.display==='flex';
   // The focus round's movement break and the learn-first prompt pause the question timer too.
   const focusModal=()=>['focusBreak','focusGate','foxNap','buddyPick'].some(id=>{const e=$(id);return !!e&&!e.hidden;});
@@ -242,7 +235,8 @@ function createAdventure() {
     const priorDays=C.summarize(tracker.sessions,C.shiftDay(day,-7),C.shiftDay(day,-1));
     const g=PokeAdultReading.guidance(tracker.sessions,day), comparisons=C.comparisons(week,prev);
     const days=Array.from({length:7},(_,i)=>{const date=C.shiftDay(day,i-6);return {date,ms:C.summarize(tracker.sessions,date,date).practiceMs};});
-    const chartMax=Math.max(settings.goalMinutes*60000,...days.map(d=>d.ms),1);
+    const progress=clockProgress();
+    const chartMax=Math.max(progress.total,...days.map(d=>d.ms),1);
     const bars=days.map(d=>{const label=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:C.ZONE}).format(new Date(d.date+'T12:00:00Z'));return `<div class="journal-day${d.date===day?' today':''}" aria-label="${d.date}: ${mins(d.ms)} active minutes"><b>${mins(d.ms)}</b><div class="bar-track" aria-hidden="true"><span class="bar-fill" style="height:${d.ms/chartMax*100}%"></span></div><span>${d.date===day?'Today':label}</span></div>`;}).join('');
     const chart=`<div class="journal-chart"><header><strong>Last 7 days</strong><span>Active minutes per day</span></header><div class="journal-week">${bars}</div></div>`;
     const rows=Object.entries(s.sections).map(([key,ms])=>`<div class="journal-bar"><span>${esc(C.LABELS[key] || key)}</span><meter min="0" max="${Math.max(s.practiceMs,1)}" value="${ms}"></meter><b>${mins(ms)} min</b></div>`).join('');
@@ -255,7 +249,7 @@ function createAdventure() {
     // Rebuilding must not undo what the grown-up opened or closed, or jump the page.
     const box=$('parentPanel').querySelector('.ppbox'),scroll=box?box.scrollTop:0;
     $('journalBody').querySelectorAll('details[data-k]').forEach(d=>{journalOpen[d.dataset.k]=d.open;});
-    $('journalBody').innerHTML=`<p>Today’s active practice: <strong>${fmt(total())} / ${fmt(goalMs())}</strong> in the current reading routine</p><div class="journal-stats"><div><b>${mins(s.practiceMs)}</b><span>active minutes</span></div><div><b>${s.attempted}</b><span>questions attempted</span></div><div><b>${pct(s.accuracy)}</b><span>app-choice accuracy</span></div></div><p>${s.completed} completed · ${s.teaching} teaching steps · ${s.helped} helped · ${s.started-s.completed} unfinished. Foreground: ${mins(s.foregroundMs)} min; collection: ${mins(s.collectionMs)} min.</p><p class="muted">Previous 7 days: ${(priorDays.practiceMs/60000/7).toFixed(1)} active min/day, ${pct(priorDays.accuracy)} independent (${priorDays.attempted} attempts). Unsynced activity may be missing.</p>${adultSummary}${chart}<h3>Where the time went</h3>${rows || '<p>No active practice recorded in this period.</p>'}<div class="journal-table"><table><thead><tr><th>Skill and task</th><th>Independent</th><th>Help</th><th>Median response</th></tr></thead><tbody>${groups}</tbody></table></div><p class="muted">Independent = correct first response with no extra help. Built-in pictures, beads and number-line support are shown above and are compared separately. App tracing records guided completion. Free writing is observed by the grown-up and is shown separately above.</p><h3>Last 7 days vs previous 7</h3><ul>${trends || '<li>Too little data for a comparison yet.</li>'}</ul><p>Later-day checks: ${s.retention.independent}/${s.retention.checked} independent. Matched early/late sessions: ${s.fatigue.sessions}${s.fatigue.sessions?', '+pct(s.fatigue.early)+' → '+pct(s.fatigue.late):''}.</p><h3>Difficulty changes</h3><ul>${changes.map(c=>`<li>${esc(C.LABELS[c.section])} (${esc(c.skill)}): step ${c.from+1} → ${c.to+1}. ${esc(c.reason)}.</li>`).join('') || '<li>No confirmed changes in this period.</li>'}</ul><div class="journal-next"><h3>Next practice</h3><p>${esc(g.focus)}</p><p>${esc(g.duration)}</p><p><b>With real objects:</b> ${esc(g.offline)}</p></div><details><summary>Recent first-response mistakes</summary><ul>${s.mistakes.slice(-10).map(m=>`<li>${esc(C.LABELS[m.section])} (${esc(m.skill)}, ${esc(m.format)}): ${m.task?esc(m.task):[m.a,m.b].join(', ')}; answered ${esc(m.first)}, expected ${m.expected}.</li>`).join('') || '<li>None recorded.</li>'}</ul></details>`;
+    $('journalBody').innerHTML=`<p>Today · English <strong>${fmt(progress.english)} / ${fmt(progress.englishTarget)}</strong> · Maths <strong>${fmt(progress.maths)} / ${fmt(progress.mathsTarget)}</strong></p><div class="journal-stats"><div><b>${mins(s.practiceMs)}</b><span>active minutes</span></div><div><b>${s.attempted}</b><span>questions attempted</span></div><div><b>${pct(s.accuracy)}</b><span>app-choice accuracy</span></div></div><p>${s.completed} completed · ${s.teaching} teaching steps · ${s.helped} helped · ${s.started-s.completed} unfinished. Foreground: ${mins(s.foregroundMs)} min; collection: ${mins(s.collectionMs)} min.</p><p class="muted">Previous 7 days: ${(priorDays.practiceMs/60000/7).toFixed(1)} active min/day, ${pct(priorDays.accuracy)} independent (${priorDays.attempted} attempts). Unsynced activity may be missing.</p>${adultSummary}${chart}<h3>Where the time went</h3>${rows || '<p>No active practice recorded in this period.</p>'}<div class="journal-table"><table><thead><tr><th>Skill and task</th><th>Independent</th><th>Help</th><th>Median response</th></tr></thead><tbody>${groups}</tbody></table></div><p class="muted">Independent = correct first response with no extra help. Built-in pictures, beads and number-line support are shown above and are compared separately. App tracing records guided completion. Free writing is observed by the grown-up and is shown separately above.</p><h3>Last 7 days vs previous 7</h3><ul>${trends || '<li>Too little data for a comparison yet.</li>'}</ul><p>Later-day checks: ${s.retention.independent}/${s.retention.checked} independent. Matched early/late sessions: ${s.fatigue.sessions}${s.fatigue.sessions?', '+pct(s.fatigue.early)+' → '+pct(s.fatigue.late):''}.</p><h3>Difficulty changes</h3><ul>${changes.map(c=>`<li>${esc(C.LABELS[c.section])} (${esc(c.skill)}): step ${c.from+1} → ${c.to+1}. ${esc(c.reason)}.</li>`).join('') || '<li>No confirmed changes in this period.</li>'}</ul><div class="journal-next"><h3>Next practice</h3><p>${esc(g.focus)}</p><p>${esc(g.duration)}</p><p><b>With real objects:</b> ${esc(g.offline)}</p></div><details><summary>Recent first-response mistakes</summary><ul>${s.mistakes.slice(-10).map(m=>`<li>${esc(C.LABELS[m.section])} (${esc(m.skill)}, ${esc(m.format)}): ${m.task?esc(m.task):[m.a,m.b].join(', ')}; answered ${esc(m.first)}, expected ${m.expected}.</li>`).join('') || '<li>None recorded.</li>'}</ul></details>`;
     stages.journal($('journalBody'));
     const report=document.createElement('details');report.dataset.k='report';const title=document.createElement('summary');title.textContent='Daily progress report · '+day;const body=document.createElement('div');body.className='daily-report';report.append(title,body);
     // The long text report is only built when someone opens it.
@@ -270,7 +264,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:117,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:118,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -282,8 +276,8 @@ function createAdventure() {
     }catch(e){syncMessage='Learning history not fully synced — local records are retained. Check connection and Firebase family rules.';}
     finally{syncing=false;render();if(changedRemote)stages.refresh();if(parentOpen()){if(changedRemote)journal();else $('journalSync').textContent=syncMessage+(lastSync?' · last confirmed upload '+new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE}):'')+(dirty.size?' · local changes waiting to sync':'');}}
   }
-  pause.onclick=()=>{tracker.tick();tracker.idle=true;idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();render();};
-  $('adventureResume').onclick=()=>{idle.hidden=true;tracker.resume();tracker.setBlocked(blocked());render();};
+  pause.onclick=()=>{stages.pauseSolo();tracker.tick();tracker.idle=true;idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();render();};
+  $('adventureResume').onclick=()=>{idle.hidden=true;tracker.resume();tracker.setBlocked(blocked());render();stages.resumeSolo();};
   function home(){modal=false;goal.hidden=true;idle.hidden=true;readingBreak.hidden=true;shutUp();reading.leave();if(typeof mathPath!=='undefined')mathPath.leave();if(typeof fox!=='undefined')fox.leave();stopZap();stopRace();lnStopLoop();abStopLoop();stopHide();mode='home';show('home');renderBuddyHome();tracker?.setBlocked(false);save();}
   $('adventureRest').onclick=home;$('adventureFinish').onclick=home;
   $('readingBreakHome').onclick=home;
@@ -306,9 +300,9 @@ function createAdventure() {
   setInterval(()=>{
     if(!loaded)return;updateLease();tracker.setBlocked(blocked());tracker.tick();
     if(mode==='home'&&$('todayBtn').dataset.day!==today())stages.home();
-    if(tracker.idle && tracker.current && !document.hidden && !blocked()){idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();}
+    if(tracker.idle && tracker.current && !document.hidden && !blocked()){stages.pauseSolo();idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();}
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,dailyStatus,resumeTogether,refreshPause,paintClock,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,dailyStatus,refreshPause,paintClock,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }

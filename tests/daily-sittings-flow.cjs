@@ -101,7 +101,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  assert.equal(w.localStorage.getItem('cubs_shiny'),'151');
  assert.equal(w.eval('adventure.tracker.sessions["sittings-synthetic"].rev'),old.rev);
  console.log('Direct counting, addition, subtraction, number writing and maths path verified; saved reading and rewards retained.');
- const start=async()=>{practise();click($('startAdventure'));await until(()=>!$('adultReady').hidden,'adult preparation');assert.equal(w.eval('adventure.tracker.current'),null);click($('adultReadyStart'));await until(()=>w.eval('adventure.tracker.question()')?.observer==='grown-up','adult task');};
+ const start=async()=>{practise();$('togetherProgress').open=true;click($('startAdventure'));await until(()=>!$('adultReady').hidden,'adult preparation');assert.equal(w.eval('adventure.tracker.current'),null);click($('adultReadyStart'));await until(()=>w.eval('adventure.tracker.question()')?.observer==='grown-up','adult task');};
  const observe=async(outcome='independent')=>{const id=w.eval('adventure.tracker.question().id');click(d.querySelector('[data-outcome="'+outcome+'"]'));await until(()=>w.eval('adventure.tracker.current')===null,'observation saved');click(d.querySelector('#rdActions .read-next'));await until(()=>w.eval('adventure.tracker.question()')?.id!==id&&w.eval('adventure.tracker.question()'),'next task');};
  const draw=()=>{const canvas=d.querySelector('.adult-writing-canvas');assert(canvas);canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:250});for(const [name,x,y] of [['pointerdown',100,70],['pointermove',130,170],['pointerup',180,170]]){const e=new w.Event(name,{bubbles:true,cancelable:true});Object.assign(e,{pointerId:1,pointerType:'pen',button:0,clientX:x,clientY:y});canvas.dispatchEvent(e);}};
  const finishPart=async()=>{assert.equal(w.eval('adventure.tracker.question().kind'),'adultStageEnd');click(d.querySelector('#rdActions .read-next'));await sleep(40);};
@@ -123,7 +123,9 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  assert.equal(w.eval('adventure.dailyStatus().cycle'),0);assert.equal(w.eval('adventure.dailyStatus().stage.id'),'writing');assert.equal(w.eval('adventure.dailyStatus().creditedMs'),minutes);
  assert.equal(timeLeft(),savedTime,'both subjects survive a reload');
  assert.equal($('todayTitle').textContent,'Continue');
- click($('todayBtn'));await until(()=>w.eval('adventure.tracker.question()')?.dailyStage==='writing','resume writing directly');
+ click($('todayBtn'));await until(()=>w.eval('adventure.tracker.question()')?.soloVersion===1,'Continue stays solo when an adult sitting is partway done');
+ assert(!$('sgAdult')&&$('adultReady').hidden);
+ click($('backBtn'));await start();assert.equal(w.eval('adventure.tracker.question()').dailyStage,'writing','optional together session still resumes');
  assert($('adultReady').hidden);assert.equal(w.eval('adventure.tracker.question().writingMode'),'copy');
  assert.equal(w.eval('adventure.tracker.question().writingSurface'),'tablet');
  click(d.querySelector('[data-outcome="independent"]'));assert(w.eval('adventure.tracker.current'),'a blank pad cannot be marked as written');assert.match($('rdFeedback').textContent,/writing in the box/);

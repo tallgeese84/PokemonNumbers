@@ -214,7 +214,8 @@ function createFocus(){
  document.body.append(gate);
  // Finishing the guided reading sitting is also a full lesson, even though
  // adult observations are deliberately outside the solo focus score.
- const locked=()=>settings.firstThen&&settings.rounds&&!F.earnedPlay(state,today())&&!adventure.dailyStatus().complete;
+ let soloDay='',soloAnswers=0;
+ const locked=()=>settings.firstThen&&settings.rounds&&!(soloDay===today()&&soloAnswers>=4)&&!F.earnedPlay(state,today())&&!adventure.dailyStatus().complete;
  let tour=0,lastSaid='',demoTimer=0;
  const tell=t=>{lastSaid=t;speak(t);};
  function demoSetup(emoji){
@@ -277,14 +278,14 @@ function createFocus(){
  },true);
  $('focusGateBack').onclick=()=>{clearTimeout(tour);clearInterval(demoTimer);gate.hidden=true;try{shutUp();}catch(e){}};
  $('focusGateListen').onclick=()=>{if(lastSaid)speak(lastSaid);};
- function renderGate(){const l=locked();for(const id of PLAYS)$(id)?.classList.toggle('focus-locked',l);}
+ function renderGate(count){if(Number.isInteger(count)){soloDay=today();soloAnswers=count;}const l=locked();for(const id of PLAYS)$(id)?.classList.toggle('focus-locked',l);}
 
  /* ---------- grown-ups ---------- */
  const panel=document.createElement('details');panel.className='parent-settings focus-panel';panel.id='focusPanel';
  panel.innerHTML='<summary>Focus &amp; screen</summary><div class="parent-settings-content">'+
   '<label class="focus-toggle"><input type="checkbox" id="focusAwake"> Keep the screen on while the app is in use</label><p class="muted" id="focusAwakeStatus"></p>'+
   '<label class="focus-toggle"><input type="checkbox" id="focusRounds"> Focus rounds in lessons (path of stones, reminders, movement break)</label>'+
-  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games and My Pokémon open after one finished focus round or the reading routine each day (Buddy is always open)</label>'+
+  '<label class="focus-toggle"><input type="checkbox" id="focusFirst"> Learn first, then play: Games and My Pokémon open after four solo answers, a focus round or the reading routine each day (Buddy is always open)</label>'+
   '<button class="btn secondary" id="focusIntroAgain">Play Buddy’s spoken introduction for Jonah</button><div id="focusStats"></div></div>';
  $('learningDashboard').before(panel);
  panel.addEventListener('toggle',()=>{if(panel.open)renderPanel();});
