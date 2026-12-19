@@ -12,7 +12,7 @@ function report(sessions,devices,date){
   const advice=require('../adult-reading.js').guidance(sessions,date);
   const deviceTimes=Object.values(devices || {}).map(d=>d.lastSeenAt || 0);
   const lastSync=Math.max(0,...deviceTimes);
-  const syncLine=lastSync ? new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE})+' Madison time' : 'No device heartbeat received';
+  const syncLine=lastSync ? new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE})+' Singapore time' : 'No device heartbeat received';
   const lines=[`PokéMath — ${date}`, '',
     `Estimated active practice: ${mins(daily.practiceMs)} minutes. Foreground app time: ${mins(daily.foregroundMs)} minutes. Collection browsing: ${mins(daily.collectionMs)} minutes.`,
     `Questions: ${daily.attempted} attempted, ${daily.completed} completed, ${daily.started-daily.completed} unfinished.`,

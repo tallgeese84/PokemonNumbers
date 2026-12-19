@@ -20,7 +20,7 @@ function verify(raw,before,after,expected,now=Date.now()){
  if(!Number.isFinite(ms)||ms>now+300000||ms>Date.parse(z.modified)+300000)fail('export timestamp');
  if(expected.student==='Hana'&&new Date(ms).toISOString()!==b.exportedAtISO)fail('conflicting export dates');
  const zone=b.timeZone||b.timezone||b.learningPlanReview?.timeZone;
- if(zone&&zone!=='America/Chicago')fail('unexpected learning timezone');
+ if(zone&&zone!=='America/Chicago'&&!(expected.student==='Jonah'&&zone==='Asia/Singapore'))fail('unexpected learning timezone');
  return {source:b,proof:{student:expected.student,fileId:z.id,sourceModifiedAt:z.modified,sourceExportedAt:new Date(ms).toISOString(),bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),transport:'complete-authenticated-download'}};
 }
 module.exports={verify};

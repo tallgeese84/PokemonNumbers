@@ -20,7 +20,7 @@ No Gmail connection, Gmail password, or Gmail API is used. GitHub Actions sends 
 4. Actions → **Daily PokéMath report** → Run workflow with **dry_run checked**. It validates private data/configuration without emailing or printing learning data.
 5. Run once with dry_run unchecked to verify delivery. Then add the repository **variable** `POKEMATH_REPORTS_ENABLED` = `true`.
 
-Schedule: **08:00 America/Chicago**, including daylight-saving changes. The report covers the previous local calendar day. GitHub can delay scheduled runs; public-repository schedules may disable after 60 days without repository activity. The workflow does not promise exact-to-the-minute delivery.
+Schedule: **08:00 America/Chicago**, including daylight-saving changes. The report covers the previous Singapore calendar day, matching Jonah’s timer. GitHub can delay scheduled runs; public-repository schedules may disable after 60 days without repository activity. The workflow does not promise exact-to-the-minute delivery.
 
 Reports show estimated active practice, foreground and collection time, sections, independent versus helped answers, comparable weekly trends with sample sizes, later-day checks, difficulty changes, first-response mistakes, and a suggested next practice/offline activity. Historical time before v57 cannot be recovered.
 

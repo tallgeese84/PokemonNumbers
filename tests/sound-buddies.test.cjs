@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const B=require('../reading-buddies.js'),C=require('../learning-core.js'),R=require('../reading-core.js'),A=require('../reading-art.js'),P=require('../reading-phonics.js'),Mirror=require('../drive-mirror.js');
-const day1=Date.parse('2026-10-03T16:00:00Z'),day2=day1+86400000;
+const day1=Date.parse('2026-10-03T12:00:00+08:00'),day2=day1+86400000;
 const sessions=qs=>({s:{id:'s',rev:1,days:{},questions:Object.fromEntries(qs.map((q,i)=>['q'+i,q]))}});
 const event=(it,at,extra={})=>({...it,section:'read',skill:'buddies',startedAt:at,completedAt:at+1,day:C.dayKey(at),responses:[{correct:true}],...extra});
 test('all 26 letters have distinct real artwork, sound clips and illustrated keywords',()=>{

@@ -6,7 +6,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,label){const start=Date.now();while(Date.now()-start<10000){if(fn())return;await sleep(20);}throw Error('Timeout: '+label);}
 const test=require('node:test');
 test('stage map, writing, help, saved answers, recheck and a real unlock in the app',async t=>{
- let now=Date.parse('2026-10-11T15:00:00Z');
+ let now=Date.parse('2026-10-11T04:59:54Z');
  const G=require('../stages-core.js');
  const prev={};
  for(const item of G.tracks.maths[0].skills.slice(1))prev[item.id]=C.dayKey(now);
@@ -35,9 +35,9 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   click(d.querySelector('#stageChoices [data-track="'+subject+'"]'));
   await until(()=>select('.sg-trail'),'stage map');
  };
- const reload=async()=>{
+ const reload=async(delay=86400000)=>{
   saved=Object.fromEntries(Object.entries(w.localStorage).filter(([k])=>k!=='pokemath_timer_lease'));
-  w.close();now+=86400000;
+  w.close();now+=delay;
   dom=await load();w=dom.window;d=w.document;w.eval('addStar=()=>{}');
  };
  const advance=ms=>{now+=ms;w.eval('adventure.tracker.tick();adventure.render()');};
@@ -71,6 +71,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert($('adultReady').hidden);assert(!$('todayProgress').hidden);
  assert.equal($('todayProgress').parentElement.id,'app');
  advance(2300);assert.equal(remaining(),'29:58 left today');
+ // Crossing midnight Chicago (1 pm in October) during a break must not erase the first question.
  click($('adventurePause'));advance(4000);assert.equal($('idleRemaining').textContent,remaining());
  assert.equal(remaining(),'29:58 left today');
  click($('adventureResume'));advance(1700);assert.equal(remaining(),'29:56 left today');
@@ -174,6 +175,9 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.deepEqual([...seen].sort(),['maths','reading','sounds','words','writing']);
  assert.equal(w.eval('mode'),'home');assert.equal(remaining(),'All done for today!');
  assert.equal(w.eval('adventure.dailyStatus().ms'),0);
+ assert.equal($('todayTitle').textContent,'All done!');
+ await reload(3600000);
+ assert.equal(remaining(),'All done for today!','completion survives a same-day restart');
  assert.equal($('todayTitle').textContent,'All done!');
  assert.deepEqual(errors,[]);
 });

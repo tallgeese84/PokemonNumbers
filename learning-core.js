@@ -4,7 +4,9 @@
   else root.PokeLearning = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const ZONE = 'America/Chicago';
+  // Jonah's study day is the same on every device. The family plan has its own clock.
+  const ZONE = 'Asia/Singapore';
+  const OLD_ZONE = 'America/Chicago';
   const IDLE_MS = 60000;
   const LABELS = {goals:'Learning path',foundation:'Number foundations',count:'Counting', add:'Adding', sub:'Taking away', zap:'Wild Catch', hide:'Hide and Seek', abacus:'Bead Counter', line:'Number Line', trace:'Number writing', tower:'Number Race', read:'Reading', path:'Maths path'};
   /* Addition climbs in small earned steps. Each step changes ONE thing:
@@ -57,7 +59,43 @@
   const shiftDay = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 86400000).toISOString().slice(0,10);
   const median = xs => { const s = xs.filter(Number.isFinite).sort((a,b)=>a-b); return s.length ? (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2 : null; };
   const values = x => Object.values(x || {});
-  function allQuestions(sessions) { return values(sessions).flatMap(s=>values(s.questions)).sort((a,b)=>(a.completedAt || a.startedAt)-(b.completedAt || b.startedAt)); }
+  // v118 and earlier used Chicago dates. Project each old snapshot once, without
+  // writing back to the backup or counting both versions of a synced session.
+  const converted = new WeakMap();
+  function studySession(s) {
+    if (s.zone===ZONE || !(s.build<=118) || !Number.isFinite(s.startedAt)) return s;
+    const cached=converted.get(s);
+    if(cached && cached.rev===s.rev) return cached;
+    const questions={},days={};
+    for(const [id,q] of Object.entries(s.questions||{})){
+      if(!Number.isFinite(q.startedAt)){questions[id]=q;continue;}
+      const day=dayKey(q.startedAt),out={...q,day};
+      if(q.dailyDay && q.dailyDay===q.day)out.dailyDay=day;
+      if(q.activeByDay){
+        out.activeByDay={};
+        // A single question can straddle the old 1/2 pm cutoff. Both pieces
+        // belong to the same study day. Retain later, resumed work separately.
+        const end=q.completedAt||q.responses?.at(-1)?.at||q.helps?.at(-1)?.at||q.startedAt;
+        for(const [old,ms] of Object.entries(q.activeByDay)){
+          const date=old===dayKey(q.startedAt,OLD_ZONE)?day:
+            old===dayKey(end,OLD_ZONE)?dayKey(end):old;
+          out.activeByDay[date]=(out.activeByDay[date]||0)+ms;
+        }
+      }
+      questions[id]=out;
+    }
+    const start=dayKey(s.startedAt);
+    for(const [old,m] of Object.entries(s.days||{})){
+      const date=old===dayKey(s.startedAt,OLD_ZONE)?start:old;
+      const entry=days[date]||={practiceMs:0,foregroundMs:0,collectionMs:0,sections:{}};
+      for(const k of ['practiceMs','foregroundMs','collectionMs'])entry[k]+=m[k]||0;
+      for(const [k,v] of Object.entries(m.sections||{}))entry.sections[k]=(entry.sections[k]||0)+v;
+    }
+    const result={...s,zone:ZONE,questions,days};
+    converted.set(s,result);
+    return result;
+  }
+  function allQuestions(sessions) { return values(sessions).flatMap(s=>values(studySession(s).questions)).sort((a,b)=>(a.completedAt || a.startedAt)-(b.completedAt || b.startedAt)); }
   function independent(q) { return !!q.completedAt && !q.teach && !q.helped && !q.echo && !q.unverifiedResume && q.responses?.length === 1 && q.responses[0].correct; }
   function factKey(q) { if(q.section==='goals')return q.item; return [q.skill,q.a,q.b,q.expected,q.format].join(':'); }
   function groupKey(q) { return [q.section,q.skill,q.range,q.support,q.format].join('|'); }
@@ -134,7 +172,7 @@
       this.now=now; this.id=id; this.sessions=sessions; this.onChange=onChange;
       this.sessionId=String(now())+'_'+id(); this.current=null; this.visible=true; this.blocked=false;
       this.section='home'; this.lastTick=now(); this.lastInteraction=now(); this.idle=false;
-      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:118};
+      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:119,zone:ZONE};
     }
     changed(sid=this.sessionId) { const s=this.sessions[sid]; s.rev++; s.updatedAt=this.now(); this.onChange(sid); }
     tick() {
@@ -178,10 +216,14 @@
       if(this.lastPracticeAt && this.now()-this.lastPracticeAt>300000){
         const deviceId=this.sessions[this.sessionId].deviceId;
         this.sessionId=String(this.now())+'_'+this.id();
-        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:118};
+        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:119,zone:ZONE};
         this.lastPracticeAt=this.now();
       }
-      if (ref && this.sessions[ref.sid]?.questions?.[ref.qid] && !this.sessions[ref.sid].questions[ref.qid].completedAt) this.current=ref;
+      if (ref && this.sessions[ref.sid]?.questions?.[ref.qid] && !this.sessions[ref.sid].questions[ref.qid].completedAt) {
+        // Convert before the first new tick so the two calendars never mix.
+        this.sessions[ref.sid]=studySession(this.sessions[ref.sid]);
+        this.current=ref;
+      }
       else {
         const qid=this.id();
         this.sessions[this.sessionId].questions[qid]={...meta,id:qid,startedAt:this.now(),day:dayKey(this.now()),activeMs:0,responses:[],helps:[],helped:false,unverifiedResume:!!ref};
@@ -226,7 +268,7 @@
       completed:completed.length,independent:independentQs.length,helped:attempted.filter(q=>q.helped).length,
       accuracy:attempted.length ? independentQs.length/attempted.length : null,
       medianMs:median(independentQs.map(q=>q.firstResponseMs)),groups:{},mistakes:[],retention:{checked:0,independent:0},fatigue:{sessions:0,early:null,late:null}};
-    for(const s of values(sessions))for(const [day,m] of Object.entries(s.days || {}))if(day>=from && day<=to){
+    for(const s of values(sessions))for(const [day,m] of Object.entries(studySession(s).days || {}))if(day>=from && day<=to){
       for(const k of ['practiceMs','foregroundMs','collectionMs'])summary[k]+=m[k] || 0;
       for(const [k,v] of Object.entries(m.sections || {}))summary.sections[k]=(summary.sections[k] || 0)+v;
     }
@@ -240,7 +282,7 @@
     for(const g of values(summary.groups)){g.accuracy=g.independent/g.n;g.medianMs=median(g.times);delete g.times;}
     let early=0,late=0;
     for(const s of values(sessions)) {
-      const list=values(s.questions).filter(q=>q.day>=from && q.day<=to && q.responses?.length && !q.teach && q.observer!=='grown-up').sort((a,b)=>a.startedAt-b.startedAt);
+      const list=values(studySession(s).questions).filter(q=>q.day>=from && q.day<=to && q.responses?.length && !q.teach && q.observer!=='grown-up').sort((a,b)=>a.startedAt-b.startedAt);
       if(list.length<10)continue;
       const first=list.slice(0,5), last=list.slice(-5);
       // Only compare sessions with a consistent task mix; changing difficulty is not fatigue.
@@ -266,5 +308,5 @@
       offline:weak?.skill==='sub' ? 'Use five toys: hide some and ask how many are hidden.' : 'Use five toys: make two groups and ask how many altogether.'
     };
   }
-  return {ARITHMETIC,subtractionRows,stagesFor,stageIndex,fitsStage,missionSection,ZONE,IDLE_MS,LABELS,dayKey,shiftDay,median,Tracker,planFor,summarize,comparisons,guidance,allQuestions,independent,factKey,groupKey};
+  return {ARITHMETIC,subtractionRows,stagesFor,stageIndex,fitsStage,missionSection,ZONE,IDLE_MS,LABELS,dayKey,shiftDay,median,Tracker,planFor,summarize,comparisons,guidance,studySession,allQuestions,independent,factKey,groupKey};
 });

@@ -228,7 +228,7 @@
  function practiceTime(sessions,day){
   const time=Object.fromEntries(areas.map(k=>[k,0]));
   for(const s of Object.values(sessions)){
-   for(const q of Object.values(s.questions||{})){
+   for(const q of Object.values(C.studySession(s).questions||{})){
     const ms=activeToday(q,day);
     if(!Number.isFinite(ms)||ms<=0)continue;
     const area=bucket(q);

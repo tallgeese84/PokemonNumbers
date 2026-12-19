@@ -39,7 +39,7 @@ function make(skill,p,random=Math.random){
 function dailyReport(sessions,day,lastSync=0,dirty=false){
  const s=C.summarize(sessions,day),week=C.summarize(sessions,C.shiftDay(day,-6),day),prev=C.summarize(sessions,C.shiftDay(day,-13),C.shiftDay(day,-7));
  const pct=x=>x===null?'not enough data':Math.round(x*100)+'%';
- const text=[`Jonah’s daily progress — ${day} (Madison time)`,`Estimated active practice: ${(s.practiceMs/60000).toFixed(1)} minutes. ${s.attempted} questions attempted; ${s.completed} completed.`,`First-try success without extra help: ${s.independent}/${s.attempted} (${pct(s.accuracy)}). Extra help: ${s.helped}.`,`Built-in visual tasks show supported understanding, not proof of mental arithmetic or a particular strategy.`];
+ const text=[`Jonah’s daily progress — ${day} (Singapore time)`,`Estimated active practice: ${(s.practiceMs/60000).toFixed(1)} minutes. ${s.attempted} questions attempted; ${s.completed} completed.`,`First-try success without extra help: ${s.independent}/${s.attempted} (${pct(s.accuracy)}). Extra help: ${s.helped}.`,`Built-in visual tasks show supported understanding, not proof of mental arithmetic or a particular strategy.`];
  for(const g of Object.values(s.groups))text.push(`${labels[g.skill]||C.LABELS[g.section]||g.skill} · within ${g.range} · ${g.support}: ${g.independent}/${g.n} first-try, ${g.helped} helped; typical independent response ${g.medianMs===null?'not yet available':(g.medianMs/1000).toFixed(1)+' seconds'}.`);
  if(!s.attempted)text.push('No attempts in the available records for this date. This does not prove no practice occurred on an unsynced device.');
  text.push(`Teaching steps completed: ${s.teaching}. Models and guided tries are excluded from independent accuracy.`);

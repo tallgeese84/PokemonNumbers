@@ -77,7 +77,7 @@ function mergeJonah_(old,incoming,receivedAt){
  var sessions=Object.assign(Object.create(null),old?old.sessions:{});
  Object.keys(incoming.sessions).forEach(function(id){var s=incoming.sessions[id];if(!sessions[id]||s.rev>sessions[id].rev)sessions[id]=s;});
  // Explicit envelope allowlist: no connection settings or credentials in the mirror.
- return {app:'PokéMath learning',version:1,schema:1,build:meta.build,child:'Jonah',timezone:'America/Chicago',exportedAt:meta.exportedAt,receivedAt:receivedAt,
+ return {app:'PokéMath learning',version:1,schema:1,build:meta.build,child:'Jonah',timezone:meta.timezone==='Asia/Singapore'?'Asia/Singapore':'America/Chicago',exportedAt:meta.exportedAt,receivedAt:receivedAt,
   lastCloudSyncAt:Math.max(Number(old&&old.lastCloudSyncAt)||0,Number(incoming.lastCloudSyncAt)||0),settings:{goalMinutes:meta.settings&&meta.settings.goalMinutes||15},sessions:sessions,
   notes:'Merged by session ID and revision; retains earlier uploads. Other devices may have unsynced activity. receivedAt is relay receipt time, not proof of new practice.'};
 }

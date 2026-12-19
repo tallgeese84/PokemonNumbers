@@ -1,3 +1,8 @@
+## v119 · One day on the shark timer
+
+- The countdown, Continue, stage checks and learning journal follow Singapore dates on every device. The day rolls over at midnight in Singapore, including when the app stays open.
+- Older Chicago-dated sessions are read using their timestamps. Work on both sides of the former afternoon cutoff counts once. English and maths still have separate 20- and 10-minute targets. The family nightly plan keeps its own schedule.
+
 ## v118 · Independent daily practice
 
 - **Start today** and **Continue** choose a solo round. Tap an answer or build it in order; one blue arrow leads to the next question or round. The app balances active time against 20 minutes of English and 10 of maths. It uses the same saved day and shark timer.

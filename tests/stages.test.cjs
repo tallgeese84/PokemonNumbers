@@ -117,7 +117,7 @@ test('matching independent maths and adult letter history transfers, never pictu
  assert(l.get().paths.maths.list[1].locked,'the rest of stage one is still needed');
 });
 test('daily plan splits active work across midnight and does not count passive taps or double-count daily reading',()=>{
- let now=Date.parse('2026-12-10T05:59:59Z');
+ let now=Date.parse('2026-12-09T15:59:59Z');
  const t=new C.Tracker({now:()=>now});
  t.begin({section:'read',dailyVersion:2,dailyStage:'words',kind:'adultBlend'});
  now+=3500;t.observe('independent');t.setSection('home');
@@ -126,6 +126,41 @@ test('daily plan splits active work across midnight and does not count passive t
  t.begin({section:'cards'});now+=3000;t.tick();
  assert.equal(G.status(t.sessions,'2026-12-09').time.words,1000);
  assert.deepEqual(G.status(t.sessions,'2026-12-10').time,{sounds:0,words:2500,writing:0,reading:0,maths:2500});
+});
+
+test('a saved morning and afternoon make one Singapore day after a cold start or repeated sync',()=>{
+ const day='2026-12-18',old='2026-12-17',at=hour=>Date.parse(day+'T'+hour+'+08:00');
+ const morning=at('09:00:00'),afternoon=at('15:00:00');
+ const early={id:'early',build:118,rev:2,startedAt:morning,updatedAt:at('14:01:00'),
+  days:{[old]:{practiceMs:1199000,sections:{read:1199000}},[day]:{practiceMs:1000,sections:{read:1000}}},
+  questions:{
+   a:{section:'read',startedAt:morning,day:old,activeMs:1198000,completedAt:morning+1198000},
+   b:{section:'read',startedAt:at('13:59:59'),completedAt:at('14:00:01'),day:old,activeMs:2000,activeByDay:{[old]:1000,[day]:1000}}}};
+ const late={id:'late',build:118,rev:1,startedAt:afternoon,updatedAt:afternoon+600000,
+  days:{[day]:{practiceMs:600000,sections:{sub:600000}}},
+  questions:{c:{section:'sub',startedAt:afternoon,day,activeMs:600000,activeByDay:{[day]:600000}}}};
+ const saved={early,late},before=JSON.stringify(saved),now=at('17:00:00');
+ const tracker=new C.Tracker({now:()=>now,sessions:{early}});
+ const plan=(ss,d=day)=>G.todayPlan(G.status(ss,d));
+ assert.equal(plan(tracker.sessions).remaining,600000);
+ assert.equal(plan(tracker.sessions).skill.subject,'maths');
+ tracker.merge(saved);tracker.merge(structuredClone(saved));
+ const reopened=JSON.parse(JSON.stringify(tracker.sessions));
+ assert.equal(plan(reopened).kind,'done');
+ assert.equal(plan(reopened,old).ms,0);
+ assert.equal(C.summarize(reopened,day).practiceMs,1800000);
+ assert.deepEqual(C.summarize(reopened,day).sections,{read:1200000,sub:600000});
+ assert.equal(JSON.stringify(saved),before,'reading history does not edit raw sync records');
+});
+
+test('resuming a pre-update question does not lose, double or move its old seconds',()=>{
+ let now=Date.parse('2026-12-18T15:30:00+08:00');
+ const startedAt=Date.parse('2026-12-18T08:30:00+08:00');
+ const s={id:'s',build:118,rev:1,startedAt,days:{},questions:{a:{section:'sub',startedAt,day:'2026-12-17',activeMs:3000,activeByDay:{'2026-12-17':3000}}}};
+ const t=new C.Tracker({now:()=>now,sessions:{s}});
+ t.begin({section:'sub'},{sid:'s',qid:'a'});now+=2000;t.answer(2,true);
+ assert.equal(G.status(t.sessions,'2026-12-18').time.maths,5000);
+ assert.equal(G.status(t.sessions,'2026-12-17').time.maths,0);
 });
 
 test('daily clock counts each subject once and never lets extra practice replace the other',()=>{
