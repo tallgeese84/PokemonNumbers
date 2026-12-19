@@ -6,6 +6,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,label){const start=Date.now();while(Date.now()-start<10000){if(fn())return;await sleep(20);}throw Error('Timeout: '+label);}
 const test=require('node:test');
 test('stage map, writing, help, saved answers, recheck and a real unlock in the app',async t=>{
+ process.env.TZ='Asia/Singapore';
  let now=Date.parse('2026-10-11T04:59:54Z');
  const G=require('../stages-core.js');
  const prev={};
@@ -179,5 +180,12 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  await reload(3600000);
  assert.equal(remaining(),'All done for today!','completion survives a same-day restart');
  assert.equal($('todayTitle').textContent,'All done!');
+ // Keep the tab open across the former Singapore boundary on a US tablet.
+ process.env.TZ='America/Chicago';
+ now=Date.parse('2026-10-13T15:59:59Z');advance(0);
+ assert.equal(remaining(),'All done for today!');
+ advance(2000);assert.equal(remaining(),'All done for today!');
+ now=Date.parse('2026-10-14T05:00:01Z');advance(0);
+ assert.equal(remaining(),'30:00 left today','midnight in Chicago starts the new local day');
  assert.deepEqual(errors,[]);
 });

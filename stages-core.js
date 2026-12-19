@@ -227,8 +227,8 @@
  const activeToday=(q,day)=>q?.activeByDay?(q.activeByDay[day]||0):q?.day===day?(q.activeMs||0):0;
  function practiceTime(sessions,day){
   const time=Object.fromEntries(areas.map(k=>[k,0]));
-  for(const s of Object.values(sessions)){
-   for(const q of Object.values(C.studySession(s).questions||{})){
+  for(const s of C.studySessions(sessions)){
+   for(const q of Object.values(s.questions||{})){
     const ms=activeToday(q,day);
     if(!Number.isFinite(ms)||ms<=0)continue;
     const area=bucket(q);
@@ -258,7 +258,7 @@
   }
   const history=C.allQuestions(sessions);
   for(const q of history){
-   if(q.soloVersion===1&&q.section==='goals'&&q.completedAt&&!q.teach&&stamp(q.completedAt,q.day)===day)soloCount++;
+   if(q.soloVersion===1&&q.section==='goals'&&q.completedAt&&!q.teach&&(q.responses?.at(-1)?.day||stamp(q.completedAt,q.day))===day)soloCount++;
    const ref=evidence(q);
    if(!ref)continue;
    const [id,key]=ref,card=skills[id]?.cards&&pick(skills[id],key);
@@ -266,7 +266,8 @@
    const first=q.responses?.[0],at=Math.min(first?.at??Infinity,q.helps?.[0]?.at??Infinity);
    const model=q.kind==='letterModel';
    if(!first&&!q.helped&&!model)continue;
-   const date=stamp(at,stamp(q.completedAt,q.day));
+   const event=at===first?.at?first:q.helps?.[0];
+   const date=event?.day||stamp(at,stamp(q.completedAt,q.day));
    if(!date||date>day)continue;
    const ok=!model&&C.independent(q)&&(card.adult?q.observer==='grown-up'&&q.adultOutcome==='independent':
     (q.observer!=='grown-up'&&String(q.expected)===card.answer&&String(first?.value)===card.answer));

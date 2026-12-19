@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const Daily=require('../reading-daily.js'),R=require('../reading-core.js'),C=require('../learning-core.js'),A=require('../reading-art.js');
-const day='2026-10-03',at=Date.parse(day+'T12:00:00+08:00');
+const day='2026-10-03',at=Date.parse(day+'T12:00:00');
 const sessions=qs=>({s:{id:'s',rev:1,days:{},questions:Object.fromEntries(qs.map((q,i)=>[i,{id:String(i),startedAt:at+i,completedAt:at+i+1,day,section:'read',responses:[{correct:true}],...q}]))}});
 const daily=(stage,extra={})=>({dailyVersion:1,dailyDay:day,dailyCycle:0,dailyStage:stage,kind:'hunt',...extra});
 test('four stages retain their order and cannot be skipped using old practice or time alone',()=>{

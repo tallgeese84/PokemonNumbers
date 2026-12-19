@@ -15,3 +15,16 @@ test('story selection and read-and-act prerequisite teaching retain normal behav
 test('math priorities change an eligible task but cannot bypass checks, foundations, locks or due review',()=>{const base={type:'path',skill:'numeral10'},s=M.freshState(),p=plan();assert.equal(N.mathRoute(base,p,{},s,M,C,NOW).skill,'compare10');for(const b of [{type:'check'},{type:'foundation',skill:'take'},{type:'quiz',mode:'sub'},{...base,review:true}])assert.deepEqual(N.mathRoute(b,p,{},s,M,C,NOW),b);p.subjects.maths.skills=['tensones'];assert.deepEqual(N.mathRoute(base,p,{},s,M,C,NOW),base);p.subjects.maths.skills=['compare10'];assert.deepEqual(N.mathRoute(base,p,{},s,M,C,NOW,['numeral10']),base);});
 test('math priorities have a two-skill daily budget; same-date revision does not reset use',()=>{const p=plan(),sessions={s:{id:'s',rev:1,questions:{a:{id:'a',section:'path',skill:'compare10',nightlyPlan:Core.identity(p),startedAt:NOW},b:{id:'b',section:'path',skill:'numeral10',nightlyPlan:Core.identity(p),startedAt:NOW}}}};p.revision=2;const base={type:'path',skill:'numeral10'};assert.deepEqual(N.mathRoute(base,p,sessions,M.freshState(),M,C,NOW),base);});
 test('tracker and existing mirror retain answer provenance and receipts without changing assistance, old sessions or collection',()=>{const t=new C.Tracker({now:()=>NOW}),prior={id:'old',rev:8,questions:{q:{id:'q',correct:true}},days:{}};t.sessions.old=copy(prior);const original=JSON.stringify(prior),round=N.readingRound({},R.freshState(),{day,cycle:0,stage:Daily.STAGES[1]},plan(),Daily,()=>.2,NOW),prepared=Tutor.prepare(round,{}),it=prepared.items.find(x=>x.nightlyPlan);t.begin({section:'read',...it});t.help('guided practice');const answered=t.question();t.answer(it.answer,true);assert.equal(C.independent(answered),false);const slot=t.sessions[t.sessionId];slot.learningState={nightlyPlan:{updatedAt:NOW,state:{schema:1,student:'Jonah',active:Core.identity(plan())}}};const b=Mirror.backup({sessions:t.sessions});assert.deepEqual(b.sessions.old,prior);assert.equal(JSON.stringify(prior),original);assert.equal(b.sessions[t.sessionId].learningState.nightlyPlan.state.student,'Jonah');assert.equal(b.sessions[t.sessionId].questions[answered.id].nightlyPlan.planId,plan().id);});
+
+test('Jonah uses device midnight for a cached plan, independent of the publisher clock',async t=>{
+ const previous=process.env.TZ;
+ t.after(()=>{if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;});
+ process.env.TZ='Asia/Tokyo';
+ const e=env();e.setNow(Date.parse('2026-10-08T14:59:59Z'));
+ await e.client.refresh(true);assert.equal(e.client.adopt().sessionDate,'2026-10-08');
+ e.setNow(Date.parse('2026-10-08T15:00:01Z'));
+ assert.equal(e.client.plan(),null);
+ await e.client.refresh();assert.equal(e.requests.length,2);
+ assert.equal(e.client.report().delivery.timeZone,'Asia/Tokyo');
+ assert.equal(e.client.report().delivery.localDate,'2026-10-09');
+});

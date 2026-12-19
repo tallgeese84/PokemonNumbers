@@ -5,11 +5,11 @@ const APP='PokéMath learning',CONFIG='pokemath_drive_mirror_v1';
 function validUrl(url){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url||'');}
 function configured(c){return c?.enabled===true&&validUrl(c.url)&&typeof c.secret==='string'&&c.secret.length>=24;}
 function backup({sessions={},settings={},lastCloudSyncAt=0,exportedAt=new Date().toISOString()}={}){
- return {app:APP,version:1,schema:1,build:97,child:'Jonah',timezone:'Asia/Singapore',exportedAt,lastCloudSyncAt,
+ return {app:APP,version:1,schema:1,build:97,child:'Jonah',timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,exportedAt,lastCloudSyncAt,
   settings:{goalMinutes:[10,12,15,20,25].includes(settings.goalMinutes)?settings.goalMinutes:12},sessions:JSON.parse(JSON.stringify(sessions)),
   notes:'Estimated active practice; built-in visual support is recorded separately. Other devices may have unsynced activity. Cloud history retrieval covers the most recent 90 days; this mirror retains older sessions already received.'};
 }
-function signature(b){return JSON.stringify([Object.entries(b.sessions).map(([id,s])=>[id,s.rev]).sort((a,b)=>a[0].localeCompare(b[0])),b.settings.goalMinutes,b.lastCloudSyncAt]);}
+function signature(b){return JSON.stringify([Object.entries(b.sessions).map(([id,s])=>[id,s.rev]).sort((a,b)=>a[0].localeCompare(b[0])),b.settings.goalMinutes,b.lastCloudSyncAt,b.timezone]);}
 function create({snapshot,storage=localStorage,request=fetch,now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout,onStatus=()=>{}}){
  let c={enabled:false},timer=null,busy=false,queued=false,lastSig='';
  try{c={...c,...JSON.parse(storage.getItem(CONFIG)||'{}')};}catch(e){}

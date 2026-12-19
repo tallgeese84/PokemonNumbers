@@ -57,7 +57,7 @@ function createAdventure() {
   goal.innerHTML='<div class="adventure-dialog goal-dialog" role="dialog" aria-modal="true" aria-labelledby="goalTitle"><div class="goal-sparkles" aria-hidden="true">★</div><img class="goal-shark" src="assets/home/shark-v105.png" alt=""><h2 id="goalTitle">You did it!</h2><p id="goalMessage"></p><button class="btn" id="adventureFinish" aria-label="Go home after reading">'+PokeVisuals.icon('home')+'<span>Home</span></button><button class="btn secondary" id="adventureBonus" aria-label="Play three bonus minutes" hidden>'+PokeVisuals.icon('play')+'<span>+3 min</span></button></div>';
   document.body.append(goal);
   const dashboard=document.createElement('section');dashboard.id='learningDashboard';dashboard.className='learning-dashboard';
-  dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · Singapore time · New day at midnight</p><p>Start today is independent: 20 minutes of English and 10 of maths across short rounds. Practise → Reading with a grown-up is optional. That 12-minute guide counts towards English, and its observations stay separate from the solo checks.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
+  dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · New day at midnight on this device</p><p>Start today is independent: 20 minutes of English and 10 of maths across short rounds. Practise → Reading with a grown-up is optional. That 12-minute guide counts towards English, and its observations stay separate from the solo checks.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
   document.querySelector('#parentPanel .parent-head').after(dashboard);
   // The optional 12-minute reading checklist is under Practise.
   const path=document.createElement('ol');path.id='dailyReadingPath';path.className='daily-reading-path';path.setAttribute('aria-label','Today’s reading path');
@@ -189,11 +189,11 @@ function createAdventure() {
   // The tracker already knows when the tab, focus round or question is paused.
   // Only recompute the underlying totals when the day, question, or history
   // changes. On live ticks add just this question's new active milliseconds.
-  let base=null;
+  let base=null,calendar={day:today(),zone:C.ZONE};
   function clockProgress(){
-    const day=today(),q=tracker.question(),active=PokeStages.activeToday(q,day);
-    if(!base||base.day!==day||base.q!==q||base.kind!==q?.kind){
-      base={day,q,kind:q?.kind,time:PokeStages.practiceTime(tracker.sessions,day),active};
+    const day=today(),zone=C.ZONE,q=tracker.question(),active=PokeStages.activeToday(q,day);
+    if(!base||base.day!==day||base.zone!==zone||base.q!==q||base.kind!==q?.kind){
+      base={day,zone,q,kind:q?.kind,time:PokeStages.practiceTime(tracker.sessions,day),active};
     }
     const time={...base.time},area=q&&PokeStages.bucket(q);
     if(area)time[area]+=active-base.active;
@@ -237,7 +237,7 @@ function createAdventure() {
     const days=Array.from({length:7},(_,i)=>{const date=C.shiftDay(day,i-6);return {date,ms:C.summarize(tracker.sessions,date,date).practiceMs};});
     const progress=clockProgress();
     const chartMax=Math.max(progress.total,...days.map(d=>d.ms),1);
-    const bars=days.map(d=>{const label=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:C.ZONE}).format(new Date(d.date+'T12:00:00Z'));return `<div class="journal-day${d.date===day?' today':''}" aria-label="${d.date}: ${mins(d.ms)} active minutes"><b>${mins(d.ms)}</b><div class="bar-track" aria-hidden="true"><span class="bar-fill" style="height:${d.ms/chartMax*100}%"></span></div><span>${d.date===day?'Today':label}</span></div>`;}).join('');
+    const bars=days.map(d=>{const label=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'}).format(new Date(d.date+'T12:00:00Z'));return `<div class="journal-day${d.date===day?' today':''}" aria-label="${d.date}: ${mins(d.ms)} active minutes"><b>${mins(d.ms)}</b><div class="bar-track" aria-hidden="true"><span class="bar-fill" style="height:${d.ms/chartMax*100}%"></span></div><span>${d.date===day?'Today':label}</span></div>`;}).join('');
     const chart=`<div class="journal-chart"><header><strong>Last 7 days</strong><span>Active minutes per day</span></header><div class="journal-week">${bars}</div></div>`;
     const rows=Object.entries(s.sections).map(([key,ms])=>`<div class="journal-bar"><span>${esc(C.LABELS[key] || key)}</span><meter min="0" max="${Math.max(s.practiceMs,1)}" value="${ms}"></meter><b>${mins(ms)} min</b></div>`).join('');
     const adultChecks=C.allQuestions(tracker.sessions).filter(q=>q.observer==='grown-up'&&q.adultOutcome&&q.day>=from&&q.day<=day);
@@ -264,7 +264,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:119,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:120,zone:C.ZONE,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -299,7 +299,14 @@ function createAdventure() {
   window.addEventListener('storage',ev=>{if(ev.key===KEY && ev.newValue){try{const v=JSON.parse(ev.newValue);tracker?.merge(v.sessions);base=null;for(const id of v.dirty || [])dirty.add(id);goalShown={...goalShown,...v.goalShown};breakShown={...breakShown,...v.breakShown};if(loaded&&mode==='home')stages.home();}catch(e){}}});
   setInterval(()=>{
     if(!loaded)return;updateLease();tracker.setBlocked(blocked());tracker.tick();
-    if(mode==='home'&&$('todayBtn').dataset.day!==today())stages.home();
+    const zone=C.ZONE;
+    if(!document.hidden && (calendar.day!==today()||calendar.zone!==zone)){
+      calendar={day:today(),zone};
+      base=null;
+      stages.refresh();
+      if(parentOpen())journal();
+      window.JonahNightly?.refresh();
+    }
     if(tracker.idle && tracker.current && !document.hidden && !blocked()){stages.pauseSolo();idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();}
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);

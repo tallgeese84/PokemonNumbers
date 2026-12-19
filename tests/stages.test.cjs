@@ -1,5 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const G=require('../stages-core.js'),C=require('../learning-core.js'),P=require('../reading-phonics.js');
+function inZone(t,zone){
+ const original=process.env.TZ;
+ t.after(()=>{if(original===undefined)delete process.env.TZ;else process.env.TZ=original;});
+ process.env.TZ=zone;
+}
 function learner(){
  let now=Date.parse('2026-11-02T18:00:00Z');
  const t=new C.Tracker({now:()=>now});
@@ -117,7 +122,7 @@ test('matching independent maths and adult letter history transfers, never pictu
  assert(l.get().paths.maths.list[1].locked,'the rest of stage one is still needed');
 });
 test('daily plan splits active work across midnight and does not count passive taps or double-count daily reading',()=>{
- let now=Date.parse('2026-12-09T15:59:59Z');
+ let now=Date.parse('2026-12-09T23:59:59');
  const t=new C.Tracker({now:()=>now});
  t.begin({section:'read',dailyVersion:2,dailyStage:'words',kind:'adultBlend'});
  now+=3500;t.observe('independent');t.setSection('home');
@@ -128,7 +133,8 @@ test('daily plan splits active work across midnight and does not count passive t
  assert.deepEqual(G.status(t.sessions,'2026-12-10').time,{sounds:0,words:2500,writing:0,reading:0,maths:2500});
 });
 
-test('a saved morning and afternoon make one Singapore day after a cold start or repeated sync',()=>{
+test('a saved morning and afternoon make one Singapore day after a cold start or repeated sync',t=>{
+ inZone(t,'Asia/Singapore');
  const day='2026-12-18',old='2026-12-17',at=hour=>Date.parse(day+'T'+hour+'+08:00');
  const morning=at('09:00:00'),afternoon=at('15:00:00');
  const early={id:'early',build:118,rev:2,startedAt:morning,updatedAt:at('14:01:00'),
@@ -153,7 +159,8 @@ test('a saved morning and afternoon make one Singapore day after a cold start or
  assert.equal(JSON.stringify(saved),before,'reading history does not edit raw sync records');
 });
 
-test('resuming a pre-update question does not lose, double or move its old seconds',()=>{
+test('resuming a pre-update question does not lose, double or move its old seconds',ctx=>{
+ inZone(ctx,'Asia/Singapore');
  let now=Date.parse('2026-12-18T15:30:00+08:00');
  const startedAt=Date.parse('2026-12-18T08:30:00+08:00');
  const s={id:'s',build:118,rev:1,startedAt,days:{},questions:{a:{section:'sub',startedAt,day:'2026-12-17',activeMs:3000,activeByDay:{'2026-12-17':3000}}}};
@@ -161,6 +168,60 @@ test('resuming a pre-update question does not lose, double or move its old secon
  t.begin({section:'sub'},{sid:'s',qid:'a'});now+=2000;t.answer(2,true);
  assert.equal(G.status(t.sessions,'2026-12-18').time.maths,5000);
  assert.equal(G.status(t.sessions,'2026-12-17').time.maths,0);
+});
+
+for(const [zone,cutoff] of [
+ ['Asia/Singapore','2026-12-18T06:00:00Z'], // Chicago midnight
+ ['America/Chicago','2026-12-18T16:00:00Z'], // Singapore midnight
+ ['Asia/Kathmandu','2026-12-18T00:00:00Z'], // UTC midnight
+ ['America/New_York','2026-03-08T07:00:00Z'], // spring forward
+ ['America/New_York','2026-11-01T06:00:00Z'] // fall back
+])test('the timer ignores a non-midnight boundary in '+zone+' at '+cutoff,ctx=>{
+ inZone(ctx,zone);
+ let now=Date.parse(cutoff)-1000;
+ const t=new C.Tracker({now:()=>now});
+ const day=C.dayKey(now);
+ t.begin({section:'sub'});now+=2000;t.tick();
+ assert.equal(C.dayKey(now),day);
+ assert.equal(G.status(t.sessions,day).time.maths,2000);
+ assert.equal(C.summarize(t.sessions,day).practiceMs,2000);
+ now=Date.parse(day+'T23:59:59');t.resume();now+=2500;t.tick();
+ assert.equal(G.status(t.sessions,day).time.maths,3000);
+ assert.equal(G.status(t.sessions,C.shiftDay(day,1)).time.maths,1500);
+});
+
+test('changing device zones without a reload keeps earned local dates through a restart and sync',ctx=>{
+ inZone(ctx,'Asia/Singapore');
+ let now=Date.parse('2026-12-18T01:00:00Z');
+ const t=new C.Tracker({now:()=>now});
+ const skill=G.skills.solo_names1,card=skill.cards[0];
+ t.begin(G.meta(skill,card));now+=2000;t.answer(card.answer,true);
+ assert.equal(C.dayKey(now),'2026-12-18');
+ process.env.TZ='Asia/Kathmandu';
+ assert.equal(C.dayKey(now),'2026-12-18');
+ assert.equal(G.status(t.sessions,C.dayKey(now)).time.sounds,2000);
+ process.env.TZ='America/Chicago';
+ assert.equal(C.dayKey(now),'2026-12-17','same instant, new local date');
+ assert.equal(C.ZONE,'America/Chicago');
+ t.begin({section:'sub'});now+=3000;t.answer(2,true);
+ const saved=JSON.parse(JSON.stringify(t.sessions)),fresh=new C.Tracker({now:()=>now,sessions:saved});
+ fresh.merge(t.sessions);
+ const here=G.status(fresh.sessions,'2026-12-17'),there=G.status(fresh.sessions,'2026-12-18');
+ assert.equal(here.time.maths,3000);assert.equal(here.time.sounds,0);assert.equal(here.soloCount,0);
+ assert.equal(there.time.sounds,2000);assert.equal(there.soloCount,1);
+ assert.deepEqual(there.skills[skill.id].byItem[card.key],['2026-12-18']);
+});
+
+test('v119 Singapore midnight does not split a local morning on upgrade',ctx=>{
+ inZone(ctx,'America/Chicago');
+ const start=Date.parse('2026-12-18T15:59:59Z'),day='2026-12-18',split={[day]:1000,'2026-12-19':2000};
+ const s={id:'old',build:119,zone:'Asia/Singapore',startedAt:start,updatedAt:start+3000,rev:4,
+  days:{[day]:{practiceMs:1000},'2026-12-19':{practiceMs:2000}},
+  questions:{a:{section:'read',startedAt:start,completedAt:start+3000,day,activeMs:3000,activeByDay:split}}};
+ assert.equal(G.status({s},day).time.reading,3000);
+ assert.equal(C.summarize({s},day).practiceMs,3000);
+ assert.equal(G.status({s},'2026-12-19').time.reading,0);
+ assert.equal(s.questions.a.activeByDay[day],1000);
 });
 
 test('daily clock counts each subject once and never lets extra practice replace the other',()=>{

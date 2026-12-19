@@ -1,3 +1,9 @@
+## v120 · Device local time
+
+- The timer, Continue, daily activities, and journal follow the date on the device. They adapt while the app is open. A new date gets its own progress; returning to a date shows its saved progress.
+- Practice from v120 onward keeps the date on which it was earned, even when synced across time zones. Earlier builds used a fixed calendar; the app reads those timestamps using the device's local time.
+- The device includes its current zone in backups and sync updates. The nightly plan's source is still validated against its publisher's calendar; Jonah uses the plan on the matching local day.
+
 ## v119 · One day on the shark timer
 
 - The countdown, Continue, stage checks and learning journal follow Singapore dates on every device. The day rolls over at midnight in Singapore, including when the app stays open.

@@ -4,7 +4,17 @@ const {createHash}=require('node:crypto');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=x=>x===null?'not enough data':Math.round(x*100)+'%';
 const mins=x=>(x/60000).toFixed(1);
-function report(sessions,devices,date){
+// Scheduled jobs have no tablet clock. Use the latest valid device heartbeat
+// instead of letting the runner's time zone choose Jonah's report date.
+function deviceZone(devices){
+  for(const d of Object.values(devices||{}).sort((a,b)=>b.lastSeenAt-a.lastSeenAt)){
+    if(!Number.isFinite(d.lastSeenAt)||typeof d.zone!=='string'||!d.zone)continue;
+    try{return new Intl.DateTimeFormat('en',{timeZone:d.zone}).resolvedOptions().timeZone;}catch(_){}
+  }
+  return C.ZONE;
+}
+function report(sessions,devices,date,zone=deviceZone(devices)){
+  sessions=Object.fromEntries(Object.entries(sessions).map(([id,s])=>[id,C.studySession(s,zone)]));
   const daily=C.summarize(sessions,date);
   const week=C.summarize(sessions,C.shiftDay(date,-6),date);
   const previous=C.summarize(sessions,C.shiftDay(date,-13),C.shiftDay(date,-7));
@@ -12,7 +22,7 @@ function report(sessions,devices,date){
   const advice=require('../adult-reading.js').guidance(sessions,date);
   const deviceTimes=Object.values(devices || {}).map(d=>d.lastSeenAt || 0);
   const lastSync=Math.max(0,...deviceTimes);
-  const syncLine=lastSync ? new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE})+' Singapore time' : 'No device heartbeat received';
+  const syncLine=lastSync ? new Date(lastSync).toLocaleString('en-US',{timeZone:zone})+' '+zone : 'No device heartbeat received';
   const lines=[`PokéMath — ${date}`, '',
     `Estimated active practice: ${mins(daily.practiceMs)} minutes. Foreground app time: ${mins(daily.foregroundMs)} minutes. Collection browsing: ${mins(daily.collectionMs)} minutes.`,
     `Questions: ${daily.attempted} attempted, ${daily.completed} completed, ${daily.started-daily.completed} unfinished.`,
@@ -27,13 +37,13 @@ function report(sessions,devices,date){
     `Comparable early/late sessions this week: ${week.fatigue.sessions}${week.fatigue.sessions ? '; independent accuracy '+pct(week.fatigue.early)+' → '+pct(week.fatigue.late) : '; too little evidence for a fatigue comparison'}.`,
     '', 'Difficulty changes:'];
   const keys=[...new Set(C.allQuestions(sessions).map(q=>q.section+':'+q.skill))];
-  const changes=keys.filter(k=>!k.startsWith('goals:')).flatMap(key=>{const [section,skill]=key.split(':');return C.planFor(section,skill,sessions).changes.filter(c=>C.dayKey(c.at)===date).map(c=>`• ${C.LABELS[section]} / ${skill}: step ${c.from+1} → ${c.to+1}. ${c.reason}.`);});
+  const changes=keys.filter(k=>!k.startsWith('goals:')).flatMap(key=>{const [section,skill]=key.split(':');return C.planFor(section,skill,sessions).changes.filter(c=>C.dayKey(c.at,zone)===date).map(c=>`• ${C.LABELS[section]} / ${skill}: step ${c.from+1} → ${c.to+1}. ${c.reason}.`);});
   lines.push(...(changes.length?changes:['No confirmed change today.']), '', 'Recent first-response mistakes:',
     ...daily.mistakes.slice(-8).map(m=>`• ${C.LABELS[m.section]} / ${m.skill}, ${m.format}: ${m.task||'operands '+m.a+', '+m.b}; first answer ${m.first}; expected ${m.expected}.`),
     '', 'Next practice:',advice.focus,advice.duration,`Offline activity: ${advice.offline}`, '',
     `Last device upload: ${syncLine}.`,
     ...(daily.practiceMs===0?['No activity is recorded for this day. This does not prove no practice: a device may be offline or may not have synced.']:[]),
-    ...(deviceTimes.some(t=>C.dayKey(t)<=date)?['At least one known device has not checked in after the report day. Totals may be incomplete.']:[]),
+    ...(deviceTimes.some(t=>C.dayKey(t,zone)<=date)?['At least one known device has not checked in after the report day. Totals may be incomplete.']:[]),
     'Offline activity appears in later reports and rolling weekly totals after upload. Already-sent daily emails are not revised.',
     '', 'Timing counts visible questions and thinking, pauses after 60 seconds without interaction, and excludes rewards and collection browsing. It estimates activity, not attention. Independent means no extra help; built-in pictures and manipulatives are compared separately. Guided tracing completion is not freehand handwriting mastery.',
     'Difficulty thresholds are adjustable design rules (8/10 across varied questions plus 3 independent, varied later-day checks), not validated diagnostic cutoffs.');
@@ -51,19 +61,21 @@ function databaseRoot(env){
 async function run(env=process.env,fetcher=fetch,now=new Date()){
   const required=['POKEMATH_FIREBASE_URL','POKEMATH_FAMILY_CODE','POKEMATH_REPORT_TO','RESEND_API_KEY','POKEMATH_REPORT_FROM'];
   const missing=required.filter(k=>!env[k]);if(missing.length)throw new Error('Missing repository secrets: '+missing.join(', '));
-  const root=databaseRoot(env),date=C.shiftDay(C.dayKey(now.getTime()),-1);
+  const root=databaseRoot(env);
   const headers=env.POKEMATH_FIREBASE_TOKEN ? {Authorization:'Bearer '+env.POKEMATH_FIREBASE_TOKEN} : {};
   async function db(path,opts={}){
     const res=await fetcher(root+path,{...opts,headers:{...headers,...opts.headers},signal:AbortSignal.timeout(20000)});
     if(!res.ok && res.status!==412)throw new Error('Firebase request failed ('+res.status+'); verify family rules and credentials.');return res;
   }
+  const devices=await (await db('/devices.json')).json()||{},zone=deviceZone(devices);
+  const date=C.shiftDay(C.dayKey(now.getTime(),zone),-1);
   const receiptPath='/reports/'+date+'.json';
   const existing=await db(receiptPath,{headers:{'X-Firebase-ETag':'true'}});let receipt=await existing.json();
   if(receipt?.sentAt)return {status:'already sent'};
   if(!receipt){
     const query=new URLSearchParams({orderBy:JSON.stringify('$key'),startAt:JSON.stringify(String(now.getTime()-90*86400000))});
-    const [s,d]=await Promise.all([db('/sessions.json?'+query),db('/devices.json')]);
-    const payload={from:env.POKEMATH_REPORT_FROM,to:[env.POKEMATH_REPORT_TO],...report(await s.json() || {},await d.json() || {},date)};
+    const s=await db('/sessions.json?'+query);
+    const payload={from:env.POKEMATH_REPORT_FROM,to:[env.POKEMATH_REPORT_TO],...report(await s.json() || {},devices,date,zone)};
     if(env.POKEMATH_DRY_RUN==='true')return {status:'validated without sending'};
     receipt={createdAt:now.getTime(),payload};
     const etag=existing.headers.get('etag');if(!etag)throw new Error('Firebase did not provide a report version');

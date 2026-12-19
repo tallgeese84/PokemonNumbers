@@ -71,13 +71,19 @@ function validateJonah_(b){
  Object.keys(b.sessions).forEach(function(id){var s=b.sessions[id];if(!/^[A-Za-z0-9_-]+$/.test(id)||!s||s.id!==id||!Number.isFinite(s.rev)||s.rev<0||!s.days||!s.questions)throw Error('Invalid session record.');});
  if(!Number.isFinite(Date.parse(b.exportedAt)))throw Error('Invalid export time.');
 }
+function jonahZone_(zone){
+ if(typeof zone==='string'&&zone.length<=100){
+  try{return new Intl.DateTimeFormat('en',{timeZone:zone}).resolvedOptions().timeZone;}catch(_){}
+ }
+ return undefined;
+}
 function mergeJonah_(old,incoming,receivedAt){
  if(old&&(old.app!=='PokéMath learning'||old.version!==1))throw Error('Existing file has an unexpected schema; refusing to replace it.');
  var newer=!old||Date.parse(incoming.exportedAt)>=Date.parse(old.exportedAt),meta=newer?incoming:old;
  var sessions=Object.assign(Object.create(null),old?old.sessions:{});
  Object.keys(incoming.sessions).forEach(function(id){var s=incoming.sessions[id];if(!sessions[id]||s.rev>sessions[id].rev)sessions[id]=s;});
  // Explicit envelope allowlist: no connection settings or credentials in the mirror.
- return {app:'PokéMath learning',version:1,schema:1,build:meta.build,child:'Jonah',timezone:meta.timezone==='Asia/Singapore'?'Asia/Singapore':'America/Chicago',exportedAt:meta.exportedAt,receivedAt:receivedAt,
+ return {app:'PokéMath learning',version:1,schema:1,build:meta.build,child:'Jonah',timezone:jonahZone_(meta.timezone),exportedAt:meta.exportedAt,receivedAt:receivedAt,
   lastCloudSyncAt:Math.max(Number(old&&old.lastCloudSyncAt)||0,Number(incoming.lastCloudSyncAt)||0),settings:{goalMinutes:meta.settings&&meta.settings.goalMinutes||15},sessions:sessions,
   notes:'Merged by session ID and revision; retains earlier uploads. Other devices may have unsynced activity. receivedAt is relay receipt time, not proof of new practice.'};
 }

@@ -26,9 +26,14 @@ function validate(p,student,catalog,now=Date.now()){
  }
  return copy(p);
 }
-const usable=(p,now=Date.now())=>!!p&&p.sessionDate===day(now)&&Date.parse(p.generatedAt)<=now+300000;
+// The shared publisher uses its own date for validating the source envelope.
+// Jonah only opens an approved plan when the device reaches its session date.
+const studyZone=student=>student==='Hana'?ZONE:Intl.DateTimeFormat().resolvedOptions().timeZone;
+const usable=(p,now=Date.now())=>!!p&&p.sessionDate===day(now,studyZone(p.student))&&Date.parse(p.generatedAt)<=now+300000;
 const identity=p=>({planId:p.id,revision:p.revision,sessionDate:p.sessionDate});
 function create({student,catalog,config,storage,key,request,hash,now=()=>Date.now(),online=()=>true,visible=()=>true,onChange=()=>{},setTimer=setTimeout,clearTimer=clearTimeout}){
+ const today=()=>day(now(),studyZone(student));
+ let attemptedDay=null;
  let entries={},active=null,scope='',configText='',generation=0,inflight=null,lastAttempt=0,lastCheckedAt=null,status='Not checked',retryTimer=null;
  let health={reasonCode:'NOT_CHECKED',lastAttemptAt:null,lastSuccessAt:null,consecutiveFailures:0,lastOffered:null};
  const cancelRetry=()=>{if(retryTimer!==null){clearTimer(retryTimer);retryTimer=null;}};
@@ -43,7 +48,7 @@ function create({student,catalog,config,storage,key,request,hash,now=()=>Date.no
  const getConfig=()=>{try{return config()||{};}catch(_){return {};}};
  const notify=()=>onChange(report());
  function persist(){try{storage.setItem(key,JSON.stringify({scope,entries,active,health}));}catch(_){status='Plan available for this visit; device cache unavailable.';}}
- function invalidate(){cancelRetry();generation++;entries={};active=null;scope='';configText='';inflight=null;lastAttempt=0;lastCheckedAt=null;health={reasonCode:'NOT_CHECKED',lastAttemptAt:null,lastSuccessAt:null,consecutiveFailures:0,lastOffered:null};}
+ function invalidate(){cancelRetry();generation++;entries={};active=null;scope='';configText='';inflight=null;lastAttempt=0;attemptedDay=null;lastCheckedAt=null;health={reasonCode:'NOT_CHECKED',lastAttemptAt:null,lastSuccessAt:null,consecutiveFailures:0,lastOffered:null};}
  async function syncConfig(){
   const c=getConfig(),text=JSON.stringify([c.url,c.secret,c.enabled!==false]);
   if(text===configText&&scope)return c;
@@ -59,7 +64,7 @@ function create({student,catalog,config,storage,key,request,hash,now=()=>Date.no
      if(time(saved.health?.lastSuccessAt)&&Date.parse(saved.health.lastSuccessAt)<=now())health.lastSuccessAt=saved.health.lastSuccessAt;
 
     for(const [d,e] of Object.entries(saved.entries||{})){
-     try{const p=validate(e.plan,student,catalog,now());if(p.sessionDate===d&&Math.abs(Date.parse(d)-Date.parse(day(now())))<=3*DAY)entries[d]={plan:p,receivedAt:e.receivedAt,adoptedAt:e.adoptedAt||null,startedAt:e.startedAt||null};}catch(_){}
+     try{const p=validate(e.plan,student,catalog,now());if(p.sessionDate===d&&Math.abs(Date.parse(d)-Date.parse(today()))<=3*DAY)entries[d]={plan:p,receivedAt:e.receivedAt,adoptedAt:e.adoptedAt||null,startedAt:e.startedAt||null};}catch(_){}
     }
     if(saved.active){try{const p=validate(saved.active.plan,student,catalog,now());active={plan:p,receivedAt:saved.active.receivedAt,adoptedAt:saved.active.adoptedAt,startedAt:saved.active.startedAt||null};}catch(_){}}
    }
@@ -81,8 +86,8 @@ function create({student,catalog,config,storage,key,request,hash,now=()=>Date.no
   if(!c){notify();return false;}
   if(inflight)return inflight;
   if(!online()){cancelRetry();reason('OFFLINE');status='Offline: saved priorities for this date or built-in learning.';notify();return false;}
-  if(!force&&day(now())===day(lastAttempt)&&now()-lastAttempt<300000)return false;
-  const g=generation;cancelRetry();lastAttempt=now();health.lastAttemptAt=new Date(lastAttempt).toISOString();reason('CHECKING');status='Checking priorities…';notify();
+  if(!force&&today()===attemptedDay&&now()-lastAttempt<300000)return false;
+  const g=generation;cancelRetry();lastAttempt=now();attemptedDay=today();health.lastAttemptAt=new Date(lastAttempt).toISOString();reason('CHECKING');status='Checking priorities…';notify();
   const run=(async()=>{
    const controller=new AbortController();let timer;
    try{
@@ -100,7 +105,7 @@ function create({student,catalog,config,storage,key,request,hash,now=()=>Date.no
     lastCheckedAt=new Date(now()).toISOString();
     if(b.plan!==null){const p=validate(b.plan,student,catalog,now());receive(p);health.lastOffered={...identity(p),sourceExportedAt:p.sourceExportedAt};}
     health.lastSuccessAt=lastCheckedAt;health.consecutiveFailures=0;
-    reason(b.plan===null?'NO_PLAN':usable(b.plan,now())?'READY':b.plan.sessionDate<day(now())?'EXPIRED_PLAN':'FUTURE_PLAN');persist();
+    reason(b.plan===null?'NO_PLAN':usable(b.plan,now())?'READY':b.plan.sessionDate<today()?'EXPIRED_PLAN':'FUTURE_PLAN');persist();
     status=b.plan===null?'No plan published; built-in learning continues.':usable(b.plan,now())?'Priorities received; applied at the next safe activity boundary.':'No plan for today; built-in learning continues.';
     notify();return true;
    }catch(error){if(g===generation){health.consecutiveFailures=Math.min(health.consecutiveFailures+1,999);reason(CODES.has(error?.planCode)?error.planCode:'FETCH_FAILED');status='Nightly update unavailable; built-in learning or a valid saved plan continues.';persist();notify();retry();}return false;}
@@ -110,20 +115,20 @@ function create({student,catalog,config,storage,key,request,hash,now=()=>Date.no
  function connectionMatches(){const c=getConfig();return valid(c)&&JSON.stringify([c.url,c.secret,c.enabled!==false])===configText&&!!scope;}
  function adopt(){
   if(!connectionMatches())return null;
-  const e=entries[day(now())];if(!e||!usable(e.plan,now()))return null;
+  const e=entries[today()];if(!e||!usable(e.plan,now()))return null;
   if(!active||JSON.stringify(identity(active.plan))!==JSON.stringify(identity(e.plan))){active=copy(e);active.adoptedAt=new Date(now()).toISOString();e.adoptedAt=active.adoptedAt;persist();notify();}
   return copy(active.plan);
  }
  function plan(){return connectionMatches()&&active&&usable(active.plan,now())?copy(active.plan):null;}
  function started(ref){if(!connectionMatches()||!active||!ref||JSON.stringify(identity(active.plan))!==JSON.stringify(ref))return;active.startedAt||=new Date(now()).toISOString();const e=entries[active.plan.sessionDate];if(e?.plan.revision===active.plan.revision)e.startedAt=active.startedAt;persist();notify();}
  function report(){
-  const connected=connectionMatches(),e=connected?entries[day(now())]:null,p=connected&&active&&usable(active.plan,now())?active:null;
+  const connected=connectionMatches(),e=connected?entries[today()]:null,p=connected&&active&&usable(active.plan,now())?active:null;
   const receipt=x=>x?{...identity(x.plan),sourceExportedAt:x.plan.sourceExportedAt,receivedAt:x.receivedAt,adoptedAt:x.adoptedAt,startedAt:x.startedAt}:null;
-  const future=connected?Object.values(entries).filter(x=>x.plan.sessionDate>day(now())).sort((a,b)=>a.plan.sessionDate.localeCompare(b.plan.sessionDate))[0]:null;
-  const delivery={localDate:day(now()),timeZone:ZONE,stage:p?(p.startedAt?'work-started':'adopted-awaiting-task'):e?'received-awaiting-boundary':future?'future-plan-cached':'built-in',nextSession:receipt(future)};
+  const future=connected?Object.values(entries).filter(x=>x.plan.sessionDate>today()).sort((a,b)=>a.plan.sessionDate.localeCompare(b.plan.sessionDate))[0]:null;
+  const delivery={localDate:today(),timeZone:studyZone(student),stage:p?(p.startedAt?'work-started':'adopted-awaiting-task'):e?'received-awaiting-boundary':future?'future-plan-cached':'built-in',nextSession:receipt(future)};
   return {schema:1,student,status,lastCheckedAt,received:receipt(e),active:receipt(p),delivery,diagnostics:copy(health),capabilities:{receiptDiagnostics:1,letterNameSoundChecks:student==='Jonah'?1:0}};
  }
- return {refresh,adopt,plan,started,report,invalidate,preview:()=>connectionMatches()&&entries[day(now())]&&usable(entries[day(now())].plan,now())?copy(entries[day(now())].plan):null,initialize:async()=>{try{await syncConfig();notify();}catch(_){reason('CACHE_UNAVAILABLE');status='Private plan cache unavailable; built-in learning continues.';notify();}}};
+ return {refresh,adopt,plan,started,report,invalidate,preview:()=>connectionMatches()&&entries[today()]&&usable(entries[today()].plan,now())?copy(entries[today()].plan):null,initialize:async()=>{try{await syncConfig();notify();}catch(_){reason('CACHE_UNAVAILABLE');status='Private plan cache unavailable; built-in learning continues.';notify();}}};
 }
 return {validate,usable,day,identity,create};
 });
