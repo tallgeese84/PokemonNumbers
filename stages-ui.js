@@ -23,9 +23,9 @@ function createStages(){
  }
  const today=$('todayBtn');
  function paintToday(s){
-  const p=G.todayPlan(s),done=p.kind==='done';
+  const p=G.todayPlan(s),cn=p.kind==='done'&&window.FamilyChinese&&!FamilyChinese.completed(),done=p.kind==='done'&&!cn;
   $('todayTitle').textContent=done?'All done!':p.ms||s.soloCount?'Continue':'Start today';
-  $('todayNext').textContent=done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
+  $('todayNext').textContent=cn?'Chinese · 写字':done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
   adventure.paintClock(p);
   today.dataset.day=s.day;today.disabled=false;
  }
@@ -38,6 +38,7 @@ function createStages(){
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='home'||$('app').inert)return;
   const p=G.todayPlan(state());
+  if(p.kind==='done'&&window.FamilyChinese&&!FamilyChinese.completed())return FamilyChinese.open();
   adventure.cancelMission();mode='stages';show('stages');
   if(p.kind==='done'){subject='english';map();root.querySelector('.sg-plan')?.scrollIntoView?.({block:'center'});}
   else start(p.skill.id,true);
@@ -56,6 +57,7 @@ function createStages(){
   const id=e.target.closest('[data-track]')?.dataset.track;if(!id)return;
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='practice')return;
+  if(p.kind==='done'&&window.FamilyChinese&&!FamilyChinese.completed())return FamilyChinese.open();
   adventure.cancelMission();mode='stages';subject=id;show('stages');map();
  };
  function panel(content){
@@ -65,7 +67,7 @@ function createStages(){
   root.querySelector('[tabindex="-1"]')?.focus({preventScroll:true});
  }
  function daily(s){
-  return '<section class="sg-plan"><h3>Today’s practice</h3><p>20 minutes of English and 10 of maths. Reading together counts. The English times below are a guide.</p>'+
+  return '<section class="sg-plan"><h3>Today’s practice</h3><p>20 minutes of English, 10 of maths and 10 of Chinese. Reading together counts. The English times below are a guide.</p>'+
    '<div>'+Object.entries(G.plan).map(([id,[name,min]])=>{
     const ms=s.time[id],done=ms>=min*60000;
     return '<button data-area="'+id+'"><b>'+name+'</b>'+bar(ms/(min*60000))+'<small>'+(done?'✓ ':'')+timer(ms)+' / '+min+' min</small></button>';
@@ -356,10 +358,11 @@ function createStages(){
  function soloResult(c,s,good,last,message){
   const {guided,skill,q}=run,p=G.todayPlan(s),done=guided&&!p.remaining;
   const change=guided&&(last||p[subject]>=p[subject+'Target']);
-  const label=done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
+  const cn=done&&window.FamilyChinese&&!FamilyChinese.completed();
+  const label=cn?'Chinese →':done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
   const answer=c.equation?c.face.replace('?',c.answer):c.keypad?c.tiles.join(''):c.tiles&&!c.sentence&&!c.pictures?
    c.tiles.join(''):c.answer;
-  const title=done?'All done for today!':good?message:'You got it!';
+  const title=cn?'English and maths done!':done?'All done for today!':good?message:'You got it!';
   const model=c.pictures&&!c.tiles?'<div id="sgMatch"></div>':'';
   const line=c.pictures&&c.tiles?c.tiles.join(' → '):answer;
   const trace=c.trace&&!done;
@@ -374,7 +377,7 @@ function createStages(){
   const go=()=>{
    if(mode!=='stages'||page!=='result'||!run||run.q!==q||adventure.isPaused())return;
    pad?.destroy();pad=null;stop();
-   if(s.day!==PokeLearning.dayKey(Date.now())||done){$('backBtn').click();return;}
+   if(s.day!==PokeLearning.dayKey(Date.now())||done){$('backBtn').click();if(cn&&s.day===PokeLearning.dayKey(Date.now()))FamilyChinese.open();return;}
    if(guided){
     const current=G.dailyProgress(state().time);
     if(change||current[subject]>=current[subject+'Target'])return nextDaily();
@@ -386,7 +389,7 @@ function createStages(){
   $('sgNext').onclick=go;
   const confirm=c.name?'The letter '+PokeReadingData.LETTER_NAME[c.name]:
    c.equation?spokenMath(answer):c.modelParts?'':c.pictures&&!c.tiles?c.answer:c.tiles?c.model:answer;
-  if(soundOn)reading.stageCue(done?'Well done, Jonah! All done for today.':
+  if(soundOn)reading.stageCue(cn?'Well done, Jonah! Tap the blue arrow for Chinese.':done?'Well done, Jonah! All done for today.':
    (confirm?confirm+'. ':'')+(good?'Well done! ':'You got it! ')+(change?G.subjects[p.skill.subject]+' is next. ':'')+
    'Tap the blue arrow.'+(trace?' Or trace the letter.':''));
   if(trace)$('sgTrace').onclick=()=>{

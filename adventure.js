@@ -200,6 +200,8 @@ function createAdventure() {
     return PokeStages.dailyProgress(time);
   }
   function paintClock(p){
+    const hw=window.FamilyChinese;
+    if(hw){const left=hw.remaining();p={...p,total:p.total+hw.target,ms:p.ms+hw.target-left,remaining:p.remaining+left};hw.repaint();}
     const done=!p.remaining,label=clockLabel(p);
     const text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
     const subject=(id,value,target)=>{
@@ -218,7 +220,7 @@ function createAdventure() {
     const area=tracker?.question()&&PokeStages.bucket(tracker.question());
     const finished=area==='maths'?p.maths===p.mathsTarget:area&&p.english===p.englishTarget;
     const hint=done?'All done for today!':!leaseOwned&&area?'Paused · another tab is active':
-      finished?(area==='maths'?'Maths done · English next':'English done · Maths next'):'';
+      finished&&p.english===p.englishTarget&&p.maths===p.mathsTarget?'Chinese next':finished?(area==='maths'?'Maths done · English next':'English done · Maths next'):'';
     text($('dayNotice'),hint);
     if($('focusRemaining')&&!$('focusBreak').hidden)text($('focusRemaining'),label);
     if(!idle.hidden)text($('idleRemaining'),label);

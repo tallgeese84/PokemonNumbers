@@ -711,10 +711,10 @@
 <script src="learning-core.js?v=120"></script>
 <script src="solo-lessons.js?v=118"></script>
 <script src="stages-core.js?v=120"></script>
-<script src="stages-ui.js?v=118"></script>
+<script src="stages-ui.js?v=121"></script>
 <script src="subtraction.js?v=114"></script>
-<script src="drive-mirror.js?v=120"></script>
-<script src="adventure.js?v=120"></script>
+<script src="drive-mirror.js?v=121"></script>
+<script src="adventure.js?v=121"></script>
 <script src="foundations.js?v=120"></script>
 <script src="foundation-ui.js?v=97"></script>
 <script src="reading-data.js?v=97"></script>
@@ -797,6 +797,16 @@
 #homeSoundQuest .home-quest-step{font-size:17px;line-height:1.4;margin:12px 0 0;color:#3b5d84}
 </style>
 <link rel="stylesheet" href="home.css?v=118">
+<style>
+#scr-home .today-pair{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2vw,13px)}
+#scr-home .today-pair button{padding-inline:2px}
+#scr-home .today-pair strong{font-size:clamp(14px,4vw,21px)}
+#scr-home .today-pair #foxBtn img{max-width:100%}
+#scr-home #hwLaunch span{font:700 clamp(30px,6vh,47px)/1 serif;display:grid;place-items:center;height:clamp(52px,9vh,79px);width:clamp(52px,9vh,79px);background:#e2f2ff;color:#1264ae;border-radius:24%}
+#todayProgress .day-subjects>span{flex:1;justify-content:center;flex-wrap:wrap}
+#todayProgress .day-subjects svg{display:none}
+@media(max-height:600px){#scr-home #hwLaunch span{height:42px;width:42px}}
+</style><script data-student="jonah" src="family/chinese.js?v=1"></script>
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -912,6 +922,7 @@
         <span class="today-copy"><strong id="todayTitle">Start today</strong><small id="todayNext">Getting ready…</small></span>
       </button>
       <div class="today-pair">
+        <button type="button" data-hw-open="today" id="hwLaunch"><span lang="zh-Hans">文</span><strong>Chinese</strong></button>
         <button type="button" id="practiceBtn" aria-controls="scr-practice">
           <span class="practice-book" data-illustration="read" aria-hidden="true"></span><strong>Practise</strong>
         </button>
@@ -936,13 +947,14 @@
       </div>
       <div class="day-subjects">
         <span id="dayEnglish"><span data-illustration="read" aria-hidden="true"></span>English <b id="englishTime"></b></span>
+        <span id="dayChinese">Chinese <b id="chineseTime"></b></span>
         <span id="dayMaths"><span data-illustration="add" aria-hidden="true"></span>Maths <b id="mathsTime"></b></span>
       </div>
       <span id="dayNotice" role="status"></span>
     </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v120</span>
+      <span class="build-label">v121</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
@@ -4054,6 +4066,7 @@ async function localPayload(){
     best: bestStreak,
     badges: badges.slice(),
     traced: traced.slice(),
+    huawen: window.FamilyChinese?.cloud(),
     reading: reading.payload(),
     mathPath: mathPath.payload(),
     fox: fox.payload()
@@ -4084,6 +4097,7 @@ function mergeStates(a, b){
     best: Math.max(a.best || 0, b.best || 0),
     badges: uni(a.badges, b.badges),
     traced: uni(a.traced, b.traced),
+    huawen: window.FamilyChinese?.merge(a.huawen,b.huawen) || a.huawen || b.huawen,
     reading: PokeReadingCore.mergeState(a.reading, b.reading),
     mathPath: PokeMathPath.mergeState(a.mathPath, b.mathPath),
     fox: PokeFox.mergeState(a.fox, b.fox),
@@ -4101,6 +4115,7 @@ function mergeStates(a, b){
   return out;
 }
 async function applyState(m){
+  window.FamilyChinese?.accept(m.huawen);
   await store.set('cubs_stars', m.stars);
   await store.set('cubs_ball', m.ball);
   await store.set('cubs_pbuddy', m.buddy);
@@ -4181,6 +4196,8 @@ async function syncNow(manual){
     await adventure.sync(cfg);
   }
 }
+window.addEventListener('jonah:chinese',()=>{if(!window.FamilyChinese?.active)schedulePush();});
+document.addEventListener('huawen:return',()=>{if(window.FamilyChinese?.report().updatedAt)schedulePush();});
 function schedulePush(){
   touch();
   clearTimeout(syncTimer);
@@ -4391,6 +4408,7 @@ const fox=createFox();
 const focusTraining=createFocus();
 const subtractionRows=createSubtractionRows();
 const stages=createStages();
+document.addEventListener('huawen:return',()=>{if(mode==='home')stages.home();});
 const collection=PokeCollection.create({
   state:collectionState, catalog:PokeCatalog, name:monName, art:imgArt, small:imgSmall,
   tap:sndTap, speak:text=>say(text,true),
@@ -4412,5 +4430,6 @@ window.addEventListener('resize', () => {
   if (mode === 'abacus'){ abSize(); }
 });
 </script>
+
 </body>
 </html>

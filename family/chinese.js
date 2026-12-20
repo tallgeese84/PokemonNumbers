@@ -1,0 +1,492 @@
+/* Shared Chinese classroom. The host chooses a fixed course and owns its rewards.
+   Repetition totals are lifetime totals. Dates are only used for daily minutes. */
+(() => {
+'use strict';
+const script=document.currentScript, kid=script.dataset.student;
+const junior=kid==='jonah', advanced=kid==='euna';
+const cfg={
+  jonah:{books:['early'],minutes:10,batch:3,title:'First characters',home:'Shark Academy',prize:'star'},
+  hana:{books:['p3','base'],minutes:20,batch:5,title:'Primary 3',home:'Hana’s studio',prize:'star'},
+  euna:{books:['p5','p6','bridge','p3','base'],minutes:25,batch:6,title:'Upper primary',home:'Mochi',prize:'coin'}
+}[kid];
+if(!cfg)return;
+const name=kid[0].toUpperCase()+kid.slice(1), KEY='family.huawen.v1.'+kid, target=cfg.minutes*60000;
+const files=new URL('./',script.src),rev=script.src.split('?')[1]||'v=1', id=x=>document.getElementById(x);
+const day=()=>{if(advanced&&window.MochiPlanner?.localDay)return MochiPlanner.localDay();
+ const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
+const fresh=()=>({v:1,days:{},chars:{},skills:{},drafts:{},answered:{},history:[],round:0,step:0,batch:0,unit:null,focus:'',queue:[],cursor:0,at:0});
+let S=Object.assign(fresh(),read(KEY,{})), storageFail=false, pending=false,loaded=false,loading;
+const blank=()=>({ms:0,writes:0,independent:0,attempts:0,first:0,stars:0});
+const today=()=>S.days[day()]||blank();
+const tally=()=>S.days[day()]??=blank();
+const stat=c=>S.chars[c]??={n:0,recall:0,miss:0};
+const reps=c=>S.chars[c]?.n||0;
+const seconds=ms=>Math.ceil(ms/1000);
+const timer=ms=>Math.floor(seconds(ms)/60)+':'+String(seconds(ms)%60).padStart(2,'0');
+const recent=()=>Object.fromEntries(Object.entries(S.days).sort(([a],[b])=>b.localeCompare(a)).slice(0,35));
+const report=()=>({v:1,student:name,goalMinutes:cfg.minutes,writesPerCharacter:50,day:day(),updatedAt:S.at,
+  days:recent(),characters:structuredClone(S.chars),skills:structuredClone(S.skills),currentUnit:S.unit,focus:S.focus,
+  draftLengths:Object.fromEntries(Object.entries(S.drafts).map(([k,t])=>[k.replaceAll('.','-'),[...t].length])),
+  history:S.history.slice(-100),completed:Object.values(S.chars).filter(x=>x.n>=50).length});
+function persist(change=false){
+ try{localStorage.setItem(KEY,JSON.stringify(S));storageFail=false;}catch{storageFail=true;}
+ pending||=change;
+ if(root?.querySelector('#saving'))root.querySelector('#saving').hidden=!storageFail;
+}
+function flush(){
+ if(!pending)return;
+ pending=false;
+ if(kid==='hana')window.dispatchEvent(new Event('hana:learning-changed'));
+ else if(advanced)document.dispatchEvent(new Event('mochi:chinese'));
+ else window.dispatchEvent(new Event('jonah:chinese'));
+}
+function repaint(){
+ const d=today(),m=Math.min(cfg.minutes,Math.floor(d.ms/60000)),done=d.ms>=target;
+ document.querySelectorAll('[data-hw-open]').forEach(b=>{
+   if(b.dataset.hwOpen==='after'){b.hidden=done;return;}
+   const t=b.querySelector('small'),p=b.querySelector('i');
+   if(t)t.textContent=(done?'✓ ': '')+m+' / '+cfg.minutes+' min'+(junior?'':' · '+d.writes+' written');
+   if(p)p.style.width=Math.min(100,d.ms*100/target)+'%';
+ });
+ const t=id('chineseTime');if(t){t.textContent=m+'/'+cfg.minutes+' min'+(done?' ✓':'');t.parentElement.classList.toggle('met',done);}
+}
+// Optional family sync stores aggregate counters only. Never send PINs, handwriting paths or essay text.
+function cloud(){
+ return {v:1,kid,at:S.at,unit:S.unit||'',focus:S.focus||'',days:recent(),chars:S.chars,skills:S.skills};
+}
+function merge(a,b){
+ const valid=x=>x?.v===1&&x.kid===kid;
+ a=valid(a)?a:{};b=valid(b)?b:{};
+ const newest=(Number(a.at)||0)>=(Number(b.at)||0)?a:b;
+ const out={v:1,kid,at:Number(newest.at)||0,unit:String(newest.unit||'').slice(0,12),focus:String(newest.focus||'').slice(0,1)};
+ function counters(field,pattern,keys){
+   const result={};
+   for(const key of new Set([...Object.keys(a[field]||{}),...Object.keys(b[field]||{})])){
+     if(!pattern.test(key))continue;
+     const item={};
+     for(const k of keys){
+       const v=Math.max(0,Math.floor(Number(a[field]?.[key]?.[k])||0),Math.floor(Number(b[field]?.[key]?.[k])||0));
+       item[k]=k==='n'?Math.min(50,v):v;
+     }
+     if(field==='chars'){
+       const last=(a.chars?.[key]?.last||0)>=(b.chars?.[key]?.last||0)?a.chars?.[key]:b.chars?.[key];
+       if(last?.due){item.due=Number(last.due)||0;item.level=Math.min(5,Math.max(0,Number(last.level)||0));}
+     }
+     result[key]=item;
+   }
+   return result;
+ }
+ out.days=counters('days',/^\d{4}-\d{2}-\d{2}$/,Object.keys(blank()));
+ out.chars=counters('chars',/^[㐀-鿿]$/,['n','recall','miss','last']);
+ out.skills=counters('skills',/^(write|dictate|recognise|word|tone|order|read|cloze)$/,['tries','first']);
+ return out;
+}
+function accept(remote){
+ if(remote?.kid!==kid||remote.v!==1)return;
+ const m=merge(cloud(),remote);
+ if(m.at>S.at&&!dialog?.open&&/^(?:[JH]|[1-6]\.)[0-9]{1,2}$/.test(m.unit)){
+   if(!loaded||units.some(u=>u.id===m.unit)){S.unit=m.unit;S.focus=/^[㐀-鿿]$/.test(m.focus)?m.focus:'';S.batch=S.step=0;}
+ }
+ S.at=m.at;
+ for(const k of ['days','skills','chars']){
+   for(const [key,values] of Object.entries(m[k]))Object.assign(S[k][key]??={},values);
+ }
+ persist();repaint();
+}
+function completed(){return today().ms>=target;}
+window.FamilyChinese={open:()=>open(),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
+let dialog,root,view='',books,units,lex,ink,stories,W,modelWriter,token=0,later=0,activeAt=0,last=0,wasDay='',pause=false,extra=false,oldFocus;
+const labels={early:'First words',base:'P1–2 review',bridge:'More practice',p3:'Primary 3',p5:'Primary 5',p6:'Primary 6'};
+function load(file){
+ return new Promise((ok,no)=>{const tag=document.createElement('script');tag.src=new URL(file+'.js?'+rev,files);tag.onload=ok;tag.onerror=no;document.head.append(tag);});
+}
+async function start(){
+ window.HuawenBooks=[];
+ await Promise.all(['writer',...cfg.books,...(junior?[]:['read'])].map(load));
+ books=cfg.books.map(n=>window.HuawenBooks.find(b=>b.name===n));
+ units=books.flatMap(b=>b.units.map(u=>({...u,book:b.name})));
+ ink=Object.assign({},...books.map(b=>b.ink));lex=Object.assign({},...books.slice().reverse().map(b=>b.lex));
+ stories=window.HuawenReading||{};
+ if(!units.some(u=>u.id===S.unit))S.unit=units[0].id;
+ if(!ink[S.focus]||!units.find(u=>u.id===S.unit)?.w.includes(S.focus))S.focus='';
+ loaded=true;
+}
+function mount(){
+ dialog=document.createElement('dialog');dialog.id='hwClass'; dialog.setAttribute('aria-label',name+' · Chinese');
+ dialog.style.cssText='position:fixed!important;inset:0!important;margin:0!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;padding:0!important;border:0!important;background:#f8f7f2!important;overflow:hidden!important;color:#1d3348!important;';
+ document.body.append(dialog);
+
+ const host=document.createElement('div');host.style.height='100%';dialog.append(host);root=host.attachShadow({mode:'open'});
+ root.innerHTML='<link rel="stylesheet" href="'+new URL('class.css?'+rev,files)+'"><div class="room '+kid+'"><header><button id="leave" aria-label="Back to '+cfg.home+'">‹ <span>Home</span></button><b lang="zh-Hans">华文 <span>· '+name+'</span></b><button id="clock" title="Pause practice"></button></header><p id="saving" hidden>Storage is full or unavailable. Keep this screen open and free space to save your work.</p><main></main><nav></nav></div>';
+ root.querySelector('#leave').onclick=close;
+ root.querySelector('#clock').onclick=()=>{if(!loaded)return;if(pause){resume();return;}tick();pause=true;pauseView();};
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ for(const event of ['pointerdown','keydown','input','wheel'])root.addEventListener(event,()=>{if(!pause){tick();activeAt=performance.now();}},true);
+ root.addEventListener('click',event=>{
+   let b=event.target.closest('[data-do]'); if(!b||b.disabled||!loaded)return;
+   const k=b.dataset.do;
+   if(k==='today')resume();
+   if(k==='shelf')shelf();
+   if(k==='read')library();
+   if(k==='log')log();
+   if(k==='close')close();
+ });
+}
+function tick(){
+ if(!dialog?.open||!loaded)return;
+ const now=performance.now(),d=day();
+ if(wasDay!==d){wasDay=d;last=now;extra=false;repaint();}
+ if(!pause&&!document.hidden&&['work','question','essay'].includes(view)&&now-activeAt<45000&&last){
+   const elapsed=now-last;if(elapsed>0&&elapsed<4000){tally().ms+=Math.round(elapsed);pending=true;}
+ }
+ last=now;
+ const left=Math.max(0,target-today().ms);
+ const el=root.querySelector('#clock');
+ el.textContent=(pause?'▶ ':left?'Ⅱ ':'✓ ')+(left?timer(left):cfg.minutes+' min');
+ el.setAttribute('aria-label',(pause?'Resume':'Pause')+' Chinese · '+(left?timer(left)+' left':'target reached'));
+}
+function close(){
+ tick();persist();flush();cancel();dialog.close();document.body.style.overflow=oldFocus;pause=false;repaint();
+ document.dispatchEvent(new Event('huawen:return'));
+}
+async function open(){
+ if(dialog?.open)return;
+ if(!dialog)mount();
+ oldFocus=document.body.style.overflow;document.body.style.overflow='hidden';
+ dialog.showModal();pause=false;wasDay=day();last=activeAt=performance.now();extra=completed();
+ root.querySelector('main').innerHTML='<section class="card">Opening Chinese…</section>';
+ try{if(!loaded){loading??=start();await loading;}if(!dialog.open)return;
+   tick();resume();
+ }catch(e){console.error(e);loading=null;root.querySelector('main').innerHTML='<section class="card">The Chinese lessons could not open. Reconnect and try again. Your saved work is still here.</section>';}
+}
+function cancel(){
+ token++; clearTimeout(later);
+ try{W?.cancelQuiz();W?.pauseAnimation();}catch{} W?.releaseListeners?.();modelWriter?.releaseListeners?.();W=modelWriter=null;
+ if(window.speechSynthesis) speechSynthesis.cancel();
+}
+const $=s=>root.querySelector(s);
+const on=(sel,fn)=>{const el=$(sel);if(el)el.onclick=fn;};
+const ct=(s,v)=>{const el=$(s);if(el)el.textContent=v;};
+const btn=(txt,act,cls='')=>'<button type="button" class="'+cls+'" data-do="'+act+'">'+txt+'</button>';
+function page(v,html,tab='today'){
+ cancel();view=v;const main=$('main');main.innerHTML=html;main.scrollTop=0;
+ $('nav').innerHTML=pause?'':[['today','今日','Today'],['shelf','写字','Characters'],...(junior?[]:[['read','阅读','Stories']]),['log','进步','Progress']].map(([k,z,e])=>btn('<b lang="zh-Hans">'+z+'</b>'+e,k,k===tab?'on':'')).join('');
+ $('#saving').hidden=!storageFail;
+ tick();repaint();return token;
+}
+function pauseView(){page('pause','<section class="card centre"><h1>Rest your hand</h1><p>Your Chinese clock is paused.</p>'+btn('Continue','today','primary')+' '+btn('Home','close')+'</section>');tick();}
+function speak(s,lang='zh-CN'){
+ if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){audioNote();return;}
+ const t=token,voices=speechSynthesis.getVoices();
+ const voice=voices.find(x=>/^zh[-_](CN|SG)|^cmn/i.test(x.lang))||voices.find(x=>/^zh/i.test(x.lang));
+ if(voices.length&&!voice&&lang==='zh-CN'){audioNote();return;}
+ speechSynthesis.cancel();const a=new SpeechSynthesisUtterance(s);a.lang=lang;if(voice&&lang==='zh-CN')a.voice=voice;
+ a.rate=junior?.74:.87;a.onerror=e=>{if(t===token&&!['canceled','interrupted'].includes(e.error))audioNote();};
+ speechSynthesis.speak(a);
+}
+function audioNote(){const el=$('#audio');if(el){el.hidden=false;el.textContent='No Mandarin voice. Use pinyin or add a device voice.';}}
+const sound='<button id="listen" aria-label="Listen in Mandarin"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg> Listen</button>';
+const note='<small id="audio" hidden></small>';
+const row=()=>units.find(u=>u.id===S.unit)||units[0];
+const info=(u,c)=>books.find(b=>b.name===u.book).lex[c]||lex[c];
+const unitName=u=>(u.book==='early'?'Set '+u.id.slice(1):u.book==='p3'?'P3 · Lesson '+u.id.slice(1):'P'+u.id.split('.')[0]+' · Unit '+u.id.split('.')[1]);
+const plans=junior?['write','recognise','tone']:advanced?['write','dictate','word','tone','cloze','read','essay']:['write','recognise','tone','dictate','read','order','essay'];
+const rand=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
+const skillName={write:'Handwriting',recognise:'Recognise',tone:'Pinyin',dictate:'Dictation',word:'Word choice',read:'Reading',cloze:'Vocabulary',order:'Build a sentence',essay:'Writing'};
+function assign(){
+ const u=row(),chars=[...u.w],due=chars.filter(c=>reps(c)<50);
+ if(!due.length){
+   const start=units.indexOf(u);const next=[...units.slice(start+1),...units.slice(0,start)].find(v=>[...v.w].some(c=>reps(c)<50));
+   if(next){S.unit=next.id;S.cursor=0;S.round=0;return assign();}
+ }
+ // Work on a small set repeatedly. Revisit misses first, without losing a turn on the other letters.
+ const pool=due.length?due.slice(0,junior?2:4):chars;
+ const sorted=pool.sort((a,b)=>(S.chars[a]?.last||0)-(S.chars[b]?.last||0));
+ return sorted[0];
+}
+function resume(){
+ pause=false;last=activeAt=performance.now();
+ if(!extra&&completed()){finish();return;}
+ if(!S.focus||!ink[S.focus]||(S.step===0&&reps(S.focus)>=50&&S.batch===0)){S.focus=assign();persist();}
+ const u=row(),c=S.focus,mode=plans[S.step]||'write';
+ if(['read','order','cloze','essay'].includes(mode)){
+   const r=storyFor(u);
+   if(!r){nextRound();return;}
+   if(mode==='essay'&&S.round%3!==0){nextRound();return;}
+   if(mode==='essay')essay(r,true);else story(r,mode,true);
+ }else if(mode==='dictate'){
+   // Test a due word first, including characters learned in earlier lessons.
+   const due=Object.keys(S.chars).filter(k=>ink[k]&&S.chars[k].due&&S.chars[k].due<=Date.now()).sort((a,b)=>stat(a).due-stat(b).due);
+   const test=due[0]||c;
+   write(u.w.includes(test)?u:units.find(t=>t.w.includes(test)),test,true);
+ }else if(mode==='write')write(u,c);
+ else question(u,c,mode);
+}
+function nextRound(){
+ S.step=0;S.batch=0;S.round++;S.focus='';S.focus=assign();persist(true);flush();
+ if(!extra&&completed()){finish();return;}
+ resume();
+}
+function advance(){
+ if(S.step===0&&S.batch<cfg.batch&&reps(S.focus)<50){persist();resume();return;}
+ S.step++;if(S.step>=plans.length){nextRound();return;}persist(true);resume();
+}
+function finish(){
+ const d=today();page('done','<section class="card centre"><div class="seal">好</div><h1>Well done, '+name+'!</h1><p>'+d.writes+' characters written today · '+d.independent+' from memory</p>'+btn('Back to '+cfg.home,'close','primary')+' <button id="more">Practise more</button></section>');persist(true);flush();
+ on('#more',()=>{extra=true;resume();});
+}
+function record(mode,topic,first,more={}){
+ const d=tally(),x=S.skills[mode]??={tries:0,first:0};
+ x.tries++;d.attempts++;if(first){x.first++;d.first++;}
+ S.at=Date.now();S.history.push({at:S.at,day:day(),unit:S.unit,skill:mode,topic,first,...more});S.history=S.history.slice(-120);
+ if(!first&&topic.length===1&&!S.queue.includes(topic))S.queue.push(topic);
+ if(first)S.queue=S.queue.filter(c=>c!==topic);S.queue=S.queue.slice(-48);
+ persist(true);
+}
+function reward(){
+ const d=tally();if(d.stars>=10)return '';
+ try{
+   if(advanced){window.dispatchEvent(new Event("huawen:coin"));}else addStar(1);
+   d.stars++;return ' · +1 '+cfg.prize;
+ }catch{return '';}
+}
+function heading(u,title){
+ return '<div class="heading"><div><small>'+unitName(u)+' · '+safe(u.title)+'</small><h1>'+title+'</h1></div>'+btn('Choose set','shelf','light')+'</div>';
+}
+function dots(n,max){return '<div class="dots" aria-label="'+n+' of '+max+'">'+Array.from({length:max},(_,i)=>'<i class="'+(i<n?'fill':i===n?'next':'')+'"></i>').join('')+'</div>';}
+function write(u,c,dictation=false){
+ const a=info(u,c),d=stat(c),n=d.n,hidden=dictation||n>=35,soft=n>=15,outline=!hidden;
+ const stage=dictation?'听写 · Dictation':hidden?'默写 · From memory':soft?'轻描 · Light trace':'描红 · Trace';
+ const phrase=a[1],clue=phrase.replaceAll(c,'□'),say=()=>speak((['为','弹','觉','倒','脏','仔','尽','漂','假','差','似','晃','量','得','数','系','着','的','了','重','谁','便','称','长'].includes(c)?'':c+'。')+phrase);
+ const model=hidden?'<div class="mystery">'+safe(clue)+'</div>':'<div id="model" aria-label="Stroke demonstration"></div>';
+ const title=dictation?'Fill in the missing character':junior?(hidden?'Write it!':'Follow the strokes'):'Write the character';
+ const stamp=page('work',heading(u,title)+'<div class="workspace"><section class="card source"><div class="example">'+model+'<div><div class="py">'+safe(a[0])+'</div><h2 lang="zh-Hans">'+safe(hidden?clue:phrase)+'</h2><p>'+safe(a[2])+'</p></div></div>'+
+   '<div class="actions">'+sound+'<button id="demo">'+(hidden?'Show me':'Watch')+'</button></div>'+note+
+   (!hidden&&a[4]?'<p class="sample">'+safe(a[4])+'</p>':'')+
+   '<div class="lifetime"><div class="spread"><b>'+stage+'</b><strong id="count">'+n+' / 50</strong></div><progress max="50" value="'+n+'"></progress><small>'+(!soft?'Trace to 15':!hidden?'Lighter guide to 35':'Write from memory to 50')+' · '+ink[c].strokes.length+' stroke'+(ink[c].strokes.length===1?'':'s')+'</small></div></section>'+
+   '<section class="card padcard"><div class="spread"><b>'+(dictation?'No guide':junior?'Your turn':'This round')+'</b>'+(dictation?'':dots(S.batch,cfg.batch))+'<button id="redo" aria-label="Start this character again">↺ Retry</button></div><div id="pad" lang="zh-Hans"></div><div id="hint" role="status">'+(hidden?'Write without a guide.':'Start on the highlighted stroke.')+'</div></section></div>');
+ let helped=false,misses=0,finished=false,playing=false;
+ const loadedData=(ch,done)=>done(ink[ch]);
+ const modelEl=$('#model');let demo;
+ function sample(){
+   if(!modelEl)return;
+   const side=modelEl.clientWidth||115;
+   demo=modelWriter=HanziWriter.create(modelEl,c,{width:side,height:side,padding:side*.06,strokeColor:'#183950',outlineColor:'#e3e9ec',showCharacter:true,charDataLoader:loadedData,delayBetweenStrokes:165,strokeAnimationSpeed:1.25});
+ }
+ function again(){
+   if(token!==stamp||finished||pause)return;
+   const el=$('#pad');if(!el.clientWidth||!$('link').sheet){requestAnimationFrame(again);return;}
+   if(!demo)sample();
+   if(W){W.cancelQuiz();W.pauseAnimation();W.releaseListeners?.();}
+   const size=el.clientWidth;el.replaceChildren();playing=false;
+   const w=W=HanziWriter.create(el,c,{width:size,height:size,padding:size*.075,showCharacter:false,showOutline:outline,
+     outlineColor:soft?'#e2e7eb':'#becfd9',strokeColor:'#163952',drawingColor:'#105bc5',highlightColor:'#11876d',
+     drawingWidth:Math.max(9,size/24),strokeAnimationSpeed:1.6,delayBetweenStrokes:180,highlightOnComplete:false,
+     charDataLoader:loadedData});
+   const total=ink[c].strokes.length;
+   w.quiz({showHintAfterMisses:hidden?3:2,highlightOnComplete:false,leniency:junior?1.25:advanced?.88:1,
+      onMistake(x){if(stamp!==token||W!==w)return;misses++;helped=true;ct('#hint','Try stroke '+(x.strokeNum+1)+' again.');},
+      onCorrectStroke(x){if(stamp!==token||W!==w)return;ct('#hint','✓ Stroke '+(x.strokeNum+1)+' / '+total);
+        if(junior&&!hidden&&x.strokeNum+1<total)w.highlightStroke(x.strokeNum+1);},
+      onComplete(){
+        if(stamp!==token||W!==w||playing||finished||pause||!dialog.open)return;
+        finished=true;tick();const independent=hidden&&!helped&&!misses;
+        const t=tally();t.writes++;if(independent)t.independent++;
+        d.n=Math.min(50,d.n+1);d.last=Date.now();d.miss+=misses;if(independent)d.recall++;
+        if(!dictation)S.batch++;
+        if(dictation||d.n===50){
+          const days=[1,3,7,14,28];
+          d.level=independent?Math.min(days.length,(d.level||0)+1):0;
+          d.due=d.last+(independent?days[d.level-1]*86400000:10*60000);
+        }else if(misses>0||!d.due)d.due=d.last+(misses?10*60000:86400000);
+        const bonus=t.writes%5===0||n===49?reward():'';
+        record(dictation?'dictate':'write',c,!helped&&!misses,{unit:u.id,independent,guide:!hidden,misses});
+        ct('#count',d.n+' / 50');$('progress').value=d.n;
+        ct('#hint',(n===49?'★ 50 complete!':junior?'Great! '+c:'✓ '+c+'  '+a[0])+bonus);$('#hint').className='good';
+        $('#redo').disabled=true;$('#demo').disabled=true;
+        if(!dictation){$('.dots')?.querySelector('.next')?.classList.add('fill');}
+        if(n===49||dictation||S.batch>=cfg.batch){
+          // Commit the next prompt now, even if the child exits during feedback.
+          S.step++;persist(true);flush();
+          if(n===49&&!dictation){$('#hint').innerHTML='★ 50 complete! '+safe(c+bonus)+' <button id="go" class="primary">Next →</button>';on('#go',resume);return;}
+        }
+        later=setTimeout(()=>{if(stamp===token)resume();},dictation?1250:740);
+      }
+   });
+   if(!hidden){w.highlightStroke(0);ct('#hint','Begin with stroke 1 of '+total+'.');}
+ }
+ on('#listen',say);
+ on('#redo',()=>{if(finished)return;helped=true;again();});
+ on('#demo',()=>{
+   if(finished)return;helped=true;speak(phrase);
+   if(demo){demo.animateCharacter();return;}
+   if(!W||playing)return;playing=true;W.cancelQuiz();ct('#hint','Watch once. Then try it yourself.');
+   const current=W;W.animateCharacter({onComplete:()=>{if(stamp===token&&current===W&&playing)later=setTimeout(()=>{if(stamp===token){ct('#hint','Your turn.');again();}},550);}});
+ });
+ requestAnimationFrame(again);
+ if(junior||dictation||hidden||S.batch===0)say();
+}
+function pickQuiz(u,c,mode){
+ const pending=S.queue.find(v=>v!==c&&u.r.includes(v)&&lex[v]&&v.length===1);
+ const pool=[...u.r],i=S.cursor%pool.length;
+ const chosen=mode==='tone'?c:pending||pool[i];
+ const values=x=>info(u,x),a=values(chosen);
+ const askTone=mode==='tone',word=mode==='word';
+ const key=x=>askTone?values(x)[0]:word?values(x)[1]:x;
+ const expected=key(chosen);
+ let other=rand([...new Set([...u.r,...u.w,...units.filter(x=>x.book===u.book).flatMap(x=>[...x.w])])])
+   .filter(x=>values(x)[0]!==a[0]&&values(x)[1]!==a[1]&&values(x)[2]!==a[2]).map(key);
+ if(askTone){
+   const vowels=['aāáǎà','eēéěè','iīíǐì','oōóǒò','uūúǔù','üǖǘǚǜ'];
+   const series=vowels.find(s=>[...s.slice(1)].some(x=>expected.includes(x)));
+   if(series){const vowel=[...series.slice(1)].find(x=>expected.includes(x));other=rand([...series.slice(1)].map(v=>expected.replace(vowel,v)).filter(x=>x!==expected));}
+ }
+ const q=askTone?'Which pinyin fits?':word?'Which word matches?':junior?'Find the character':'Choose the missing character';
+ const prompt=askTone?chosen:word?a[2]:a[1].replaceAll(chosen,'□');
+ const clue=askTone?a[1]+' · '+a[2]:word?'听一听 · Listen if you need a clue':a[0]+' · '+(junior?a[3]||a[2]:a[2]);
+ return {chosen,q,prompt,clue,answer:expected,choices:rand([expected,...[...new Set(other)].filter(x=>x!==expected).slice(0,junior?1:advanced?3:2)]),explain:chosen+'  '+a[0]+' · '+a[1]+' · '+a[2],audio:a[1]};
+}
+function question(u,c,mode){
+ const q=pickQuiz(u,c,mode);
+ const html=heading(u,q.q)+'<section class="card centre"><h2 class="big">'+safe(q.prompt)+'</h2><p class="meaning">'+safe(q.clue)+'</p>'+sound+note;
+ choice(html,q,mode,q.chosen,()=>{if(mode!=='tone')S.cursor++;advance();},'today');
+ on('#listen',()=>speak(q.audio));if(junior)speak(q.chosen+'。'+q.audio);
+}
+function choice(html,q,mode,subject,next,tab){
+ const a=q.choices;
+ page('question',html+'<div class="choices '+(mode==='read'?'long':'')+'">'+a.map((x,i)=>'<button data-option="'+i+'">'+safe(x)+'</button>').join('')+'</div><div id="reply" role="status"></div></section>',tab);
+ let tried=false,locked=false;
+ root.querySelectorAll('[data-option]').forEach((b,i)=>b.onclick=()=>{
+   if(locked)return;const ok=a[i]===q.answer;
+   if(!tried)record(mode,subject,ok,{selected:a[i],answer:q.answer});
+   if(!ok){tried=true;b.disabled=true;b.classList.add('miss');ct('#reply',junior?'Listen and try again.':'Try again. Look for a clue in the words.');if(q.audio)speak(q.audio);return;}
+   locked=true;b.classList.add('right');
+   $('#reply').innerHTML='<p>'+safe((tried?'Now you have it. ':'✓ ')+q.explain)+'</p><button class="primary" id="go">Next →</button>';
+   if(q.audio)speak(q.audio);$('#go').focus({preventScroll:true});$('#go').scrollIntoView({block:'nearest'});on('#go',next);
+ });
+}
+function storyFor(u){
+ let list=Object.keys(stories).filter(x=>advanced?/^[56]/.test(x):x[0]==='H');
+ if(!list.length)return null;
+ let base=list.indexOf(u.id);if(base<0)base=0;
+ const id=list[(base+S.round)%list.length];return units.find(x=>x.id===id);
+}
+function library(){
+ const list=units.filter(x=>stories[x.id]&&(advanced||x.id.startsWith('H')));
+ page('library','<div class="heading"><h1>阅读 · Stories</h1></div><section class="card list">'+list.map(u=>'<button data-read="'+u.id+'"><b>'+unitName(u)+' · '+u.title+'</b><small>'+safe(stories[u.id][0].slice(0,22))+'…</small><span>'+(S.answered[u.id]?'✓ ':'')+'›</span></button>').join('')+'</section>','read');
+ root.querySelectorAll('[data-read]').forEach(b=>b.onclick=()=>story(units.find(u=>u.id===b.dataset.read),'read',false));
+}
+function story(u,mode,daily){
+ const [passage,q,yes,b,c,why,extraTask]=stories[u.id],top=heading(u,mode==='cloze'?'选词填空 · Choose a word':mode==='order'?'排句子 · Build a sentence':'阅读理解 · Read and think');
+ const tab=daily?'today':'read',next=()=>{if(mode==='read')S.answered[u.id]=1;persist(true);
+   if(daily)return advance();
+   if(mode==='read')return story(u,u.id.startsWith('H')?'order':'cloze',false);essay(u,false);};
+ if(mode==='order'){
+  const tokens=extraTask.split('/'),order=rand(tokens);if(order.join('')===tokens.join(''))order.push(order.shift());
+  page('question',top+'<section class="card"><p>Tap the words in order. Tap a word again to put it back.</p><div id="sentence"></div><div class="choices" id="pieces"></div><div id="reply" role="status"></div><button id="check" class="primary">Check</button></section>',tab);
+  let built=[],missed=false;
+  function paint(){
+    $('#sentence').innerHTML=built.map((x,i)=>'<button data-back="'+i+'">'+safe(order[x])+'</button>').join('');
+    $('#pieces').innerHTML=order.map((x,i)=>built.includes(i)?'':'<button data-pick="'+i+'">'+safe(x)+'</button>').join('');
+    root.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{built.splice(+b.dataset.back,1);paint();});
+    root.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{built.push(+b.dataset.pick);paint();});
+    $('#check').disabled=built.length!==order.length;
+  }
+  paint();on('#check',()=>{
+    const text=built.map(i=>order[i]).join(''),answer=tokens.join(''),ok=text===answer;
+    if(!missed)record('order',u.id,ok);
+    if(!ok){missed=true;ct('#reply','Try this order · '+answer);speak(answer);built=[];paint();return;}
+    speak(answer);ct('#reply','✓ '+answer);$('#sentence').textContent=answer;ct('#check','Next →');on('#check',next);
+  });return;
+ }
+ const [sentence,correct,bad,worse]=extraTask.split('/'),gap=mode==='cloze';
+ const html=top+'<section class="card"><p class="passage">'+safe(gap?sentence:passage)+'</p>'+sound+note+'<h2>'+(gap?'哪个词语最恰当？':safe(q))+'</h2>';
+ choice(html,{choices:rand(gap?[correct,bad,worse]:[yes,b,c]),answer:gap?correct:yes,explain:gap?sentence.replace('□',correct):why},mode,u.id,next,tab);
+ on('#listen',()=>speak(gap?sentence.replace('□','空格'):passage));
+}
+function essay(u,daily){
+ const [passage,,,,,, ,prompt]=stories[u.id],high=!u.id.startsWith('H');
+ page('essay',heading(u,high?'写作 · Write a response':'写话 · Your turn')+'<section class="card"><h2 class="question">'+safe(prompt)+'</h2><details><summary>Read the passage</summary><p class="passage">'+safe(passage)+'</p></details>'+
+ '<textarea lang="zh-Hans" rows="6" maxlength="1600" aria-label="Chinese draft" placeholder="'+(high?'先写下你的想法，再用细节说明。':'我想写……')+'"></textarea><small id="size"></small>'+
+ '<details open><summary>Self-check · 自评</summary>'+ (high?['我回应了题目的要求。','我用具体的动作、对话或例子说明想法。','我检查了段落、用词和标点。']:['我写了完整的句子。','我检查了汉字和标点。']).map(t=>'<label><input type="checkbox">'+t+'</label>').join('')+'</details><p id="reply"></p>'+
+ '<div class="actions"><button class="primary" id="submit">Review writing</button><button id="skip">Save for later</button></div></section>',daily?'today':'read');
+ const area=$('textarea');area.value=S.drafts[u.id]||'';
+ const count=()=>(area.value.match(/[\u3400-\u9fff]/g)||[]).length;
+ const paint=()=>ct('#size',count()+' 字 · Draft stays on this device');
+ paint();area.oninput=()=>{S.drafts[u.id]=area.value;S.at=Date.now();persist(true);paint();};
+ const next=()=>daily?advance():library();
+ on('#submit',()=>{
+  if(!count()){ct('#reply','Try a sentence in Chinese, or save this prompt for later.');return;}
+  if(!/[。！？]/.test(area.value)){ct('#reply','Add a Chinese sentence ending such as 。');return;}
+  if($('input:not(:checked)')){ct('#reply','Read your work once more and tick the self-checks.');return;}
+  S.answered['draft'+u.id]=count();S.at=Date.now();persist(true);ct('#reply','Saved for a grown-up to review. No automatic grade.');ct('#submit','Next →');on('#submit',next);
+ });on('#skip',next);
+}
+function shelf(chosen){
+ const u=units.find(t=>t.id===chosen)||row();
+ const rows=units.filter(t=>t.book===u.book),complete=x=>[...x.w].filter(c=>reps(c)>=50).length;
+ const list=(chars,canWrite)=>'<div class="tiles">'+[...chars].map(c=>'<button data-char="'+c+'" data-write="'+Number(canWrite)+'" class="'+(canWrite&&reps(c)>=50?'met':'')+'"><strong>'+c+'</strong><small>'+safe(info(u,c)[0])+'</small>'+(canWrite?'<progress value="'+reps(c)+'" max="50"></progress><small>'+reps(c)+'/50</small>':'')+'</button>').join('')+'</div>';
+ page('shelf','<div class="heading"><h1>写字 · Choose a set</h1>'+btn('Resume','today','primary')+'</div><section class="card">'+
+  '<div class="selectors"><select id="book" aria-label="Chinese course">'+cfg.books.map(k=>'<option '+(k===u.book?'selected':'')+' value="'+k+'">'+labels[k]+'</option>').join('')+'</select><select id="set" aria-label="Unit">'+rows.map(t=>'<option value="'+t.id+'" '+(u.id===t.id?'selected':'')+'>'+unitName(t)+' · '+t.title+' ('+complete(t)+'/'+t.w.length+')</option>').join('')+'</select></div>'+
+  '<div class="spread"><h2>识写字 · Write</h2><button id="here" class="primary">Start set →</button></div>'+list(u.w,true)+
+  (u.book==='p3'?'<h2>识读字 · Read</h2><p>Tap for sound and meaning. Reading does not count as handwriting.</p><div id="lookup" role="status"></div>'+note+list(u.r,false):'')+'</section>','shelf');
+ $('#book').onchange=e=>shelf(units.find(t=>t.book===e.target.value).id);
+ $('#set').onchange=e=>shelf(e.target.value);
+ function choose(c){
+   S.unit=u.id;S.focus=c;S.step=0;S.batch=0;S.cursor=0;S.round=0;extra=completed();persist(true);
+   if(c&&reps(c)>=50){write(u,c);return;}resume();
+ }
+ on('#here',()=>choose([...u.w].find(c=>reps(c)<50)||u.w[0]));
+ root.querySelectorAll('[data-char]').forEach(b=>b.onclick=()=>{
+  const c=b.dataset.char;
+  if(b.dataset.write==='1'){choose(c);return;}
+  const a=info(u,c);speak(c+'。'+a[1]);ct('#lookup',c+' · '+a[0]+' · '+a[1]+' · '+a[2]);
+  root.querySelectorAll('[data-write="0"] small').forEach(t=>t.textContent=info(u,t.parentNode.dataset.char)[0]);
+  b.querySelector('small').textContent=a[2];
+ });
+}
+function log(){
+ const d=today(),all=Object.values(S.chars),pool=new Set(units.flatMap(u=>[...u.w]));
+ const old=read('hw-profiles',[]),profile=Array.isArray(old)?old.filter(p=>!p.del&&String(p.name).trim().toLowerCase()===kid):[];
+ const last=S.history.slice(-7).reverse();
+ page('log','<div class="heading"><h1>进步 · My progress</h1>'+btn('Resume','today','primary')+'</div><section class="card"><h2>'+name+' · '+cfg.title+'</h2>'+
+ '<p>Today · '+Math.floor(d.ms/60000)+' of '+cfg.minutes+' minutes · '+d.writes+' written · '+d.independent+' from memory</p>'+
+ '<p>'+all.filter(x=>x.n>=50).length+' of '+pool.size+' characters at 50. Earn one '+cfg.prize+' every five writes or when a character reaches 50, up to ten a day.</p>'+
+ '<h2>Writing stages</h2><p>1–15 · Trace &nbsp; 16–35 · Faint guide &nbsp; 36–50 · Memory</p><p>Every complete character counts. A memory success needs a first try with no help.</p>'+
+ '<div class="tiles">'+Object.keys(S.chars).filter(c=>ink[c]&&reps(c)).sort((a,b)=>S.chars[b].last-S.chars[a].last).map(c=>'<button data-again="'+c+'"><strong>'+c+'</strong><small>'+reps(c)+'/50</small><small>'+stat(c).recall+' recalled</small></button>').join('')+'</div>'+
+ '<h2>Recent practice</h2>'+last.map(x=>'<p class="spread"><b>'+safe(skillName[x.skill])+' · '+safe(x.topic)+'</b><span>'+(x.independent?'From memory':!x.first?'With help':x.guide?'Traced':'First try')+'</span></p>').join('')+
+ '<details><summary>Daily practice log</summary>'+Object.entries(recent()).map(([k,t])=>'<p>'+safe(k)+' · '+timer(t.ms)+' · '+t.writes+' writes · '+t.independent+' recalled</p>').join('')+'</details>'+
+ (profile.length===1?'<details><summary>Bring in my earlier 华文馆 writing</summary><p>Keep the higher count for each matching character. The old profile stays unchanged.</p>'+(profile[0].pin?'<input id="pin" type="password" inputmode="numeric" placeholder="华文馆 PIN" maxlength="4" autocomplete="off">':'')+'<button id="bring">Import my counts</button><p id="result"></p></details>':'')+
+ '</section>','log');
+ root.querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>{
+   const c=b.dataset.again;S.focus=c;S.unit=units.find(u=>u.w.includes(c)).id;S.step=S.batch=S.round=0;persist();extra=completed();write(row(),c);
+ });
+ on('#bring',()=>{
+   const p=profile[0];if(p.pin&&$('#pin').value!==p.pin){ct('#result','Check your earlier PIN.');return;}
+   const prior=read('u'+p.id+':p1-progress',{});let imported=0;
+   for(const c of pool){const n=Number(prior[c]);if(Number.isInteger(n)&&n>reps(c)){stat(c).n=Math.min(50,n);imported++;}}
+   S.at=Date.now();persist(true);flush();log();const el=$('#result');el.parentNode.open=true;el.textContent='Updated '+imported+' character counts.';
+ });
+}
+document.addEventListener('click',event=>{if(event.target.closest?.('[data-hw-open]'))open();});
+window.addEventListener('storage',event=>{if(event.key===KEY&&event.newValue){
+ const incoming=read(KEY,null);if(!incoming)return;
+ if(dialog?.open){tick();pause=true;cancel();S=incoming;pauseView();}else S=incoming;repaint();
+}});
+document.addEventListener('visibilitychange',()=>{if(!dialog?.open)return;if(document.hidden){tick();persist();flush();}last=activeAt=performance.now();});
+window.addEventListener('pagehide',()=>{if(dialog?.open){tick();persist();flush();}});
+let heart=0;
+setInterval(()=>{if(dialog?.open&&!pause&&!document.hidden){tick();if(++heart%5===0&&pending)persist();}else if(!dialog?.open&&wasDay!==day()){wasDay=day();repaint();}},1000);
+function sizeWriters(){
+ if(!dialog?.open)return;
+ for(const [pen,sel,pad] of [[W,'#pad',.075],[modelWriter,'#model',.06]]){
+   const width=$(sel)?.clientWidth;
+   if(pen&&width&&pen.target.node.getAttribute('width')!==String(width))pen.updateDimensions({width,height:width,padding:width*pad});
+ }
+}
+window.addEventListener('resize',sizeWriters);
+repaint();
+document.dispatchEvent(new Event('huawen:ready'));
+})();
