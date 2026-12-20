@@ -111,3 +111,7 @@ body[data-screen="dive"] #soundBtn{display:none}
  #scr-dive .dv-swim{transform:rotate(-10deg)}
  #scr-dive .dv-quiet{transform:scale(.65)}
 }
+.dv-demo{width:28px;display:flex;flex-direction:column;gap:1px}
+.dv-demo svg{height:17px;width:100%}
+.dv-time{display:block;color:white;font-weight:700;font-size:16px;line-height:1;margin-top:15px;text-shadow:0 1px 3px #07588e;background:#0b547991;width:fit-content;margin-inline:auto;padding:5px 12px;border-radius:12px}
+@media(max-width:410px){.dv-rule{padding:9px 14px;gap:7px;font-size:20px}.dv-rule img{width:44px}}

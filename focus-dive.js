@@ -74,6 +74,7 @@ function createFocusDive(){
    if(!soundOn)$('soundBtn').click();
    if(phase==='play'&&!paused){
     if(game===2&&trial)trial.first=false;
+    if(game===1&&index<games[1].n){present();return;}
     repeat();
    }else tell(coach);
   };
@@ -89,6 +90,7 @@ function createFocusDive(){
     games.map((g,i)=>button('dvPick'+i,g.name,img(g.pic)+'<strong>'+g.name+'</strong>','dv-game')).join('')+
    '</div>';
   action(title,()=>start(resume,true));
+  if(!resume)$('dvAction').insertAdjacentHTML('beforeend','<small class="dv-time">About 3 minutes</small>');
   games.forEach((g,i)=>$('dvPick'+i).onclick=()=>start(i,false));
   bind();
   tell('Ready, Jonah? Tap the blue button to '+(resume?'continue your dive.':'play all five.')+' Or pick one sea friend.');
@@ -157,6 +159,11 @@ function createFocusDive(){
   if(index>=games[game].n){finish();return;}
   [freeze,pearl,echo,turn,breathe][game]();
  }
+ function completeCycle(ms){
+  // Movement and breathing are unscored. Let the whole rest finish
+  // before advancing, so pause/resume cannot cut it short.
+  later(ms,()=>{index++;pips();repeat();});
+ }
  function progress(delay=850){
   index++;pips();
   if(game===2||game===3)trial=null;
@@ -182,7 +189,7 @@ function createFocusDive(){
   later(4200+Math.random()*2000,()=>{
    board('<div class="dv-still">'+img(shark)+'</div><b class="dv-sign dv-rest">'+icon('pause')+' Freeze</b>');
    cue('Rest your hands','Freeze. Rest your hands.');
-   progress(3100+index*600);
+   completeCycle(3100+index*600);
   });
  }
  // Each target is a single generous touch zone. Holding still on every
@@ -220,7 +227,7 @@ function createFocusDive(){
     const next=Math.floor(Math.random()*3);
     notes.push(next===notes.at(-1)?(next+1+Math.floor(Math.random()*2))%3:next);
    }
-   trial={notes,first:true};
+   trial={notes,first:true,misses:0};
   }
   const {notes}=trial;
   board('<div class="dv-friends">'+animals.map((a,i)=>button('dvFish'+i,names[i],img(sea(a)),'dv-fish')).join('')+
@@ -231,7 +238,12 @@ function createFocusDive(){
   cue('Watch the lights','Watch.');
   function flash(){
    if(pos===notes.length){
-    pos=0;cue('Your turn','Your turn.');
+    pos=0;
+    if(trial.misses>=2){
+     slots.forEach((slot,k)=>{slot.innerHTML=img(sea(animals[notes[k]]));});
+     fish[notes[pos]].classList.add('dv-lit');
+     cue('Follow the glow','Let’s do it together. Follow the glow.');
+    }else cue('Your turn','Your turn.');
     fish.forEach((b,i)=>{b.disabled=false;b.onclick=()=>choose(i);});return;
    }
    const i=notes[pos++];fish[i].classList.add('dv-lit');light(i);
@@ -239,11 +251,13 @@ function createFocusDive(){
   }
   function choose(i){
    if(i!==notes[pos]){
-    fish.forEach(b=>b.disabled=true);trial.first=false;
+    fish.forEach(b=>b.disabled=true);trial.first=false;trial.misses++;
     cue('Let’s watch again','Let’s watch again.');
     later(1900,repeat);return;
    }
    light(i);slots[pos++].innerHTML=img(sea(animals[i]));
+   fish[i].classList.remove('dv-lit');
+   if(trial.misses>=2&&pos<notes.length)fish[notes[pos]].classList.add('dv-lit');
    if(pos===notes.length){
     fish.forEach(b=>b.disabled=true);
     results.patterns=(results.patterns||0)+1;
@@ -258,7 +272,7 @@ function createFocusDive(){
   if(!trial)trial={right:Math.random()<.5,first:true};
   const opposite=[false,false,true,true,false,true][index],want=trial.right!==opposite;
   const word=opposite?'Other way':'Same way';
-  board('<div class="dv-rule '+(opposite?'dv-other':'')+'">'+img(games[3].pic)+word+'</div>'+
+  board('<div class="dv-rule '+(opposite?'dv-other':'')+'">'+img(games[3].pic)+word+'<span class="dv-demo">'+arrow(true)+arrow(!opposite)+'</span></div>'+
    '<div class="dv-compass">'+arrow(trial.right)+'</div>'+
    '<div class="dv-turns">'+[false,true].map(right=>button(right?'dvRight':'dvLeft',right?'Right':'Left',arrow(right),'dv-direction')).join('')+'</div>');
   cue(opposite?'Point the other way':'Follow the arrow',opposite?'Switch! Tap the other way.':'Tap the same way.');
@@ -285,7 +299,7 @@ function createFocusDive(){
   later(3000,()=>{
    root.querySelector('.dv-bubble').classList.add('dv-quiet');
    cue('Slowly out','Slowly out.');
-   progress(4200);
+   completeCycle(4200);
   });
  }
  return {leave};

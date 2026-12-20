@@ -33,7 +33,10 @@ test('optional dive: pause, resume, switch rules, finish and review without less
  next();assert.match($('dvMessage').textContent,/Rest/);
  hide(true);assert.equal(tasks.size,0);hide(false);
  assert.match($('dvGo').textContent,/Resume/);tap('dvGo');
- for(let i=0;i<6;i++)next();
+ for(let i=0;i<4;i++){
+  assert(d.querySelector('.dv-swim'));
+  next();assert.equal($('dvMessage').textContent,'Rest your hands');next();
+ }
  assert.equal(entries().length,1);assert.equal(spoken.length,0);
  tap('backBtn');tap('diveBtn');assert.match($('dvGo').textContent,/Continue/);
  tap('dvGo');tap('dvGo');
@@ -54,7 +57,10 @@ test('optional dive: pause, resume, switch rules, finish and review without less
  }
  const seq=observe();assert.equal(seq.length,2);tap(seq[0]==='dvFish0'?'dvFish1':'dvFish0');next();
  assert.deepEqual(observe(),seq);
- seq.forEach(tap);next();
+ tap(seq[0]==='dvFish0'?'dvFish1':'dvFish0');next();
+ while($('dvFish0').disabled)next();
+ for(const id of seq){assert($(id).classList.contains('dv-lit'));tap(id);}
+ next();
  observe().forEach(tap);next();
  const longer=observe();assert.equal(longer.length,3);longer.forEach(tap);next();
  assert.equal(entries()[2].echoes,2);assert.equal(entries()[2].patterns,3);
@@ -79,7 +85,10 @@ test('single game has spoken guidance, cancels on exit and never advances the gu
  const {w,tap,$,next,tasks,entries,spoken}=setup(t);
  w.soundOn=true;tap('diveBtn');tap('dvPick4');assert.match(spoken.at(-1),/breathe/i);
  tap('dvGo');next();tap('dvPause');assert.equal(tasks.size,0);tap('dvGo');
- for(let i=0;i<6;i++)next();
+ for(let i=0;i<3;i++){
+  assert.match($('dvMessage').textContent,/Breathe in/);next();
+  assert.match($('dvMessage').textContent,/Slowly out/);next();
+ }
  assert.equal(entries()[0].full,false);
  tap('dvGo');assert.match($('dvGo').textContent,/Play all/);
  tap('dvPick2');tap('dvGo');next();tap('backBtn');
