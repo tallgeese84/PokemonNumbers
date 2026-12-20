@@ -44,6 +44,12 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  const advance=ms=>{now+=ms;w.eval('adventure.tracker.tick();adventure.render()');};
  const remaining=()=>$('todayTime').textContent;
  assert.equal(remaining(),'40:00 left today');
+ click($('diveBtn'));assert.equal(w.eval('mode'),'dive');
+ assert($('todayProgress').hidden);assert.equal(read(),null);
+ click($('dvPick2'));click($('dvGo'));advance(3000);
+ click($('backBtn'));assert.equal(w.eval('mode'),'home');
+ assert.equal(remaining(),'40:00 left today','playing never changes the school clock');
+ assert.equal($('scr-dive').children.length,0);
  const shells=w.eval('fox.state.earned');
  w.eval('addStar(ballNeed());awardStreakCard()');
  assert.equal(w.eval('caught.length'),4);

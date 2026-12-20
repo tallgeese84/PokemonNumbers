@@ -1,3 +1,11 @@
+## v123 · Focus Dive
+
+Open **Focus** on the home screen. Play all five games or choose one. The guided route resumes at the next game after a completed round on the same local day. Movement, waiting, reproducing a sequence, switching rules and a gentle breathing cue are separate from schoolwork. There is no race or camera. Pausing or switching away stops the current turn.
+
+- **Fin Freeze** alternates movement with progressively longer rests. **Pearl Patrol** mixes pearls with crabs. **Reef Echo** starts with two lights and adds one after each independent match.
+- **Tide Turn** switches between the same and opposite arrows. **Bubble Bay** ends with three quiet cycles. He can simply watch.
+- **Grown-ups → Focus & screen** shows the last seven days of completed play, including separate counts for pearls and waits. These are game actions, not an attention score. Try the same stop cue during an everyday activity.
+
 ## v122 · Count listening time
 
 - In Start today and Continue, the clock starts when the question starts speaking. It keeps counting while Jonah listens, thinks and answers. A muted or unavailable voice leaves visual practice usable.

@@ -705,16 +705,16 @@
 <link rel="stylesheet" href="adventure.css?v=97">
 <link rel="stylesheet" href="visuals.css?v=114">
 <script src="grownup-gate.js?v=97"></script>
-<script src="visuals.js?v=117"></script>
+<script src="visuals.js?v=123"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=122"></script>
+<script src="learning-core.js?v=123"></script>
 <script src="solo-lessons.js?v=118"></script>
 <script src="stages-core.js?v=122"></script>
 <script src="stages-ui.js?v=122"></script>
 <script src="subtraction.js?v=114"></script>
-<script src="drive-mirror.js?v=122"></script>
-<script src="adventure.js?v=122"></script>
+<script src="drive-mirror.js?v=123"></script>
+<script src="adventure.js?v=123"></script>
 <script src="foundations.js?v=120"></script>
 <script src="foundation-ui.js?v=122"></script>
 <script src="reading-data.js?v=97"></script>
@@ -751,7 +751,8 @@
 <script src="nightly-plan.js?v=97.3"></script>
 <script src="keep-awake.js?v=99"></script>
 <script src="focus-core.js?v=103"></script>
-<script src="focus-ui.js?v=118"></script>
+<script src="focus-ui.js?v=123"></script>
+<script src="focus-dive.js?v=123"></script>
 <link rel="stylesheet" href="foundations.css?v=97">
 <link rel="stylesheet" href="reading.css?v=97">
 <link rel="stylesheet" href="reading-art.css?v=97">
@@ -806,7 +807,9 @@
 #todayProgress .day-subjects>span{flex:1;justify-content:center;flex-wrap:wrap}
 #todayProgress .day-subjects svg{display:none}
 @media(max-height:600px){#scr-home #hwLaunch span{height:42px;width:42px}}
-</style><script data-student="jonah" src="family/chinese.js?v=122"></script>
+</style>
+<link rel="stylesheet" href="focus-dive.css?v=123">
+<script data-student="jonah" src="family/chinese.js?v=122"></script>
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -897,7 +900,7 @@
     <button class="btn icon" id="soundBtn" aria-label="Toggle sound" title="Turn sound on or off">🔊</button>
   </div>
 
-  <!-- Three daily choices. Lesson pickers and progress detail live in Practise. -->
+  <!-- One daily path; independent play stays separate from the lesson clock. -->
   <div class="screen on" id="scr-home">
     <section class="home-hero" aria-labelledby="homeTitle">
       <h1 id="homeTitle">Ready, Jonah?</h1>
@@ -925,6 +928,16 @@
         <button type="button" data-hw-open="today" id="hwLaunch"><span lang="zh-Hans">文</span><strong>Chinese</strong></button>
         <button type="button" id="practiceBtn" aria-controls="scr-practice">
           <span class="practice-book" data-illustration="read" aria-hidden="true"></span><strong>Practise</strong>
+        </button>
+        <button type="button" id="diveBtn" aria-label="Focus Dive" aria-controls="scr-dive">
+          <svg viewBox="0 0 80 80" aria-hidden="true" fill="none" stroke="#135883" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M10 36h60v15H10z" fill="#139ebb"/>
+            <path d="M40 30Q8 23 13 44C14 60 30 62 36 50Q40 41 44 50C50 62 66 60 67 44Q72 23 40 30Z" fill="#1fc2c8"/>
+            <path d="M35 35Q16 30 19 44Q23 58 32 47Z M45 35Q64 30 61 44Q57 58 48 47Z" fill="#e8ffff" stroke-width="2.3"/>
+            <path d="M55 65Q73 66 73 49V16" stroke-width="7"/><path d="M55 65Q73 66 73 49V16" stroke="#ffb552" stroke-width="3"/>
+            <rect x="67" y="10" width="11" height="9" rx="3" fill="#ffd674"/>
+            <path d="M30 62q9 8 19 0" stroke-width="4"/><circle cx="20" cy="18" r="5" fill="#fff" stroke="#38a8bc"/><circle cx="34" cy="10" r="3" fill="#fff" stroke="#38a8bc" stroke-width="2"/>
+          </svg><strong>Focus</strong>
         </button>
         <button type="button" id="foxBtn" aria-label="My shark">
           <img src="assets/home/shark-v105.png" alt="" width="112" height="88"><strong>My shark</strong>
@@ -954,13 +967,14 @@
     </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v122</span>
+      <span class="build-label">v123</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
     </footer>
   </div>
 
+  <div class="screen" id="scr-dive"></div>
   <div class="screen" id="scr-practice">
     <h1 id="practiceTitle" tabindex="-1">Practise</h1>
     <section id="homeStages" aria-labelledby="homeStageTitle">
@@ -1799,6 +1813,7 @@ const screens = { home:'scr-home', practice:'scr-practice', games:'scr-games', t
 let mode = 'home';
 function show(name){
   if(name!=='stages') stages.leave();
+  if(name!=='dive') focusDive.leave();
   adventure.section(mode);
   document.getElementById('scr-quiz').classList.toggle('sub-sheet',name==='quiz' && mode==='sub');
   document.getElementById('subtractionStatus').textContent='';
@@ -4418,6 +4433,7 @@ const fox=createFox();
 const focusTraining=createFocus();
 const subtractionRows=createSubtractionRows();
 const stages=createStages();
+const focusDive=createFocusDive();
 window.addEventListener('jonah:chinese',()=>{if(!window.FamilyChinese?.active)schedulePush();});
 document.addEventListener('huawen:return',()=>{if(window.FamilyChinese?.report().updatedAt)schedulePush();});
 document.addEventListener('huawen:return',()=>{if(mode==='home')stages.home();});

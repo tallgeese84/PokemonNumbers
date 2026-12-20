@@ -10,7 +10,7 @@ function createFocus(){
  const BU=()=>{try{return fox.buddy();}catch(e){return PokeBuddies.get('');}};
  const SHUT=()=>BU().shut,OPEN=()=>BU().open,TR=id=>PokeBuddies.look(BU(),F.treat(id));
  const PLAYS=['gamesBtn','teamBtn'];   // Buddy (the pet) is always open
- const LEAVE=['home','practice','games','team','cards','badges'];
+ const LEAVE=['home','practice','games','team','cards','badges','dive'];
  let settings={awake:true,rounds:true,firstThen:true,treat:'fish',v:2};
  try{const saved=JSON.parse(localStorage.getItem(SET)||'null');if(saved){const m=F.migrateSettings(saved);settings={...settings,...m.settings};if(m.changed)localStorage.setItem(SET,JSON.stringify(settings));}}catch(e){}
  let state=F.fresh();
@@ -310,7 +310,7 @@ function createFocus(){
    `<tr><td>Round length now</td><td><b>${s.length} questions</b> · step ${s.step} of ${s.steps}${s.next?` · ${s.toNext} more focused round${s.toNext===1?'':'s'} to reach ${s.next}`:''}</td></tr>`+
    `<tr><td>Today</td><td><b>${s.today.complete}</b> finished · ${s.today.focused} focused</td></tr>`+
    `<tr><td>Last 7 days</td><td><b>${w.complete}</b> finished on ${w.days} day${w.days===1?'':'s'} · ${w.focused} focused · ${w.left} left part-way</td></tr>`+
-   `<tr><td>Reminders per round</td><td>${w.cues===null?'—':esc(w.cues)} <small>(eyes wandered 25 s)</small></td></tr>`+
+   `<tr><td>Reminders per round</td><td>${w.cues===null?'—':esc(w.cues)} <small>(25 s without a response)</small></td></tr>`+
    `<tr><td>Rushed taps per round</td><td>${w.rushed===null?'—':esc(w.rushed)}</td></tr></tbody></table>`+
    '<p class="muted">A round is focused when he finishes it with at most one reminder and no more than one burst of rushed taps. Two focused rounds in a row add length (4 → 5 → 6 → 8 → 10 → 12); two unfocused or unfinished rounds take one step back. Correct answers are not part of it: this measures staying with the task. Each focused round also gives Buddy '+F.FOCUS_SHELLS+' shells, and Jonah picks the treat Buddy swims to.</p>';
  }

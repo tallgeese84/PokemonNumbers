@@ -82,7 +82,7 @@ const PokeVisuals = (() => {
     document.body.dataset.screen=name;
     // Move one clock, so the lesson always shows the same totals as home.
     const clock=document.getElementById('todayProgress'),bar=document.querySelector('.topbar');
-    const lesson=!['home','practice','games','team','cards','badges','fox'].includes(name);
+    const lesson=!['home','practice','games','team','cards','badges','fox','dive'].includes(name);
     document.getElementById('adventurePause').hidden=!lesson;
     bar.classList.toggle('lesson-nav',lesson);
     clock.hidden=!lesson&&name!=='home'&&name!=='practice';
