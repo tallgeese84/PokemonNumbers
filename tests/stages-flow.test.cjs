@@ -19,7 +19,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  async function load(){
   const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/Not implemented|getContext|scrollTo|HTMLMediaElement/.test(e.message))errors.push(e.message);});
   const dom=await JSDOM.fromURL(BASE,{runScripts:'dangerously',resources:{interceptors:[requestInterceptor(request=>request.url.startsWith(BASE)?undefined:new Response('',{status:403}))]},pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
-   w.Date.now=()=>now;w.TextEncoder=TextEncoder;w.AbortController=AbortController;w.AbortSignal=AbortSignal;
+   w.Date.now=()=>now;w.structuredClone??=structuredClone;w.TextEncoder=TextEncoder;w.AbortController=AbortController;w.AbortSignal=AbortSignal;
    const ctx=new Proxy({},{get:(t,k)=>k==='measureText'?()=>({width:10}):k==='getImageData'?()=>({data:new Uint8ClampedArray(4)}):()=>{},set:()=>true});w.HTMLCanvasElement.prototype.getContext=()=>ctx;
    w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.confirm=()=>true;w.alert=()=>{};
    for(const [k,v] of Object.entries(saved||{pokemath_learning_v1:JSON.stringify({sessions:{[old.id]:old}}),pokemath_fox_v1:JSON.stringify({animal:'fox',at:now}),cubs_caught:'25,151,382',cubs_pbuddy:'151',cubs_shiny:'151',cubs_sound:'off',pokemath_focus_settings:JSON.stringify({firstThen:false,v:2})}))w.localStorage.setItem(k,v);
@@ -217,6 +217,44 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  now+=1500;reply.onend();assert.equal(remaining(),'39:51 left today');
  advance(4500);assert.equal(remaining(),'39:51 left today','idle Next button');
  assert.equal(voiced.firstResponseMs,5000);assert.equal(voiced.responses.length,1);
+ // Start the Chinese block on a character recognition question.
+ const key='family.huawen.v1.jonah';
+ w.localStorage.setItem(key,JSON.stringify({step:1}));
  await reload(1000);assert.equal(remaining(),'39:51 left today','saved final word');
+ const localDay=C.dayKey(now);
+ const almost={id:'almost',rev:1,localDays:true,days:{},questions:{
+  reading:{section:'read',day:localDay,activeMs:1191000},
+  maths:{section:'sub',day:localDay,activeMs:599000}
+ }};
+ w.dispatchEvent(new w.StorageEvent('storage',{key:'pokemath_learning_v1',newValue:JSON.stringify({sessions:{almost}})}));
+ w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+ w.speechSynthesis={getVoices:()=>[],cancel(){},speak(u){pending.push(u);}};
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ w.HTMLDialogElement.prototype.showModal??=function(){this.open=true;};
+ w.HTMLDialogElement.prototype.close??=function(){this.open=false;};
+ w.performance.now=()=>now;
+ if(!w.eval('soundOn'))click($('soundBtn'));
+ pending.length=0;
+ click($('todayBtn'));await until(()=>read()&&pending.length,'last maths prompt');
+ const maths=read(),problem=G.skills[maths.skill].cards.find(c=>c.key===maths.goalItem);
+ assert.equal(G.skills[maths.skill].subject,'maths');
+ const promptMaths=pending.shift();promptMaths.onstart();advance(500);promptMaths.onend();
+ for(const part of problem.tiles||[problem.answer]){
+  click([...select('#sgKeys').children].find(b=>b.dataset.answer===part&&!b.disabled));
+ }
+ const result=pending.at(-1);result.onstart();advance(750);
+ assert.equal(remaining(),'10:00 left today','last fraction earned during maths feedback');
+ assert.match($('sgNext').textContent,/Chinese/);
+ tap('#sgNext');result.onend();
+ assert.equal(w.eval('mode'),'home');assert(w.FamilyChinese.active);
+ await until(()=>pending.at(-1)?.lang==='zh-CN','Chinese prompt');
+ const room=$('hwClass').firstElementChild.shadowRoot,mandarin=pending.at(-1);
+ now+=1800;mandarin.onstart();now+=1500;mandarin.onend();now+=1000;
+ click([...room.querySelectorAll('[data-option]')].find(b=>b.textContent===mandarin.text.split('。')[0]));
+ const confirmation=pending.at(-1);assert.notEqual(confirmation,mandarin);
+ now+=800;confirmation.onstart();now+=2000;confirmation.onend();
+ now+=3000;click(room.querySelector('#leave'));
+ assert.equal(w.FamilyChinese.remaining(),595500,'only the spoken exchange and thinking count');
+ assert.equal(remaining(),'9:56 left today');
  assert.deepEqual(errors,[]);
 });

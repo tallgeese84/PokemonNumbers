@@ -30,7 +30,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  // Every lesson is one tap from Practise; browsing must not start the clock.
  const timeLeft=()=>$('todayTime').textContent;
  const advance=ms=>{now+=ms;w.eval('adventure.tracker.tick();adventure.render()');};
- assert.equal(timeLeft(),'24:01 left today');
+ assert.equal(timeLeft(),'34:01 left today');
  const mathStartStatus=w.eval('JSON.stringify(adventure.dailyStatus())');
  for(const [id,go] of [['homeCountBtn','count'],['homeAddBtn','add'],['homeSubBtn','sub']]){
   practise();const button=$(id);assert.equal(button.closest('.screen').id,'scr-practice');
@@ -42,7 +42,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
   const expected=w.eval('adventure.tracker.question().expected');
   assert([...d.querySelectorAll('#pad button')].some(b=>Number(b.textContent)===expected),'original answer pad includes the answer');
   if(go==='sub'){
-    advance(3000);assert.equal(timeLeft(),'23:58 left today');
+    advance(3000);assert.equal(timeLeft(),'33:58 left today');
     const rows=()=>[...d.querySelectorAll('#bubbles .sub-row')];
     const tap=n=>click([...d.querySelectorAll('#pad button')].find(b=>b.textContent===String(n)));
     const a=w.eval('q.a'),b=w.eval('q.b');
@@ -121,7 +121,7 @@ async function until(fn,label){const start=Date.now();while(Date.now()-start<100
  w.dispatchEvent(new w.Event('pagehide'));saved=Object.fromEntries(Array.from({length:w.localStorage.length},(_,i)=>{const k=w.localStorage.key(i);return [k,w.localStorage.getItem(k)];}));dom.window.close();
  dom=await load();w=dom.window;d=w.document;$=id=>d.getElementById(id);w.eval('addStar=()=>{}');
  assert.equal(w.eval('adventure.dailyStatus().cycle'),0);assert.equal(w.eval('adventure.dailyStatus().stage.id'),'writing');assert.equal(w.eval('adventure.dailyStatus().creditedMs'),minutes);
- assert.equal(timeLeft(),savedTime,'both subjects survive a reload');
+ assert.equal(timeLeft(),savedTime,'practice totals survive a reload');
  assert.equal($('todayTitle').textContent,'Continue');
  click($('todayBtn'));await until(()=>w.eval('adventure.tracker.question()')?.soloVersion===1,'Continue stays solo when an adult sitting is partway done');
  assert(!$('sgAdult')&&$('adultReady').hidden);
