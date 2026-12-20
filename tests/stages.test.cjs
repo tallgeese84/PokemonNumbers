@@ -300,3 +300,36 @@ test('observed and solo evidence are separate while either full clearance opens 
  assert(!s.skills.solo_listen.clear);assert(!s.skills.listen.clear);
  assert(!s.cleared.solo_name&&!s.cleared.names1);
 });
+
+test('spoken feedback splits at local midnight without reopening answers or losing saved time',ctx=>{
+ inZone(ctx,'Asia/Kathmandu');
+ let now=Date.parse('2026-12-19T23:59:55');
+ const t=new C.Tracker({now:()=>now}),ref=t.begin({section:'sub'},null,true),q=t.question();
+ const prompt=t.playback();now+=1500;prompt.start();now+=1000;prompt.end();
+ now+=1500;t.answer(3,true);
+ const voice=t.playback(ref);
+ now+=250;voice.start();now+=2350;voice.end();now+=2500;t.tick();
+ assert.equal(q.firstResponseMs,2500);assert.equal(q.activeMs,2500);assert.equal(q.responses.length,1);
+ assert.equal(t.question(),null);assert.equal(t.timedQuestion(),null);
+ const saved=JSON.parse(JSON.stringify(t.sessions));
+ const restored=new C.Tracker({sessions:saved,now:()=>now});restored.merge(t.sessions);
+ for(const [day,ms] of [['2026-12-19',3250],['2026-12-20',1600]]){
+  assert.equal(G.status(restored.sessions,day).time.maths,ms);
+  assert.equal(C.summarize(restored.sessions,day).practiceMs,ms);
+ }
+});
+
+test('pause, background and stale speech events never charge a later turn',()=>{
+ let now=Date.parse("2026-12-19T12:00:00");
+ const t=new C.Tracker({now:()=>now}),day=C.dayKey(now);
+ for(const pause of [p=>t.setBlocked(p),p=>t.setVisible(!p)]){
+  const ref=t.begin({section:'sub'});t.answer(4,true);
+  const voice=t.playback(ref),queued=t.playback(ref);
+  voice.start();now+=600;pause(true);now+=3000;pause(false);queued.start();now+=1200;t.tick();
+  const next=t.begin({section:'read'});now+=750;t.answer('a',true);
+  const fresh=t.playback(next);fresh.start();now+=500;voice.end();queued.end();now+=500;fresh.end();
+ }
+ const progress=G.dailyProgress(G.practiceTime(t.sessions,day));
+ assert.equal(progress.maths,1200);
+ assert.equal(progress.english,3500);
+});

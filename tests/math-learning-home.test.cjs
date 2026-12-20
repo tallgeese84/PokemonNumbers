@@ -5,11 +5,11 @@ const {JSDOM}=require('jsdom');
 const root=path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 
-test('three main choices, a separate Pokémon collection, and direct maths and A–Z in Practise',()=>{
+test('daily, Chinese, practice and shark choices, a separate Pokémon collection, and direct maths and A–Z in Practise',()=>{
   const dom=new JSDOM(html),d=dom.window.document;
   try{
     const section=d.getElementById('homeMathLearning');
-    assert.deepEqual([...d.querySelectorAll('#scr-home .today-menu button')].map(b=>b.id),['todayBtn','practiceBtn','foxBtn']);
+    assert.deepEqual([...d.querySelectorAll('#scr-home .today-menu button')].map(b=>b.id),['todayBtn','hwLaunch','practiceBtn','foxBtn']);
     assert(d.querySelector('#scr-home footer #teamBtn'));
     assert.equal(section.parentElement.id,'scr-practice');
     for(const id of ['missionSlot','homeSoundQuestBtn','everydayAlphabetBtn','alphabetBtn','gamesBtn']){

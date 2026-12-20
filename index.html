@@ -708,15 +708,15 @@
 <script src="visuals.js?v=117"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=120"></script>
+<script src="learning-core.js?v=122"></script>
 <script src="solo-lessons.js?v=118"></script>
-<script src="stages-core.js?v=120"></script>
-<script src="stages-ui.js?v=121"></script>
+<script src="stages-core.js?v=122"></script>
+<script src="stages-ui.js?v=122"></script>
 <script src="subtraction.js?v=114"></script>
-<script src="drive-mirror.js?v=121"></script>
-<script src="adventure.js?v=121"></script>
+<script src="drive-mirror.js?v=122"></script>
+<script src="adventure.js?v=122"></script>
 <script src="foundations.js?v=120"></script>
-<script src="foundation-ui.js?v=97"></script>
+<script src="foundation-ui.js?v=122"></script>
 <script src="reading-data.js?v=97"></script>
 <script src="reading-phonics.js?v=97"></script>
 <script src="reading-art.js?v=97"></script>
@@ -733,10 +733,10 @@
 <script src="writing-pad.js?v=97"></script>
 <script src="letter-formation.js?v=97"></script>
 <script src="alphabet-tracing.js?v=97"></script>
-<script src="reading-ui.js?v=118"></script>
+<script src="reading-ui.js?v=122"></script>
 <script src="math-path-core.js?v=114"></script>
 <script src="math-tutor.js?v=97"></script>
-<script src="math-path-ui.js?v=97"></script>
+<script src="math-path-ui.js?v=122"></script>
 <script src="buddies.js?v=113"></script>
 <script src="sea-friends.js?v=110"></script>
 <script src="fox-core.js?v=110"></script>
@@ -806,7 +806,7 @@
 #todayProgress .day-subjects>span{flex:1;justify-content:center;flex-wrap:wrap}
 #todayProgress .day-subjects svg{display:none}
 @media(max-height:600px){#scr-home #hwLaunch span{height:42px;width:42px}}
-</style><script data-student="jonah" src="family/chinese.js?v=1"></script>
+</style><script data-student="jonah" src="family/chinese.js?v=122"></script>
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -954,7 +954,7 @@
     </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v121</span>
+      <span class="build-label">v122</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
@@ -1354,17 +1354,17 @@ const PokeVoice = (() => {
 })();
 window.PokeVoice = PokeVoice;
 const speechQ = [];
-let speaking = false, speechTimer = null;
-function say(text, interrupt){
+let speaking = false, speechTimer = null, finishSpeech = null;
+function say(text, interrupt, ref){
   if (!soundOn || !('speechSynthesis' in window) || !text) return;
   if (interrupt) shutUp();
-  speechQ.push(String(text));
+  speechQ.push({text:String(text),clock:ref ? adventure.playback(ref) : null});
   while (speechQ.length > 3) speechQ.shift();      // never let a backlog build up
   pumpSpeech();
 }
 function pumpSpeech(){
   if (speaking || !speechQ.length) return;
-  const text = speechQ.shift();
+  const {text,clock} = speechQ.shift();
   speaking = true;
   try{
     const u = new SpeechSynthesisUtterance(text);
@@ -1373,19 +1373,23 @@ function pumpSpeech(){
     let done = false;
     const finish = () => {
       if (done) return;
-      done = true; speaking = false;
+      done = true; speaking = false; finishSpeech = null;
       clearTimeout(speechTimer);
+      clock?.end();
       setTimeout(pumpSpeech, 140);                 // small breath between lines
     };
+    finishSpeech = finish;
+    u.onstart = () => clock?.start();
     u.onend = finish; u.onerror = finish;
     // safety net for devices that never fire onend
     clearTimeout(speechTimer);
     speechTimer = setTimeout(finish, Math.min(9000, 900 + text.length * 80));
     speechSynthesis.speak(u);
-  }catch(e){ speaking = false; }
+  }catch(e){ finishSpeech?.(); speaking = false; }
 }
 function shutUp(){
   speechQ.length = 0;
+  finishSpeech?.();
   speaking = false;
   clearTimeout(speechTimer);
   try{ speechSynthesis.cancel(); }catch(e){}
@@ -2154,13 +2158,15 @@ function registerInk(p){
 }
 
 function traceComplete(){
+  const responseRef=adventure.tracker.current;
   adventure.respond(traceIdx,true);
   finished = true;
   inkPaths = []; fadingInk = [];
   drawTrace();
   sndGood(); burst(canvas, 10); bigCheer('You wrote ' + traceIdx + '! ⭐');
   addStar(1);
-  setTimeout(() => speakNumber(traceIdx), 380);
+  const digit=traceIdx;
+  setTimeout(() => {if(mode==='trace'&&traceIdx===digit)say(NUM_WORDS[digit]||String(digit),false,responseRef);}, 380);
   document.getElementById('traceSpeech').textContent = 'Beautiful ' + traceIdx + '!';
   if (!traced.includes(traceIdx)){ traced.push(traceIdx); store.set('cubs_traced', traced.join(',')); schedulePush(); }
   checkBadges();
@@ -2860,6 +2866,7 @@ function answer(n, btn){
   const alive=()=>mode===answerMode && q.generation===generation;
   audio();
   const want = (q.form && q.form !== 'result') ? q.target : q.ans;
+  const responseRef=adventure.tracker.current;
   adventure.respond(n, n === want);
   const independent = q.tries === 0 && !q.usedHelp;
   if (n === want){
@@ -2891,7 +2898,7 @@ function answer(n, btn){
     }
     const praise = praiseLine(independent);
     showPraise(praise + (independent ? '  ⭐⭐' : '  ⭐'));
-    setTimeout(() => say(praise + ' ' + fact), 420);
+    setTimeout(() => {if(alive())say(praise + ' ' + fact,false,responseRef);}, 420);
     document.getElementById('quizSpeech').textContent = praise;
     setTimeout(function waitQuiet(){
       if (!alive()) return;                 // he left; don't queue a question
@@ -3054,6 +3061,7 @@ function wildTap(n, p, el){
   if(adventure.isPaused()) return;
   if (zap.locked || mode !== 'zap') return;
   audio();
+  const responseRef=adventure.tracker.current;
   adventure.respond(n,n===zap.ans);
   if (n === zap.ans){
     zap.locked = true;
@@ -3092,7 +3100,7 @@ function wildTap(n, p, el){
     const zPraise = praiseLine(zap.wrongs === 0);
     showPraise(zPraise);
     document.getElementById('zapSpeech').textContent = zPraise;
-    setTimeout(() => say(zPraise + ' ' + NUM_WORDS[zap.ans] + '!'), 300);
+    zap.tos.push(setTimeout(() => say(zPraise + ' ' + NUM_WORDS[zap.ans] + '!',false,responseRef), 300));
     zap.tos.push(setTimeout(function waitQuiet(){
       if (mode !== 'zap') return;
       if (!readyForNext()){ zap.tos.push(setTimeout(waitQuiet, 250)); return; }
@@ -3228,6 +3236,7 @@ function roundLost(){
 
 function towerTap(n, el){
   if (race.locked || mode !== 'tower' || adventure.isPaused()) return;
+  const responseRef=adventure.tracker.current;
   adventure.respond(n,n===race.next);
   audio();
   if (n === race.next){
@@ -3251,7 +3260,7 @@ function towerTap(n, el){
       sndGood(); burst(raceTrack, 12);
       showPraise(praiseLine(true) + ' You won the race! 🏁');
       addStar(3);
-      say(praiseLine(true) + ' You won the race!');
+      say(praiseLine(true) + ' You won the race!',false,responseRef);
       document.getElementById('towerSpeech').textContent = 'You beat ' + monName(RIVAL_ID) + '! 🏁';
       setTimeout(() => { if (mode === 'tower') startTower(); }, 2500);
     } else {
@@ -3349,6 +3358,7 @@ function hdHideSome(){
 }
 function hdAnswer(n, btn){
   if (HD.locked || mode !== 'hide' || adventure.isPaused()) return;
+  const responseRef=adventure.tracker.current;
   adventure.respond(n,n===HD.hidden);
   audio();
   if (n === HD.hidden){
@@ -3374,7 +3384,7 @@ function hdAnswer(n, btn){
     sndGood(); burst(btn, HD.tries === 0 ? 10 : 8);
     addStar(HD.tries === 0 ? 2 : 1);
     say(praise + ' ' + NUM_WORDS[HD.total - HD.hidden] + ' and ' + NUM_WORDS[HD.hidden] +
-        ' makes ' + NUM_WORDS[HD.total] + '!');
+        ' makes ' + NUM_WORDS[HD.total] + '!',false,responseRef);
     document.getElementById('hdSpeech').textContent =
       (HD.total - HD.hidden) + ' and ' + HD.hidden + ' makes ' + HD.total + '!';
     checkBadges();
@@ -3620,6 +3630,7 @@ function abCheckAnswer(){
     blip(440, 0, .12);
     return;
   }
+  const responseRef=adventure.tracker.current;
   adventure.respond(AB.value,AB.value===AB.ans);
   if (AB.value === AB.ans){
     AB.locked = true;
@@ -3634,7 +3645,7 @@ function abCheckAnswer(){
     const fact = AB.op === '+'
       ? NUM_WORDS[AB.a] + ' plus ' + NUM_WORDS[AB.b] + ' equals ' + NUM_WORDS[AB.ans] + '!'
       : NUM_WORDS[AB.a] + ' take away ' + NUM_WORDS[AB.b] + ' equals ' + NUM_WORDS[AB.ans] + '!';
-    say(praise + ' ' + fact);
+    say(praise + ' ' + fact,false,responseRef);
     document.getElementById('abSpeech').textContent = praise;
     checkBadges();
     setTimeout(function waitQuiet(){
@@ -3938,6 +3949,7 @@ function lnCheckAnswer(){
     blip(440, 0, .12);
     return;
   }
+  const responseRef=adventure.tracker.current;
   adventure.respond(LN.cur,LN.cur===LN.ans);
   if (LN.cur === LN.ans){
     LN.locked = true;
@@ -3953,7 +3965,7 @@ function lnCheckAnswer(){
     const fact = LN.op === '+'
       ? NUM_WORDS[LN.start] + ' plus ' + NUM_WORDS[LN.step] + ' equals ' + NUM_WORDS[LN.ans] + '!'
       : NUM_WORDS[LN.start] + ' take away ' + NUM_WORDS[LN.step] + ' equals ' + NUM_WORDS[LN.ans] + '!';
-    say(praise + ' ' + fact);
+    say(praise + ' ' + fact,false,responseRef);
     document.getElementById('lnSpeech').textContent = praise;
     checkBadges();
     setTimeout(function waitQuiet(){
@@ -4196,8 +4208,6 @@ async function syncNow(manual){
     await adventure.sync(cfg);
   }
 }
-window.addEventListener('jonah:chinese',()=>{if(!window.FamilyChinese?.active)schedulePush();});
-document.addEventListener('huawen:return',()=>{if(window.FamilyChinese?.report().updatedAt)schedulePush();});
 function schedulePush(){
   touch();
   clearTimeout(syncTimer);
@@ -4408,6 +4418,8 @@ const fox=createFox();
 const focusTraining=createFocus();
 const subtractionRows=createSubtractionRows();
 const stages=createStages();
+window.addEventListener('jonah:chinese',()=>{if(!window.FamilyChinese?.active)schedulePush();});
+document.addEventListener('huawen:return',()=>{if(window.FamilyChinese?.report().updatedAt)schedulePush();});
 document.addEventListener('huawen:return',()=>{if(mode==='home')stages.home();});
 const collection=PokeCollection.create({
   state:collectionState, catalog:PokeCatalog, name:monName, art:imgArt, small:imgSmall,

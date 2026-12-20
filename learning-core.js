@@ -186,8 +186,8 @@
     constructor({now=()=>Date.now(), id=()=>Math.random().toString(36).slice(2), sessions={}, onChange=()=>{}}={}) {
       this.now=now; this.id=id; this.sessions=sessions; this.onChange=onChange;
       this.sessionId=String(now())+'_'+id(); this.current=null; this.visible=true; this.blocked=false;
-      this.section='home'; this.lastTick=now(); this.lastInteraction=now(); this.idle=false;
-      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:120,zone:localZone(),localDays:true};
+      this.audioEpoch=0; this.section='home'; this.lastTick=now(); this.lastInteraction=now(); this.idle=false;
+      this.sessions[this.sessionId]={id:this.sessionId,startedAt:now(),updatedAt:now(),rev:0,days:{},questions:{},build:122,zone:localZone(),localDays:true};
     }
     changed(sid=this.sessionId) { const s=this.sessions[sid]; s.rev++; s.updatedAt=this.now(); this.onChange(sid); }
     tick() {
@@ -206,32 +206,74 @@
         const meter=s.days[dayKey(from)] ||= {foregroundMs:0,practiceMs:0,collectionMs:0,sections:{}};
         meter.foregroundMs+=to-from;
         if (['team','cards','badges'].includes(this.section) && !this.blocked) meter.collectionMs+=to-from;
-        if (this.current && !this.blocked && !this.idle) {
+        const ref=this.current||this.feedback?.ref;
+        if (ref && !this.waitingForPrompt && !this.blocked && !this.idle) {
           const eligible=Math.max(0,Math.min(to,this.lastInteraction+IDLE_MS)-from);
           if (eligible>0) {
-            const q=this.question(); q.activeMs+=eligible;this.lastPracticeAt=now;
-            if(!q.activeByDay)q.activeByDay=q.activeMs>eligible?{[q.day]:q.activeMs-eligible}:{};
-            const day=dayKey(from);q.activeByDay[day]=(q.activeByDay[day]||0)+eligible;
+            const q=this.timedQuestion(),day=dayKey(from);
+            this.lastPracticeAt=now;
+            if(this.current){
+              q.activeByDay ||= q.activeMs?{[q.day]:q.activeMs}:{};
+              q.activeByDay[day]=(q.activeByDay[day]||0)+eligible;
+              q.activeMs+=eligible;
+            }else{
+              // Feedback is practice, but can't change how long an answer took.
+              q.feedbackByDay ||= {};
+              q.feedbackByDay[day]=(q.feedbackByDay[day]||0)+eligible;
+            }
             meter.practiceMs+=eligible;
             meter.sections[q.section]=(meter.sections[q.section] || 0)+eligible;
-            if (this.current.sid!==this.sessionId) this.changed(this.current.sid);
+            if (ref.sid!==this.sessionId) this.changed(ref.sid);
           }
         }
       }
       if(this.current && !this.blocked && now>=this.lastInteraction+IDLE_MS)this.idle=true;
       this.changed();
     }
-    interact() { this.tick(); if (!this.idle) this.lastInteraction=this.now(); }
+    timedQuestion() {
+      const ref=this.current||this.feedback?.ref;
+      return ref ? this.sessions[ref.sid]?.questions[ref.qid] : null;
+    }
+    cancelPlayback() {
+      this.audioEpoch++; this.feedback=null; this.answered=null; this.waitingForPrompt=false;
+    }
+    // Bind a specific utterance to the current prompt or an explicitly named
+    // answer. Late browser events must never start/stop a different turn.
+    playback(ref=this.current, onFeedback=()=>{}) {
+      if(!ref || (ref!==this.current && ref!==this.answered))return;
+      const epoch=this.audioEpoch,feedback=ref===this.answered;
+      let ended=false,started=false;
+      const handle={ref,start:()=>{
+        if(ended||started||epoch!==this.audioEpoch||!this.visible||this.blocked||this.idle)return;
+        this.interact();
+        if(this.idle)return;
+        started=true;
+        if(feedback){this.feedback=handle;onFeedback(true);}
+      },end:()=>{
+        if(ended||epoch!==this.audioEpoch)return;
+        ended=true;
+        if(feedback){
+          if(this.feedback!==handle)return;
+          this.tick();this.feedback=null;onFeedback(false);
+        }else if(started||this.waitingForPrompt){
+          // Also release a visual question if speech failed or skipped onstart.
+          this.interact();
+        }
+      }};
+      return handle;
+    }
+    interact() { this.tick(); this.waitingForPrompt=false; if (!this.idle) this.lastInteraction=this.now(); }
     resume() { this.tick(); this.idle=false; this.lastInteraction=this.now(); }
-    setVisible(visible) { this.tick(); this.visible=visible; this.lastTick=this.now(); if(visible) this.lastInteraction=this.now(); }
-    setBlocked(blocked) { this.tick(); this.blocked=blocked; }
-    setSection(section) { this.tick(); this.section=section; this.current=null; this.idle=false; this.changed(); }
-    begin(meta, ref) {
-      this.tick();
+    setVisible(visible) { this.tick(); if(!visible)this.cancelPlayback(); this.visible=visible; this.lastTick=this.now(); if(visible) this.lastInteraction=this.now(); }
+    setBlocked(blocked) { this.tick(); if(blocked&&!this.blocked)this.cancelPlayback(); this.blocked=blocked; }
+    setSection(section) { this.tick(); this.cancelPlayback(); this.section=section; this.current=null; this.idle=false; this.changed(); }
+    begin(meta, ref, waitForPrompt=false) {
+      this.tick(); this.cancelPlayback();
+      this.waitingForPrompt=waitForPrompt;
       if(this.lastPracticeAt && this.now()-this.lastPracticeAt>300000){
         const deviceId=this.sessions[this.sessionId].deviceId;
         this.sessionId=String(this.now())+'_'+this.id();
-        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:120,zone:localZone(),localDays:true};
+        this.sessions[this.sessionId]={id:this.sessionId,deviceId,startedAt:this.now(),updatedAt:this.now(),rev:0,days:{},questions:{},build:122,zone:localZone(),localDays:true};
         this.lastPracticeAt=this.now();
       }
       if (ref && this.sessions[ref.sid]?.questions?.[ref.qid] && !this.sessions[ref.sid].questions[ref.qid].completedAt) {
@@ -253,7 +295,9 @@
       q.responses ||= []; q.responses.push({value,correct,activeMs:q.activeMs,at:this.now(),day:dayKey(this.now())});
       if (q.responses.length===1) q.firstResponseMs=q.activeMs;
       if(correct) q.completedAt=this.now();
-      this.changed(this.current.sid); if(correct)this.current=null;
+      this.changed(this.current.sid);
+      this.waitingForPrompt=false;
+      if(correct){this.cancelPlayback();this.answered=this.current;this.current=null;}
     }
     observe(outcome) {
       this.tick();const q=this.question();
@@ -263,7 +307,7 @@
       q.adultOutcome=outcome;q.helped=q.helped||outcome==='helped';
       q.responses.push({value:outcome,correct:outcome==='independent',activeMs:q.activeMs,at:this.now(),day:dayKey(this.now())});
       q.firstResponseMs=q.activeMs;q.completedAt=this.now();
-      this.changed(this.current.sid);this.current=null;return outcome;
+      this.changed(this.current.sid);this.cancelPlayback();this.current=null;return outcome;
     }
     merge(remote) {
       for(const [id,s] of Object.entries(remote || {})) {

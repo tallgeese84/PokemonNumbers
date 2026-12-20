@@ -24,20 +24,22 @@ function createReading(){
  const REC={};
  function loadRecs(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(REC_PREFIX))REC[k.slice(REC_PREFIX.length)]=localStorage.getItem(k);}}catch(e){}}
  loadRecs();
- let voice=null,gen=0,busy=false,audioHandle=null;
+ let voice=null,gen=0,busy=false,audioHandle=null,speechClock=null;
+ function endSpeech(){speechClock?.end();speechClock=null;}
  // Same American English voice as the rest of the app (see PokeVoice in index.html).
  function pickVoice(){voice=window.PokeVoice?window.PokeVoice.pick():null;}
  if(window.speechSynthesis){pickVoice();window.speechSynthesis.addEventListener?.('voiceschanged',pickVoice);}
- function stop(){gen++;busy=false;audioHandle?.stop();audioHandle=null;try{window.speechSynthesis?.cancel();}catch(e){}root.querySelectorAll('.sound-buddy-card').forEach(c=>{c.classList.remove('playing');c.setAttribute('aria-pressed','false');});}
+ function stop(){gen++;busy=false;endSpeech();audioHandle?.stop();audioHandle=null;try{window.speechSynthesis?.cancel();}catch(e){}root.querySelectorAll('.sound-buddy-card').forEach(c=>{c.classList.remove('playing');c.setAttribute('aria-pressed','false');});}
  // Keep the current waveform continuous while a new tap takes over. The clip
  // itself has gentle audible edges; interruption needs its own short release.
  function playClip(src,done,failed){
   let el,source,gain,closed=false;
+  const clock=adventure.playback?.(run?.feedbackRef);
   const dispose=()=>{try{el?.pause();source?.disconnect();gain?.disconnect();}catch(e){}};
-  const finish=fn=>{if(closed)return;closed=true;dispose();if(audioHandle===handle)audioHandle=null;fn?.();};
+  const finish=fn=>{if(closed)return;closed=true;clock?.end();dispose();if(audioHandle===handle)audioHandle=null;fn?.();};
   const handle={stop(){
-   if(closed)return;closed=true;
-   if(el){el.onended=null;el.onerror=null;}
+   if(closed)return;closed=true;clock?.end();
+   if(el){el.onplaying=null;el.onended=null;el.onerror=null;}
    if(gain){try{const t=gain.context.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setValueAtTime(gain.gain.value,t);gain.gain.linearRampToValueAtTime(0,t+.075);}catch(e){}}
    else if(el){const volume=el.volume??1;for(let i=1;i<=4;i++)setTimeout(()=>{try{el.volume=volume*(1-i/4);}catch(e){}},i*18);}
    setTimeout(dispose,80);
@@ -49,21 +51,22 @@ function createReading(){
    const ac=audio();if(ac?.state==='running'&&ac.createMediaElementSource&&ac.createGain){
     try{gain=ac.createGain();source=ac.createMediaElementSource(el);source.connect(gain);gain.connect(ac.destination);}catch(e){if(source)source.connect(ac.destination);gain=null;}
    }
-   audioHandle=handle;el.onended=()=>finish(done);el.onerror=()=>finish(failed);
+   audioHandle=handle;el.onplaying=()=>clock?.start();el.onended=()=>finish(done);el.onerror=()=>finish(failed);
    el.play().catch(()=>finish(failed));
   }catch(e){finish(failed);}
  }
  function waitTurn(fn,tries=0){if(speechIdle()||tries>16){if(!speechIdle())shutUp();fn();}else setTimeout(()=>waitTurn(fn,tries+1),250);}
  function speak(text,opts={}){
   const g=gen,done=()=>{if(g===gen){busy=false;opts.done?.();}};
-  if(!soundOn||!window.speechSynthesis||!text){opts.failed?.();setTimeout(done,opts.silentMs||250);return;}
+  const clock=adventure.playback?.(opts.ref??run?.feedbackRef);
+  if(!soundOn||!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function'||!text){clock?.end();opts.failed?.();setTimeout(done,opts.silentMs||250);return;}
   busy=true;
-  waitTurn(()=>{if(g!==gen)return;try{window.speechSynthesis.cancel();}catch(e){}
+  waitTurn(()=>{if(g!==gen)return;endSpeech();speechClock=clock;try{window.speechSynthesis.cancel();}catch(e){}
    const u=new SpeechSynthesisUtterance(String(text));if(!voice)pickVoice();if(voice){u.voice=voice;u.lang=voice.lang;}else u.lang='en-US';
    const slow=root.classList.contains('alphabet-view')||run?.round?.act==='buddies';
-   u.rate=(opts.rate||0.82)*(slow?.85:1);u.pitch=opts.pitch||1.05;let fin=false;const end=()=>{if(fin)return;fin=true;done();};
+   u.rate=(opts.rate||0.82)*(slow?.85:1);u.pitch=opts.pitch||1.05;let fin=false;const end=()=>{if(fin)return;fin=true;clock?.end();if(speechClock===clock)speechClock=null;done();};
    const failed=()=>{if(!fin&&g===gen)opts.failed?.();end();};
-   u.onend=end;u.onerror=failed;setTimeout(failed,Math.min(30000,Math.max(9000,1700+String(text).length*85/u.rate)));
+   u.onstart=()=>clock?.start();u.onend=end;u.onerror=failed;setTimeout(failed,Math.min(30000,Math.max(9000,1700+String(text).length*85/u.rate)));
    try{window.speechSynthesis.speak(u);}catch(e){failed();}});
  }
  function playKey(p){return typeof p==='string'?p:(p.play||p.g);}
@@ -170,7 +173,7 @@ function createReading(){
  function right(target,value,afterSay){
   if(run.done)return;run.done=true;
   if(run.round.placement&&run.item._first===undefined){run.item._first=true;run.round.lazy?.record(true);}
-  const answered=adventure.tracker.question();respond(value,true);
+  const answered=adventure.tracker.question();run.feedbackRef=run.ref;respond(value,true);
   const ind=PokeLearning.independent(answered);
   target?.classList.add('right');[...$('rdOptions').querySelectorAll('button')].forEach(b=>b.disabled=true);
   sndGood();if(!reduce())burst(target||$('rdStage'),ind?10:7);
@@ -186,7 +189,7 @@ function createReading(){
   // The reading check never teaches or fades: one try, then move on kindly.
   if(run.round.placement&&!run.done){run.done=true;if(run.item._first===undefined){run.item._first=false;run.round.lazy?.record(false);}feedback('Good try!');setTimeout(advance,700);}
  }
- function advance(){if(!run)return;run.i++;waitReady(nextItem);}
+ function advance(){if(!run)return;delete run.feedbackRef;run.i++;waitReady(nextItem);}
  function finishRound(){
   closeVoice();closeWritingPad();closeTracing();const r=run;run=null;if(!r)return;
   const done=r.onDone;feedback('');
@@ -932,10 +935,10 @@ function createReading(){
  const _round=(act,n)=>startRound(R.makeRound(act,n,sessions(),st()),()=>{});
  // Say the instruction first, then play the actual phonemes, never a
  // synthesised spelling. A new question / replay cancels the entire chain.
- function stageCue(text,parts,failed){
+ function stageCue(text,parts,failed,ref){
   stop();
   const clips=()=>{if(parts?.length)chain(parts.map(p=>next=>sound(p,next,failed)),190);};
-  if(text)speak(text,{done:clips,failed:parts?.length?undefined:failed});else clips();
+  if(text)speak(text,{ref,done:clips,failed:parts?.length?undefined:failed});else clips();
  }
  return {stageCue,playStageSounds(parts){stop();chain(parts.map(p=>next=>sound(p,next)),190);},stopStageSounds:stop,
   _current,_round,startBuddies,startDailyBlock,startBlock,startFree,openShelf,openLetters,openEverydayLetters:()=>openLetters('everyday'),leave,importLegacy,renderPanel,

@@ -224,7 +224,8 @@
  const targets=Object.fromEntries(areas.map(id=>[id,plan[id][1]*60000]));
  const mathsTarget=targets.maths,englishTarget=areas.reduce((n,id)=>id==='maths'?n:n+targets[id],0);
  const total=englishTarget+mathsTarget;
- const activeToday=(q,day)=>q?.activeByDay?(q.activeByDay[day]||0):q?.day===day?(q.activeMs||0):0;
+ const activeToday=(q,day)=>(q?.activeByDay?(q.activeByDay[day]||0):q?.day===day?(q.activeMs||0):0)
+  +(q?.feedbackByDay?.[day]||0);
  function practiceTime(sessions,day){
   const time=Object.fromEntries(areas.map(k=>[k,0]));
   for(const s of C.studySessions(sessions)){

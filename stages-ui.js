@@ -31,7 +31,11 @@ function createStages(){
  }
  function nextDaily(){
   const p=G.todayPlan(state());
-  if(p.kind==='done'){$('backBtn').click();return;}
+  if(p.kind==='done'){
+   $('backBtn').click();
+   if(window.FamilyChinese&&!FamilyChinese.completed())FamilyChinese.open();
+   return;
+  }
   start(p.skill.id,true);
  }
  today.onclick=async()=>{
@@ -57,7 +61,6 @@ function createStages(){
   const id=e.target.closest('[data-track]')?.dataset.track;if(!id)return;
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='practice')return;
-  if(p.kind==='done'&&window.FamilyChinese&&!FamilyChinese.completed())return FamilyChinese.open();
   adventure.cancelMission();mode='stages';subject=id;show('stages');map();
  };
  function panel(content){
@@ -177,6 +180,7 @@ function createStages(){
   if(!adventure.beforeQuestion())return;
   stop();page='question';const {skill,cards,at}=run,c=cards[at];
   const ref=adventure.begin(G.meta(skill,c));if(!ref)return map(level);
+  run.ref=ref;
   const q=run.q=adventure.tracker.question();
   if(!c.adult)return soloQuestion(c,q);
   panel(header()+'<section class="sg-box sg-task"><span class="sg-tag">'+(run.practice?'Practice · ':'')+skill.title+'</span>'+
@@ -377,7 +381,7 @@ function createStages(){
   const go=()=>{
    if(mode!=='stages'||page!=='result'||!run||run.q!==q||adventure.isPaused())return;
    pad?.destroy();pad=null;stop();
-   if(s.day!==PokeLearning.dayKey(Date.now())||done){$('backBtn').click();if(cn&&s.day===PokeLearning.dayKey(Date.now()))FamilyChinese.open();return;}
+   if(s.day!==PokeLearning.dayKey(Date.now())){$('backBtn').click();return;}
    if(guided){
     const current=G.dailyProgress(state().time);
     if(change||current[subject]>=current[subject+'Target'])return nextDaily();
@@ -391,14 +395,14 @@ function createStages(){
    c.equation?spokenMath(answer):c.modelParts?'':c.pictures&&!c.tiles?c.answer:c.tiles?c.model:answer;
   if(soundOn)reading.stageCue(cn?'Well done, Jonah! Tap the blue arrow for Chinese.':done?'Well done, Jonah! All done for today.':
    (confirm?confirm+'. ':'')+(good?'Well done! ':'You got it! ')+(change?G.subjects[p.skill.subject]+' is next. ':'')+
-   'Tap the blue arrow.'+(trace?' Or trace the letter.':''));
-  if(trace)$('sgTrace').onclick=()=>{
+   'Tap the blue arrow.'+(trace?' Or trace the letter.':''),null,null,run.ref);
+  if(trace&&$('sgTrace'))$('sgTrace').onclick=()=>{
    if(page!=='result'||adventure.isPaused()||run?.q!==q)return;
    stop();
    // A trace is a fresh guided activity. The spelling check above is
    // final and can never be changed by the trace or its demonstration.
    const letter=c.trace;
-   adventure.begin({section:'goals',skill:skill.id,level:skill.level,range:skill.level,kind:'guidedTrace',
+   const ref=adventure.begin({section:'goals',skill:skill.id,level:skill.level,range:skill.level,kind:'guidedTrace',
     teach:true,format:'trace',support:'trace-guide',task:letter,letter});
    const task=adventure.tracker.question();
    panel(header()+'<section class="sg-box sg-task sg-tracing"><h2 tabindex="-1">Trace '+letter+'</h2>'+
@@ -414,12 +418,29 @@ function createStages(){
      if(adventure.tracker.question()!==task||adventure.isPaused())return;
      adventure.respond(letter,true);pad.destroy();pad=null;
      $('sgTraceBoard').innerHTML='<div class="sg-solution">'+letter+' ✓</div>';
-     $('sgNext').onclick=go;say('Great tracing! Tap the blue arrow.',true);
+     $('sgNext').onclick=go;say('Great tracing! Tap the blue arrow.',true,ref);
     }
    });
    $('sgNext').onclick=leaveTrace;
    say('Start at the green dot. Follow the arrows.',true);
   };
+ }
+ // The last few seconds may be earned while the answer is read aloud.
+ // Update in place without replaying the voice or recording another answer.
+ function updateResult(p){
+  if(page!=='result'||!run?.guided||!root.querySelector('.sg-result.sg-solo'))return;
+  const next=$('sgNext');
+  if(p.english>=p.englishTarget&&p.maths>=p.mathsTarget){
+   const label=p.remaining?'Chinese →':'Home';
+   if(next.textContent===label)return;
+   root.querySelector('.sg-result h2').textContent=p.remaining?'English and maths done!':'All done for today!';
+   root.querySelector('.sg-badge').textContent='★';
+   next.textContent=label;
+   $('sgTrace')?.remove();
+  }else if(p[subject]>=p[subject+'Target']){
+   const label='Next · '+G.subjects[subject==='english'?'maths':'english']+' →';
+   if(next.textContent!==label)next.textContent=label;
+  }
  }
  function writing(q,ref){
   $('sgPad').innerHTML='<div class="sg-surfaces"><button id="sgTablet">Tablet</button><button id="sgPaper">Paper</button></div>'+
@@ -470,5 +491,5 @@ function createStages(){
    else start(next.id);
   };
  }
- return {leave,refresh,home,journal,pauseSolo,resumeSolo};
+ return {leave,refresh,home,journal,pauseSolo,resumeSolo,updateResult};
 }

@@ -1,3 +1,9 @@
+## v122 · Count listening time
+
+- In Start today and Continue, the clock starts when the question starts speaking. It keeps counting while Jonah listens, thinks and answers. A muted or unavailable voice leaves visual practice usable.
+- Spoken corrections and confirmations count toward the same subject. The answer stays final at the tap; listening does not change response speed, accuracy or stage clearance. Waiting for Next after the feedback is silent earns no practice time.
+- Pausing, leaving or hiding a lesson stops playback credit. The daily clock, saved lesson and journal use the same local dates.
+
 ## v120 · Device local time
 
 - The timer, Continue, daily activities, and journal follow the date on the device. They adapt while the app is open. A new date gets its own progress; returning to a date shows its saved progress.

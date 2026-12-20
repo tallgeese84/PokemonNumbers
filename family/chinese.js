@@ -13,7 +13,7 @@ if(!cfg)return;
 const name=kid[0].toUpperCase()+kid.slice(1), KEY='family.huawen.v1.'+kid, target=cfg.minutes*60000;
 const files=new URL('./',script.src),rev=script.src.split('?')[1]||'v=1', id=x=>document.getElementById(x);
 const day=()=>{if(advanced&&window.MochiPlanner?.localDay)return MochiPlanner.localDay();
- const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+ const d=new Date(Date.now());return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
 const fresh=()=>({v:1,days:{},chars:{},skills:{},drafts:{},answered:{},history:[],round:0,step:0,batch:0,unit:null,focus:'',queue:[],cursor:0,at:0});
@@ -97,6 +97,9 @@ function accept(remote){
 }
 function completed(){return today().ms>=target;}
 window.FamilyChinese={open:()=>open(),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
+// Spoken questions and corrections use the same clock as writing. Once
+// answered, only the actual response audio may earn more time.
+let speech=null,waiting=false,answered=false,voicing=false;
 let dialog,root,view='',books,units,lex,ink,stories,W,modelWriter,token=0,later=0,activeAt=0,last=0,wasDay='',pause=false,extra=false,oldFocus;
 const labels={early:'First words',base:'P1–2 review',bridge:'More practice',p3:'Primary 3',p5:'Primary 5',p6:'Primary 6'};
 function load(file){
@@ -123,7 +126,7 @@ function mount(){
  root.querySelector('#leave').onclick=close;
  root.querySelector('#clock').onclick=()=>{if(!loaded)return;if(pause){resume();return;}tick();pause=true;pauseView();};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
- for(const event of ['pointerdown','keydown','input','wheel'])root.addEventListener(event,()=>{if(!pause){tick();activeAt=performance.now();}},true);
+ for(const event of ['pointerdown','keydown','input','wheel'])root.addEventListener(event,()=>{if(!pause){tick();waiting=false;activeAt=performance.now();}},true);
  root.addEventListener('click',event=>{
    let b=event.target.closest('[data-do]'); if(!b||b.disabled||!loaded)return;
    const k=b.dataset.do;
@@ -138,7 +141,8 @@ function tick(){
  if(!dialog?.open||!loaded)return;
  const now=performance.now(),d=day();
  if(wasDay!==d){wasDay=d;last=now;extra=false;repaint();}
- if(!pause&&!document.hidden&&['work','question','essay'].includes(view)&&now-activeAt<45000&&last){
+ if(!pause&&!document.hidden&&['work','question','essay'].includes(view)&&last&&
+    (voicing||(!waiting&&!answered&&now-activeAt<45000))){
    const elapsed=now-last;if(elapsed>0&&elapsed<4000){tally().ms+=Math.round(elapsed);pending=true;}
  }
  last=now;
@@ -162,7 +166,7 @@ async function open(){
  }catch(e){console.error(e);loading=null;root.querySelector('main').innerHTML='<section class="card">The Chinese lessons could not open. Reconnect and try again. Your saved work is still here.</section>';}
 }
 function cancel(){
- token++; clearTimeout(later);
+ token++; clearTimeout(later);speech?.end();
  try{W?.cancelQuiz();W?.pauseAnimation();}catch{} W?.releaseListeners?.();modelWriter?.releaseListeners?.();W=modelWriter=null;
  if(window.speechSynthesis) speechSynthesis.cancel();
 }
@@ -171,20 +175,40 @@ const on=(sel,fn)=>{const el=$(sel);if(el)el.onclick=fn;};
 const ct=(s,v)=>{const el=$(s);if(el)el.textContent=v;};
 const btn=(txt,act,cls='')=>'<button type="button" class="'+cls+'" data-do="'+act+'">'+txt+'</button>';
 function page(v,html,tab='today'){
- cancel();view=v;const main=$('main');main.innerHTML=html;main.scrollTop=0;
+ tick();cancel();waiting=answered=false;view=v;const main=$('main');main.innerHTML=html;main.scrollTop=0;
  $('nav').innerHTML=pause?'':[['today','今日','Today'],['shelf','写字','Characters'],...(junior?[]:[['read','阅读','Stories']]),['log','进步','Progress']].map(([k,z,e])=>btn('<b lang="zh-Hans">'+z+'</b>'+e,k,k===tab?'on':'')).join('');
  $('#saving').hidden=!storageFail;
  tick();repaint();return token;
 }
 function pauseView(){page('pause','<section class="card centre"><h1>Rest your hand</h1><p>Your Chinese clock is paused.</p>'+btn('Continue','today','primary')+' '+btn('Home','close')+'</section>');tick();}
-function speak(s,lang='zh-CN'){
+function speak(s,lang='zh-CN',prompt=false){
+ speech?.end();
  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){audioNote();return;}
  const t=token,voices=speechSynthesis.getVoices();
  const voice=voices.find(x=>/^zh[-_](CN|SG)|^cmn/i.test(x.lang))||voices.find(x=>/^zh/i.test(x.lang));
  if(voices.length&&!voice&&lang==='zh-CN'){audioNote();return;}
  speechSynthesis.cancel();const a=new SpeechSynthesisUtterance(s);a.lang=lang;if(voice&&lang==='zh-CN')a.voice=voice;
- a.rate=junior?.74:.87;a.onerror=e=>{if(t===token&&!['canceled','interrupted'].includes(e.error))audioNote();};
- speechSynthesis.speak(a);
+ a.rate=junior?.74:.87;
+ const current=speech={end(){
+   if(speech!==current)return;
+   clearTimeout(current.guard);tick();speech=null;
+   if(voicing||waiting)activeAt=performance.now();
+   voicing=waiting=false;
+   if(answered)persist();
+ }};
+ if(prompt){tick();waiting=true;}
+ a.onstart=()=>{
+   if(speech!==current||document.hidden||pause||!dialog.open)return;
+   tick();waiting=false;voicing=true;activeAt=performance.now();
+ };
+ a.onend=current.end;
+ a.onerror=e=>{
+   if(speech!==current)return;
+   current.end();
+   if(t===token&&!['canceled','interrupted'].includes(e.error))audioNote();
+ };
+ current.guard=setTimeout(current.end,junior?12000:60000);
+ try{speechSynthesis.speak(a);}catch{current.end();audioNote();}
 }
 function audioNote(){const el=$('#audio');if(el){el.hidden=false;el.textContent='No Mandarin voice. Use pinyin or add a device voice.';}}
 const sound='<button id="listen" aria-label="Listen in Mandarin"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg> Listen</button>';
@@ -259,7 +283,7 @@ function dots(n,max){return '<div class="dots" aria-label="'+n+' of '+max+'">'+A
 function write(u,c,dictation=false){
  const a=info(u,c),d=stat(c),n=d.n,hidden=dictation||n>=35,soft=n>=15,outline=!hidden;
  const stage=dictation?'听写 · Dictation':hidden?'默写 · From memory':soft?'轻描 · Light trace':'描红 · Trace';
- const phrase=a[1],clue=phrase.replaceAll(c,'□'),say=()=>speak((['为','弹','觉','倒','脏','仔','尽','漂','假','差','似','晃','量','得','数','系','着','的','了','重','谁','便','称','长'].includes(c)?'':c+'。')+phrase);
+ const phrase=a[1],clue=phrase.replaceAll(c,'□'),say=(initial=false)=>speak((['为','弹','觉','倒','脏','仔','尽','漂','假','差','似','晃','量','得','数','系','着','的','了','重','谁','便','称','长'].includes(c)?'':c+'。')+phrase,'zh-CN',initial===true);
  const model=hidden?'<div class="mystery">'+safe(clue)+'</div>':'<div id="model" aria-label="Stroke demonstration"></div>';
  const title=dictation?'Fill in the missing character':junior?(hidden?'Write it!':'Follow the strokes'):'Write the character';
  const stamp=page('work',heading(u,title)+'<div class="workspace"><section class="card source"><div class="example">'+model+'<div><div class="py">'+safe(a[0])+'</div><h2 lang="zh-Hans">'+safe(hidden?clue:phrase)+'</h2><p>'+safe(a[2])+'</p></div></div>'+
@@ -292,7 +316,7 @@ function write(u,c,dictation=false){
         if(junior&&!hidden&&x.strokeNum+1<total)w.highlightStroke(x.strokeNum+1);},
       onComplete(){
         if(stamp!==token||W!==w||playing||finished||pause||!dialog.open)return;
-        finished=true;tick();const independent=hidden&&!helped&&!misses;
+        finished=true;tick();answered=true;const independent=hidden&&!helped&&!misses;
         const t=tally();t.writes++;if(independent)t.independent++;
         d.n=Math.min(50,d.n+1);d.last=Date.now();d.miss+=misses;if(independent)d.recall++;
         if(!dictation)S.batch++;
@@ -326,7 +350,7 @@ function write(u,c,dictation=false){
    const current=W;W.animateCharacter({onComplete:()=>{if(stamp===token&&current===W&&playing)later=setTimeout(()=>{if(stamp===token){ct('#hint','Your turn.');again();}},550);}});
  });
  requestAnimationFrame(again);
- if(junior||dictation||hidden||S.batch===0)say();
+ if(junior||dictation||hidden||S.batch===0)say(junior);
 }
 function pickQuiz(u,c,mode){
  const pending=S.queue.find(v=>v!==c&&u.r.includes(v)&&lex[v]&&v.length===1);
@@ -352,7 +376,7 @@ function question(u,c,mode){
  const q=pickQuiz(u,c,mode);
  const html=heading(u,q.q)+'<section class="card centre"><h2 class="big">'+safe(q.prompt)+'</h2><p class="meaning">'+safe(q.clue)+'</p>'+sound+note;
  choice(html,q,mode,q.chosen,()=>{if(mode!=='tone')S.cursor++;advance();},'today');
- on('#listen',()=>speak(q.audio));if(junior)speak(q.chosen+'。'+q.audio);
+ on('#listen',()=>speak(q.audio));if(junior)speak(q.chosen+'。'+q.audio,'zh-CN',true);
 }
 function choice(html,q,mode,subject,next,tab){
  const a=q.choices;
@@ -362,7 +386,7 @@ function choice(html,q,mode,subject,next,tab){
    if(locked)return;const ok=a[i]===q.answer;
    if(!tried)record(mode,subject,ok,{selected:a[i],answer:q.answer});
    if(!ok){tried=true;b.disabled=true;b.classList.add('miss');ct('#reply',junior?'Listen and try again.':'Try again. Look for a clue in the words.');if(q.audio)speak(q.audio);return;}
-   locked=true;b.classList.add('right');
+   locked=true;tick();answered=true;b.classList.add('right');
    $('#reply').innerHTML='<p>'+safe((tried?'Now you have it. ':'✓ ')+q.explain)+'</p><button class="primary" id="go">Next →</button>';
    if(q.audio)speak(q.audio);$('#go').focus({preventScroll:true});$('#go').scrollIntoView({block:'nearest'});on('#go',next);
  });
@@ -475,7 +499,7 @@ window.addEventListener('storage',event=>{if(event.key===KEY&&event.newValue){
  const incoming=read(KEY,null);if(!incoming)return;
  if(dialog?.open){tick();pause=true;cancel();S=incoming;pauseView();}else S=incoming;repaint();
 }});
-document.addEventListener('visibilitychange',()=>{if(!dialog?.open)return;if(document.hidden){tick();persist();flush();}last=activeAt=performance.now();});
+document.addEventListener('visibilitychange',()=>{if(!dialog?.open)return;if(document.hidden){tick();speech?.end();persist();flush();}last=activeAt=performance.now();});
 window.addEventListener('pagehide',()=>{if(dialog?.open){tick();persist();flush();}});
 let heart=0;
 setInterval(()=>{if(dialog?.open&&!pause&&!document.hidden){tick();if(++heart%5===0&&pending)persist();}else if(!dialog?.open&&wasDay!==day()){wasDay=day();repaint();}},1000);

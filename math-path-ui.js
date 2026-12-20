@@ -110,7 +110,7 @@ function createMathPath(){
    const ind=!cur.wrong&&!cur.helped;sndGood();if(!reduce())burst(b||$('mpShow'),ind?10:7);
    if(!cur.check&&!cur.teach)addStar(ind?2:1);
    const line=cur.check?'Yes!':cur.teach?'Well done. We tried it together.':praiseLine(ind);$('mpFeedback').textContent=line+(cur.check?'':ind?'  ⭐⭐':'  ⭐');
-   say(line+(cur.check?'':' '+confirmLine(it)),true);
+   say(line+(cur.check?'':' '+confirmLine(it)),true,cur.ref);
    waitThen(()=>finishItem());return;}
   cur.wrong++;sndOops();if(b){b.classList.add('wrong');setTimeout(()=>{b.classList.remove('wrong');if(it.input==='choice')b.disabled=true;},420);}clear?.();
   if(cur.check){if(cur.first===undefined)cur.first=false;cur.done=true;$('mpFeedback').textContent='Good try!';say('Good try!',true);waitThen(()=>finishItem());return;}

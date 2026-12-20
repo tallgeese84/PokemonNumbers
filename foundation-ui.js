@@ -17,7 +17,7 @@ function createFoundations(){
  if(!indices.length){const zero=document.createElement('strong');zero.textContent='0';el.append(zero);}return el;}
  function caption(text){const p=document.createElement('div');p.className='foundation-caption';p.textContent=text;return p;}
  function panel(title,content){const e=document.createElement('div');e.className='foundation-part';e.append(caption(title),content);return e;}
- function note(text){$('foundationFeedback').textContent=text;say(text,true);}
+ function note(text){$('foundationFeedback').textContent=text;say(text,true,done?ref:undefined);}
  function help(){if(!active())return;helped=true;adventure.help('visual relationship demonstration');
  if(task.skill==='groups'){bowls=Array(task.a).fill(task.b);phase='total';}
  else if(['split','take'].includes(task.skill)){moved=Array.from({length:task.b},(_,i)=>i);phase='answer';}

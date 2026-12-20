@@ -57,7 +57,7 @@ function createAdventure() {
   goal.innerHTML='<div class="adventure-dialog goal-dialog" role="dialog" aria-modal="true" aria-labelledby="goalTitle"><div class="goal-sparkles" aria-hidden="true">★</div><img class="goal-shark" src="assets/home/shark-v105.png" alt=""><h2 id="goalTitle">You did it!</h2><p id="goalMessage"></p><button class="btn" id="adventureFinish" aria-label="Go home after reading">'+PokeVisuals.icon('home')+'<span>Home</span></button><button class="btn secondary" id="adventureBonus" aria-label="Play three bonus minutes" hidden>'+PokeVisuals.icon('play')+'<span>+3 min</span></button></div>';
   document.body.append(goal);
   const dashboard=document.createElement('section');dashboard.id='learningDashboard';dashboard.className='learning-dashboard';
-  dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · New day at midnight on this device</p><p>Start today is independent: 20 minutes of English and 10 of maths across short rounds. Practise → Reading with a grown-up is optional. That 12-minute guide counts towards English, and its observations stay separate from the solo checks.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock estimates practice while the screen is open. It pauses after 60 seconds without interaction, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
+  dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · New day at midnight on this device</p><p>Start today is independent: 20 minutes of English, 10 of maths and 10 of Chinese across short rounds. Practise → Reading with a grown-up is optional. That 12-minute guide counts towards English, and its observations stay separate from the solo checks.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock counts questions, thinking time and spoken feedback. It stops when feedback ends and pauses after 60 seconds of inactivity, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
   document.querySelector('#parentPanel .parent-head').after(dashboard);
   // The optional 12-minute reading checklist is under Practise.
   const path=document.createElement('ol');path.id='dailyReadingPath';path.className='daily-reading-path';path.setAttribute('aria-label','Today’s reading path');
@@ -123,7 +123,7 @@ function createAdventure() {
     tracker.setSection(meta.section);
     const p=meta.section==='goals'?null:plans[meta.section+':'+meta.skill] || plan(meta.section,meta.skill);
     const manual=meta.section==='add' && picMode!=='auto';
-    const ref=tracker.begin({...meta,level:['foundation','path','read','goals'].includes(meta.section)?(meta.level??0):p.level,manual,echo:!!meta.echo},pendingRef);
+    const ref=tracker.begin({...meta,level:['foundation','path','read','goals'].includes(meta.section)?(meta.level??0):p.level,manual,echo:!!meta.echo},pendingRef,meta.soloVersion===1&&soundOn);
     tracker.setBlocked(blocked());save();render();return ref;
   }
   function recordState(domain,state){if(!tracker)return;const snapshot=JSON.parse(JSON.stringify(state));const slot=tracker.sessions[tracker.sessionId];slot.learningState||={};if(JSON.stringify(slot.learningState[domain]?.state)===JSON.stringify(snapshot))return;slot.learningState[domain]={updatedAt:Date.now(),state:snapshot};tracker.changed();save();}
@@ -133,6 +133,12 @@ function createAdventure() {
     const at=Date.now(),id=tracker.id();
     tracker.sessions[tracker.sessionId].questions[id]={...meta,id,startedAt:at,completedAt:at,day:C.dayKey(at),activeMs:0,responses:[],helps:[],helped:false,teach:true};
     tracker.changed();save();
+  }
+  function playback(ref){
+    return tracker?.playback(ref,started=>{
+      if(!started)save();
+      render();
+    });
   }
   function respond(value,correct) {if(!loaded)return;tracker.answer(value,correct);save();render();}
   function help(kind){tracker?.help(kind);save();}
@@ -180,7 +186,7 @@ function createAdventure() {
     $('adventureRing').setAttribute('aria-valuenow',Math.floor(ms/1000));$('adventureRing').setAttribute('aria-valuemax',target/1000);
     $('adventureRing').setAttribute('aria-valuetext',fmt(ms)+' of '+fmt(target));
     $('adventureState').textContent=dp.complete?'Reading together done!':'Reading guide · '+fmt(ms)+' / '+fmt(target);
-    pause.disabled=!tracker?.current;
+    pause.disabled=!tracker?.timedQuestion();
     if(loaded)paintClock(clockProgress());
   }
 
@@ -191,7 +197,7 @@ function createAdventure() {
   // changes. On live ticks add just this question's new active milliseconds.
   let base=null,calendar={day:today(),zone:C.ZONE};
   function clockProgress(){
-    const day=today(),zone=C.ZONE,q=tracker.question(),active=PokeStages.activeToday(q,day);
+    const day=today(),zone=C.ZONE,q=tracker.timedQuestion(),active=PokeStages.activeToday(q,day);
     if(!base||base.day!==day||base.zone!==zone||base.q!==q||base.kind!==q?.kind){
       base={day,zone,q,kind:q?.kind,time:PokeStages.practiceTime(tracker.sessions,day),active};
     }
@@ -217,11 +223,12 @@ function createAdventure() {
     meter.setAttribute('aria-valuenow',Math.floor(p.ms/1000));
     meter.setAttribute('aria-valuemax',p.total/1000);
     meter.setAttribute('aria-valuetext',label);
-    const area=tracker?.question()&&PokeStages.bucket(tracker.question());
+    const q=tracker?.timedQuestion(),area=q&&PokeStages.bucket(q);
     const finished=area==='maths'?p.maths===p.mathsTarget:area&&p.english===p.englishTarget;
     const hint=done?'All done for today!':!leaseOwned&&area?'Paused · another tab is active':
       finished&&p.english===p.englishTarget&&p.maths===p.mathsTarget?'Chinese next':finished?(area==='maths'?'Maths done · English next':'English done · Maths next'):'';
     text($('dayNotice'),hint);
+    if(mode==='stages')stages.updateResult(p);
     if($('focusRemaining')&&!$('focusBreak').hidden)text($('focusRemaining'),label);
     if(!idle.hidden)text($('idleRemaining'),label);
     if(!readingBreak.hidden)text($('breakRemaining'),label);
@@ -266,7 +273,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:120,zone:C.ZONE,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:122,zone:C.ZONE,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -313,5 +320,5 @@ function createAdventure() {
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,dailyStatus,refreshPause,paintClock,plan,begin,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }
