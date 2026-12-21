@@ -1,3 +1,10 @@
+## v125 · Save Chinese practice when browser storage fills up
+
+- The journal moves into IndexedDB on this device. The app checks the saved sessions before releasing the old browser storage entry. It writes only changed sessions and sync status on subsequent saves.
+- Chinese practice has its own database record and also keeps a small browser copy when space permits. The lesson retries failed saves and offers **Try saving again** if neither copy can be written.
+- If a lesson is still open in an older version with a storage warning, leave it open. Open [Make room for this lesson](./save-space.html) in a separate tab on the same device and browser. Choose **Move journal**. Once verified, return to the lesson and tap **Next**. Check that the warning disappears before closing the lesson. The recovery page only moves the journal on this device.
+- The existing sync connections, collection and learning history stay in place. The learning journal shows local saving and cloud sync separately.
+
 ## v124 · Maths first
 
 - Start today and Continue balance 20 minutes of maths with 10 of English, followed by 10 of Chinese. Focus Dive is optional. If old sessions already earned over 10 minutes of English, that local date keeps the former targets.

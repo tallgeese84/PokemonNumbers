@@ -3,8 +3,8 @@ function createAdventure() {
   'use strict';
   const C=PokeLearning, $=id=>document.getElementById(id);
   const KEY='pokemath_learning_v1', SETTINGS='pokemath_learning_settings';
-  let mirror=null;
-  let tracker, dirty=new Set(), savedAt=0, syncing=false, lastSync=0, syncMessage='Not connected — saved on this device';
+  let mirror=null, saveSequence=0;
+  let tracker, dirty=new Set(), savedAt=0, syncing=false, lastSync=0, syncMessage='Cloud sync is off';
   let settings={goalMinutes:12,bonusEnabled:false}, goalShown={}, breakShown={}, bonusDay=null, modal=false, loaded=false;
   const mission={enabled:false,day:null,cycle:0};
   const plans={}; let leaseId=crypto.randomUUID(), leaseOwned=true;
@@ -59,6 +59,9 @@ function createAdventure() {
   const dashboard=document.createElement('section');dashboard.id='learningDashboard';dashboard.className='learning-dashboard';
   dashboard.innerHTML='<h2>Learning journal</h2><p class="muted">Small steps, seen over time · New day at midnight on this device</p><p>Start today is independent: 20 minutes of maths, 10 of English and 10 of Chinese across short rounds. Practise → Reading with a grown-up is optional. That 12-minute guide counts towards English, and its observations stay separate from the solo checks.</p><div hidden><select id="goalMinutes"><option value="12">12 minutes</option></select><input id="enableBonus" type="checkbox"></div><div class="journal-controls"><label>View <select id="journalPeriod"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option></select></label><button class="btn" id="exportLearning">Export history</button><button class="btn" id="exportDailyReport">Save daily report</button></div><div id="journalBody"></div><p id="journalSync" class="muted"></p><p class="muted">The clock counts questions, thinking time and spoken feedback. It stops when feedback ends and pauses after 60 seconds of inactivity, during rewards, in other tabs and in parent settings. Paper work can continue during a pause; do not add extra work just to fill the timer. Adult observations are saved separately from app-choice answers.</p><hr></section>';
   document.querySelector('#parentPanel .parent-head').after(dashboard);
+  const deviceStatus=document.createElement('p');
+  deviceStatus.id='journalDevice';deviceStatus.className='muted';deviceStatus.setAttribute('role','status');
+  $('journalSync').before(deviceStatus);
   // The optional 12-minute reading checklist is under Practise.
   const path=document.createElement('ol');path.id='dailyReadingPath';path.className='daily-reading-path';path.setAttribute('aria-label','Today’s reading path');
   for(const [i,stage] of PokeAdultReading.STAGES.entries()){
@@ -78,10 +81,48 @@ function createAdventure() {
   // The focus round's movement break and the learn-first prompt pause the question timer too.
   const focusModal=()=>['focusBreak','focusGate','foxNap','buddyPick'].some(id=>{const e=$(id);return !!e&&!e.hidden;});
   const blocked=()=>parentOpen() || modal || !$('adventureIdle').hidden || rewardPending() || !leaseOwned || focusModal();
-  function save() {
+  function snapshot(){
+    return {sessions:tracker.sessions,dirty:[...dirty],lastSync,goalShown,breakShown,bonusDay};
+  }
+  async function save() {
+    if(!tracker)return false;
+    const attempt=++saveSequence;
+    // The optional Drive backup still runs if browser storage is unavailable.
+    mirror?.schedule();
+    try {
+      const result=await SharkStorage.saveJournal(snapshot());
+      if(attempt===saveSequence){
+        savedAt=Date.now();
+        deviceStatus.textContent=SharkStorage.damaged?'Earlier history could not be fully read. Keep this tab open and export history.':
+          'Saved on this device · '+(result==='database'?'IndexedDB':'browser storage');
+      }
+      return true;
+    } catch(e) {
+      if(attempt===saveSequence)deviceStatus.textContent='Could not save the journal on this device. Keep this tab open and export history.';
+      return false;
+    }
+  }
+  function mergeJournal(v,fromDatabase=false){
     if(!tracker)return;
-    try { localStorage.setItem(KEY,JSON.stringify({sessions:tracker.sessions,dirty:[...dirty],lastSync,goalShown,breakShown,bonusDay})); savedAt=Date.now(); mirror?.schedule(); }
-    catch(e){syncMessage='Storage is full or unavailable. Keep this tab open and sync/export your history.';}
+    tracker.merge(v.sessions);base=null;
+    if(fromDatabase){
+      for(const [id,incoming] of Object.entries(v.sessions)){
+        if(tracker.sessions[id]?.rev===incoming.rev) dirty.delete(id);
+      }
+    }
+    for(const id of v.dirty||[])dirty.add(id);
+    goalShown={...goalShown,...v.goalShown};breakShown={...breakShown,...v.breakShown};
+    lastSync=Math.max(lastSync,v.lastSync||0);
+    if(loaded&&mode==='home')stages.home();
+  }
+  async function restoreJournal(raw){
+    await ready;
+    const data=SharkStorage.parseLegacy(raw);
+    for(const [id,session] of Object.entries(data.sessions)){
+      if(!tracker.sessions[id]||tracker.sessions[id].rev<session.rev)dirty.add(id);
+    }
+    mergeJournal(data);
+    if(!await save())throw Error('Journal restoration not saved');
   }
   function saveSettings(){try{localStorage.setItem(SETTINGS,JSON.stringify(settings));}catch(e){syncMessage='Settings could not be saved on this device.';}render();}
   function updateLease() {
@@ -94,7 +135,8 @@ function createAdventure() {
   }
   function releaseLease(){try{const l=JSON.parse(localStorage.getItem('pokemath_timer_lease')||'null');if(l?.id===leaseId)localStorage.removeItem('pokemath_timer_lease');}catch(e){}}
   const ready=(async()=>{
-    let data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}');}catch(e){}
+    $('app').inert=true;
+    const [data]=await Promise.all([SharkStorage.loadJournal(),window.FamilyChinese?.ready]);
     try{settings={...settings,...JSON.parse(localStorage.getItem(SETTINGS)||'{}')};}catch(e){}
     settings.goalMinutes=12;settings.bonusEnabled=false;settings.dailyReadingVersion=PokeAdultReading.VERSION;
     try{localStorage.setItem(SETTINGS,JSON.stringify(settings));}catch(e){}
@@ -104,6 +146,7 @@ function createAdventure() {
     // A fresh page has its own session ID. Completed events are never counted twice on upload.
     tracker.sessions[tracker.sessionId].deviceId=await deviceId();
     $('goalMinutes').value=String(settings.goalMinutes);$('enableBonus').checked=settings.bonusEnabled;
+    SharkStorage.listen(v=>mergeJournal(v,true));
     loaded=true;updateLease();render();
     if(typeof reading!=='undefined')recordState('reading',PokeReadingCore.withSessions(reading.state,tracker.sessions));
     if(typeof mathPath!=='undefined')recordState('math',PokeMathPath.withSessions(mathPath.state,tracker.sessions));
@@ -273,7 +316,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:124,zone:C.ZONE,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:125,zone:C.ZONE,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -282,7 +325,7 @@ function createAdventure() {
       const read=await fetch(root+'/sessions.json?'+params,{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!read.ok)throw new Error('download');
       const before=JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));tracker.merge(await read.json());base=null;changedRemote=before!==JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));syncMessage='Learning history synced';save();
-    }catch(e){syncMessage='Learning history not fully synced — local records are retained. Check connection and Firebase family rules.';}
+    }catch(e){syncMessage='Learning history not fully synced. Check the connection and Firebase family rules.';}
     finally{syncing=false;render();if(changedRemote)stages.refresh();if(parentOpen()){if(changedRemote)journal();else $('journalSync').textContent=syncMessage+(lastSync?' · last confirmed upload '+new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE}):'')+(dirty.size?' · local changes waiting to sync':'');}}
   }
   pause.onclick=()=>{stages.pauseSolo();tracker.tick();tracker.idle=true;idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();render();};
@@ -304,8 +347,10 @@ function createAdventure() {
   window.addEventListener('pagehide',()=>{tracker?.setVisible(false);releaseLease();save();});
   window.addEventListener('pageshow',ev=>{if(ev.persisted&&!document.hidden){tracker?.setVisible(true);updateLease();refreshPause();if(loaded&&mode==='home')stages.home();}});
   window.addEventListener('online',()=>getSyncCfg().then(sync));
-  // Merge other tabs' snapshots before writing the shared local journal.
-  window.addEventListener('storage',ev=>{if(ev.key===KEY && ev.newValue){try{const v=JSON.parse(ev.newValue);tracker?.merge(v.sessions);base=null;for(const id of v.dirty || [])dirty.add(id);goalShown={...goalShown,...v.goalShown};breakShown={...breakShown,...v.breakShown};if(loaded&&mode==='home')stages.home();}catch(e){}}});
+  // Older tabs still publish full snapshots. Current tabs exchange only changed IDs.
+  window.addEventListener('storage',ev=>{
+    if(ev.key===KEY && ev.newValue){try{mergeJournal(JSON.parse(ev.newValue));}catch(e){}}
+  });
   setInterval(()=>{
     if(!loaded)return;updateLease();tracker.setBlocked(blocked());tracker.tick();
     const zone=C.ZONE;
@@ -320,5 +365,5 @@ function createAdventure() {
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,snapshot,restoreJournal,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }

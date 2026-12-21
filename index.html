@@ -708,13 +708,14 @@
 <script src="visuals.js?v=123"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-core.js?v=124"></script>
+<script src="learning-storage.js?v=125"></script>
+<script src="learning-core.js?v=125"></script>
 <script src="solo-lessons.js?v=118"></script>
 <script src="stages-core.js?v=124"></script>
 <script src="stages-ui.js?v=124"></script>
 <script src="subtraction.js?v=114"></script>
-<script src="drive-mirror.js?v=124"></script>
-<script src="adventure.js?v=124"></script>
+<script src="drive-mirror.js?v=125"></script>
+<script src="adventure.js?v=125"></script>
 <script src="foundations.js?v=120"></script>
 <script src="foundation-ui.js?v=122"></script>
 <script src="reading-data.js?v=97"></script>
@@ -809,7 +810,7 @@
 @media(max-height:600px){#scr-home #hwLaunch span{height:42px;width:42px}}
 </style>
 <link rel="stylesheet" href="focus-dive.css?v=123">
-<script data-student="jonah" src="family/chinese.js?v=122"></script>
+<script data-student="jonah" src="family/chinese.js?v=125"></script>
 </head>
 <body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -967,7 +968,7 @@
     </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v124</span>
+      <span class="build-label">v125</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
@@ -4246,9 +4247,10 @@ document.addEventListener('visibilitychange', () => {
   window.grownupGate = GrownupGate.create({mode:'sum', key:'pokemath_grownup_gate_v1', accent:'#2466bd'});
   window.grownupGate.protect(['#cloudBtn']);
   async function openPanel(){
+    await adventure.ready;
     adventure.tracker?.setBlocked(true);
     const data = {};
-    for (const k of KEYS) data[k] = await store.get(k);
+    for (const k of KEYS) data[k] = k==='pokemath_learning_v1' ? JSON.stringify(adventure.snapshot()) : await store.get(k);
     document.getElementById('ppCode').value = 'PKM1.' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
     document.getElementById('ppIn').value = '';
     document.getElementById('ppMsg').textContent = '';
@@ -4363,13 +4365,13 @@ document.addEventListener('visibilitychange', () => {
       ['maths path', typeof PokeMathPath === 'object' && PokeMathPath.SKILLS.length === 28]
     ];
     document.getElementById('ppVer').textContent =
-      'build v96 — ' + checks.map(([n, ok]) => (ok ? '✓ ' : '✗ ') + n).join(', ');
+      'build v125 — ' + checks.map(([n, ok]) => (ok ? '✓ ' : '✗ ') + n).join(', ');
     showPraise(praiseLine(true));
     say(praiseLine(true));
   });
   document.getElementById('ppCopy').addEventListener('click', async () => {
     const ta = document.getElementById('ppCode');
-    ta.select(); ta.setSelectionRange(0, 999999);
+    ta.select(); ta.setSelectionRange(0, ta.value.length);
     try{ await navigator.clipboard.writeText(ta.value); }catch(e){ try{ document.execCommand('copy'); }catch(e2){} }
     document.getElementById('ppMsg').textContent = 'Copied! Keep it somewhere safe.';
   });
@@ -4379,7 +4381,8 @@ document.addEventListener('visibilitychange', () => {
     if (!raw.startsWith('PKM1.')){ msg.textContent = 'That doesn\u2019t look like a backup code.'; return; }
     try{
       const data = JSON.parse(decodeURIComponent(escape(atob(raw.slice(5)))));
-      for (const k of KEYS) if (data[k] !== null && data[k] !== undefined) await store.set(k, data[k]);
+      if (data.pokemath_learning_v1) await adventure.restoreJournal(data.pokemath_learning_v1);
+      for (const k of KEYS) if (k!=='pokemath_learning_v1' && data[k] !== null && data[k] !== undefined) await store.set(k, data[k]);
       await loadStars();
       renderBuddyHome(); updateBallPill();
       msg.textContent = 'Restored! ' + caught.length + ' Pok\u00e9mon and ' + stars + ' stars are back.';

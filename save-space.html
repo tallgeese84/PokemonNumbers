@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Save space for a lesson · Shark Academy</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef7fd;color:#143957;font:17px/1.5 system-ui,sans-serif}
+main{max-width:34rem;margin:clamp(20px,9vh,110px) auto;padding:20px}
+section{border:1px solid #d0e3ef;background:white;border-radius:20px;padding:clamp(22px,5vw,34px);box-shadow:0 8px 22px #17476a09}
+header{display:flex;align-items:center;gap:12px;font-weight:700;font-size:16px;margin:0 0 20px 6px}
+img{border-radius:12px}h1{font-size:1.6rem;line-height:1.2;letter-spacing:-.6px;margin:0 0 14px}
+p{margin:0 0 18px}button{border:0;width:100%;border-radius:12px;background:#1264b3;color:#fff;font:inherit;font-weight:700;padding:14px 18px;cursor:pointer}
+button:disabled{opacity:.7}button:focus-visible{outline:3px solid #228791;outline-offset:4px}
+small{display:block;margin-top:16px;color:#4a667e}#result{color:#086451;font-weight:650}#result:empty{display:none}
+</style>
+<script src="learning-storage.js?v=125"></script>
+</head>
+<body>
+<main>
+<header><img src="assets/home/shark-192.png" alt="" width="42" height="42"> Shark Academy</header>
+<section>
+<h1>Make room for this lesson</h1>
+<p id="steps">Leave the Chinese lesson open. Move the learning journal into a larger database in this browser. The original stays in place until the copy is verified.</p>
+<p id="result" role="status"></p>
+<button type="button" id="move">Move journal</button>
+<small>This page works on the lesson’s tablet in the same browser. It does not upload any records or change your Chinese answers, stars or collection.</small>
+</section>
+</main>
+<script>
+const button=document.getElementById('move'),steps=document.getElementById('steps'),result=document.getElementById('result');
+button.onclick=async()=>{
+  button.disabled=true;
+  result.textContent='Checking the saved journal…';
+  try{
+    const {data,moved,hadLegacy}=await SharkStorage.migrate();
+    const count=Object.keys(data.sessions).length;
+    if(!count||(!moved&&hadLegacy)){
+      result.textContent='';
+      steps.textContent=!count?'No saved journal found here. Use the same browser and profile as the lesson, on the same tablet. Leave the original lesson open.':
+        'The journal changed or could not be verified. The original was kept. Leave the lesson open and try again.';
+      button.textContent='Check again';
+    }else{
+      document.querySelector('h1').textContent='Journal verified';
+      steps.textContent='Go back to the open Chinese lesson. Tap Next. Once the warning disappears, tap Home and wait a few seconds before reopening Shark Academy. If the warning stays, keep the lesson open.';
+      result.textContent=count.toLocaleString()+' sessions in the learning database. The open lesson still needs to save.';
+      button.hidden=true;
+    }
+  }catch(_){
+    result.textContent='';
+    steps.textContent='The journal could not be moved. Keep the original lesson open. Use Home, then Grown-ups → Learning journal → Export history to save a copy before refreshing.';
+    button.textContent='Try again';
+  }finally{button.disabled=false;}
+};
+</script>
+</body>
+</html>

@@ -18,6 +18,11 @@ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
 const fresh=()=>({v:1,days:{},chars:{},skills:{},drafts:{},answered:{},history:[],round:0,step:0,batch:0,unit:null,focus:'',queue:[],cursor:0,at:0});
 let S=Object.assign(fresh(),read(KEY,{})), storageFail=false, pending=false,loaded=false,loading;
+const storage=junior&&window.SharkStorage;
+let saveId=0;
+const ready=storage?storage.loadChinese(S).then(saved=>{
+ if(saved&&storage.newer(saved,S)){S=Object.assign(fresh(),saved);repaint();}
+}):Promise.resolve();
 const blank=()=>({ms:0,writes:0,independent:0,attempts:0,first:0,stars:0});
 const today=()=>S.days[day()]||blank();
 const tally=()=>S.days[day()]??=blank();
@@ -27,13 +32,23 @@ const seconds=ms=>Math.ceil(ms/1000);
 const timer=ms=>Math.floor(seconds(ms)/60)+':'+String(seconds(ms)%60).padStart(2,'0');
 const recent=()=>Object.fromEntries(Object.entries(S.days).sort(([a],[b])=>b.localeCompare(a)).slice(0,35));
 const report=()=>({v:1,student:name,goalMinutes:cfg.minutes,writesPerCharacter:50,day:day(),updatedAt:S.at,
-  days:recent(),characters:structuredClone(S.chars),skills:structuredClone(S.skills),currentUnit:S.unit,focus:S.focus,
+  days:recent(),characters:JSON.parse(JSON.stringify(S.chars)),skills:JSON.parse(JSON.stringify(S.skills)),currentUnit:S.unit,focus:S.focus,
   draftLengths:Object.fromEntries(Object.entries(S.drafts).map(([k,t])=>[k.replaceAll('.','-'),[...t].length])),
   history:S.history.slice(-100),completed:Object.values(S.chars).filter(x=>x.n>=50).length});
 function persist(change=false){
- try{localStorage.setItem(KEY,JSON.stringify(S));storageFail=false;}catch{storageFail=true;}
  pending||=change;
- if(root?.querySelector('#saving'))root.querySelector('#saving').hidden=!storageFail;
+ const attempt=++saveId;
+ const finish=ok=>{
+   if(attempt!==saveId)return;
+   storageFail=!ok;
+   const msg=root?.querySelector('#saving');if(msg)msg.hidden=ok;
+ };
+ if(storage){
+   S.savedAt=Math.max(Date.now(),(S.savedAt||0)+1);
+   storage.saveChinese(S).then(()=>finish(true),()=>finish(false));
+ }else{
+   try{localStorage.setItem(KEY,JSON.stringify(S));finish(true);}catch{finish(false);}
+ }
 }
 function flush(){
  if(!pending)return;
@@ -96,7 +111,7 @@ function accept(remote){
  persist();repaint();
 }
 function completed(){return today().ms>=target;}
-window.FamilyChinese={open:()=>open(),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
+window.FamilyChinese={ready,open:()=>open(),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
 // Spoken questions and corrections use the same clock as writing. Once
 // answered, only the actual response audio may earn more time.
 let speech=null,waiting=false,answered=false,voicing=false;
@@ -122,7 +137,8 @@ function mount(){
  document.body.append(dialog);
 
  const host=document.createElement('div');host.style.height='100%';dialog.append(host);root=host.attachShadow({mode:'open'});
- root.innerHTML='<link rel="stylesheet" href="'+new URL('class.css?'+rev,files)+'"><div class="room '+kid+'"><header><button id="leave" aria-label="Back to '+cfg.home+'">‹ <span>Home</span></button><b lang="zh-Hans">华文 <span>· '+name+'</span></b><button id="clock" title="Pause practice"></button></header><p id="saving" hidden>Storage is full or unavailable. Keep this screen open and free space to save your work.</p><main></main><nav></nav></div>';
+ root.innerHTML='<link rel="stylesheet" href="'+new URL('class.css?'+rev,files)+'"><div class="room '+kid+'"><header><button id="leave" aria-label="Back to '+cfg.home+'">‹ <span>Home</span></button><b lang="zh-Hans">华文 <span>· '+name+'</span></b><button id="clock" title="Pause practice"></button></header><p id="saving" hidden>This lesson could not save in the browser. Keep it open. <button id="retrySave">Try saving again</button></p><main></main><nav></nav></div>';
+ root.querySelector('#retrySave').onclick=()=>persist();
  root.querySelector('#leave').onclick=close;
  root.querySelector('#clock').onclick=()=>{if(!loaded)return;if(pause){resume();return;}tick();pause=true;pauseView();};
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -161,7 +177,7 @@ async function open(){
  oldFocus=document.body.style.overflow;document.body.style.overflow='hidden';
  dialog.showModal();pause=false;wasDay=day();last=activeAt=performance.now();extra=completed();
  root.querySelector('main').innerHTML='<section class="card">Opening Chinese…</section>';
- try{if(!loaded){loading??=start();await loading;}if(!dialog.open)return;
+ try{await ready;if(!loaded){loading??=start();await loading;}if(!dialog.open)return;
    tick();resume();
  }catch(e){console.error(e);loading=null;root.querySelector('main').innerHTML='<section class="card">The Chinese lessons could not open. Reconnect and try again. Your saved work is still here.</section>';}
 }
@@ -496,13 +512,13 @@ function log(){
 }
 document.addEventListener('click',event=>{if(event.target.closest?.('[data-hw-open]'))open();});
 window.addEventListener('storage',event=>{if(event.key===KEY&&event.newValue){
- const incoming=read(KEY,null);if(!incoming)return;
+ const incoming=read(KEY,null);if(!incoming||(storage&&storage.newer(S,incoming)))return;
  if(dialog?.open){tick();pause=true;cancel();S=incoming;pauseView();}else S=incoming;repaint();
 }});
 document.addEventListener('visibilitychange',()=>{if(!dialog?.open)return;if(document.hidden){tick();speech?.end();persist();flush();}last=activeAt=performance.now();});
 window.addEventListener('pagehide',()=>{if(dialog?.open){tick();persist();flush();}});
 let heart=0;
-setInterval(()=>{if(dialog?.open&&!pause&&!document.hidden){tick();if(++heart%5===0&&pending)persist();}else if(!dialog?.open&&wasDay!==day()){wasDay=day();repaint();}},1000);
+setInterval(()=>{if(dialog?.open&&!pause&&!document.hidden){tick();if(++heart%5===0&&(pending||storageFail))persist();}else if(!dialog?.open&&wasDay!==day()){wasDay=day();repaint();}},1000);
 function sizeWriters(){
  if(!dialog?.open)return;
  for(const [pen,sel,pad] of [[W,'#pad',.075],[modelWriter,'#model',.06]]){
