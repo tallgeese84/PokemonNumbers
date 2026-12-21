@@ -5,7 +5,8 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(C,Solo){
  'use strict';
  const subjects={english:'English',maths:'Maths'};
- const plan={sounds:['Letters & sounds',5],words:['Word skills',5],reading:['Reading & stories',5],writing:['Writing & spelling',5],maths:['Maths',10]};
+ const plan={maths:['Maths',20],reading:['Reading & stories',4],words:['Word skills',3],writing:['Writing & spelling',2],sounds:['Letters & sounds',1]};
+ const focus={sub:8,add:7,count:5};
  const tracks={english:[],maths:[]}, skills={}, alphabet={};
  const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>i+a);
  const words=s=>s.split(' ');
@@ -152,8 +153,11 @@
    const cards=totals.flatMap(t=>range(1,t-1).map(b=>{
     const a=plus?t-b:t,ans=plus?t:t-b,key=a+':'+b,sign=plus?' + ':' − ';
     facts[kind+':'+key]=id;
-    return eq(key,a+sign+b+' = ?',ans,plus?'Start at '+a+'. Count on '+b+'.':b+' + ? = '+a,
-     plus?a+' + '+b+' = '+ans:b+' + '+ans+' = '+a+'. So '+a+' − '+b+' = '+ans+'.');
+    return eq(key,a+sign+b+' = ?',ans,plus?'Start at '+Math.max(a,b)+'. Count on '+Math.min(a,b)+'.':
+      b<=3?'Start at '+a+'. Count back '+b+'.':'Count up from '+b+' to '+a+'. '+b+' + ? = '+a+'.',
+     plus?a+' + '+b+' = '+ans:b<=3?
+      'Count back from '+a+': '+range(1,b).map(i=>a-i).join(', ')+'. So '+a+' − '+b+' = '+ans+'.':
+      b+' + '+ans+' = '+a+'. So '+a+' − '+b+' = '+ans+'.');
    }));
    add(id,(plus?'Add':'Subtract')+' within '+n,cards,4);
   }
@@ -189,6 +193,17 @@
  equations(maths(4,'Solve within ten'),10);
 
  Solo.register(skills);
+
+ // The broad count-to-30 check includes 1–20. A child can have passed it
+ // without ever crossing a ten. Give each daily band its own evidence.
+ const bands=[[21,30],[31,50],[51,100]];
+ for(const [lo,hi] of bands){
+  const id='next'+hi,source=skills[lo===21?'solo_count30':'solo_count100'];
+  const cards=source.cards.filter(c=>+c.answer>=lo&&+c.answer<=hi);
+  skills[id]={id,subject:'maths',bucket:'maths',title:'Count · '+lo+'–'+hi,level:source.level,cards,sample:4};
+ }
+ const lanes={sub:['sub5','sub10'],add:['add5','add10'],count:bands.map(([,hi])=>'next'+hi)};
+ const laneOf=Object.fromEntries(Object.entries(lanes).flatMap(([name,ids])=>ids.map(id=>[id,name])));
 
  // Only transfer work that really asked the same question. No tracing,
  // listening-only exposure, multiple-choice reading or pictorial arithmetic.
@@ -228,28 +243,34 @@
   +(q?.feedbackByDay?.[day]||0);
  function practiceTime(sessions,day){
   const time=Object.fromEntries(areas.map(k=>[k,0]));
+  let priorEnglish=0;
   for(const s of C.studySessions(sessions)){
    for(const q of Object.values(s.questions||{})){
     const ms=activeToday(q,day);
     if(!Number.isFinite(ms)||ms<=0)continue;
     const area=bucket(q);
     if(area)time[area]+=ms;
+    if(area&&area!=='maths'&&s.build<124)priorEnglish+=ms;
    }
   }
+  // Do not take away time on a day already past the new English cap.
+  if(priorEnglish>englishTarget)time.previousSplit=true;
   return time;
  }
  function dailyProgress(time){
   // The four English goals guide the mix. Extra reading still advances
   // English, but can never pay down the maths goal (and vice versa).
-  const english=Math.min(englishTarget,areas.reduce((n,id)=>id==='maths'?n:n+(time[id]||0),0));
-  const maths=Math.min(mathsTarget,time.maths||0),ms=english+maths;
-  return {english,englishTarget,maths,mathsTarget,ms,total,remaining:total-ms};
+  const englishLimit=time.previousSplit?20*60000:englishTarget,mathsLimit=total-englishLimit;
+  const english=Math.min(englishLimit,areas.reduce((n,id)=>id==='maths'?n:n+(time[id]||0),0));
+  const maths=Math.min(mathsLimit,time.maths||0),ms=english+maths;
+  return {english,englishTarget:englishLimit,maths,mathsTarget:mathsLimit,ms,total,remaining:total-ms};
  }
  const stamp=(t,fallback)=>Number.isFinite(t)?C.dayKey(t):fallback;
  const pick=(skill,key)=>skill.cards.find(c=>c.key===key);
  function status(sessions={},day=C.dayKey(Date.now())){
   const time=practiceTime(sessions,day),events={},cleared={},seen={},models=new Set();
   let soloCount=0;
+  const laneTime={sub:0,add:0,count:0},rounds={};
   for(const s of Object.values(sessions)){
    const saved=s.learningState?.goals?.state;
    if(saved?.version!==1)continue;
@@ -264,6 +285,8 @@
    if(!ref)continue;
    const [id,key]=ref,card=skills[id]?.cards&&pick(skills[id],key);
    if(!card)continue;
+   const lane=laneOf[id];
+   if(lane&&!q.teach)laneTime[lane]+=activeToday(q,day);
    const first=q.responses?.[0],at=Math.min(first?.at??Infinity,q.helps?.[0]?.at??Infinity);
    const model=q.kind==='letterModel';
    if(!first&&!q.helped&&!model)continue;
@@ -272,7 +295,16 @@
    if(!date||date>day)continue;
    const ok=!model&&C.independent(q)&&(card.adult?q.observer==='grown-up'&&q.adultOutcome==='independent':
     (q.observer!=='grown-up'&&String(q.expected)===card.answer&&String(first?.value)===card.answer));
-   (events[id]||=[]).push({key,date,at:Number.isFinite(at)?at:q.startedAt,ok,letter:card.letter,model:model||q.helped});
+   if(date===day&&q.dailyRound&&!q.teach)(rounds[skills[id].bucket]||=new Set()).add(q.dailyRound);
+   const entry={key,date,at:Number.isFinite(at)?at:q.startedAt,ok,letter:card.letter,model:model||q.helped};
+   (events[id]||=[]).push(entry);
+   // Daily and map versions ask the same next-number question. Share an
+   // actual attempt, never a clearance or the time spent on it.
+   if(lane==='count')(events[+key<=30?'solo_count30':'solo_count100']||=[]).push(entry);
+   if((id==='solo_count30'||id==='solo_count100')&&+key>20){
+    const band=bands.find(([,hi])=>+key<=hi);
+    (events['next'+band[1]]||=[]).push(entry);
+   }
   }
   const result={};
   for(const skill of Object.values(skills)){
@@ -339,7 +371,7 @@
    });
    paths[subject]={list,current:current||list.at(-1),complete:!current};
   }
-  return {day,paths,skills:result,cleared,time,soloCount};
+  return {day,paths,skills:result,cleared,time,soloCount,laneTime,rounds};
  }
  function recommend(state,subject,bucket){
   const path=state.paths[subject];
@@ -350,14 +382,39 @@
   const recent=s=>Math.max(0,...Object.values(s.last));
   return (pool.length?pool:eligible).sort((a,b)=>recent(a)-recent(b))[0];
  }
+ function mathsFocus(state){
+  return Object.keys(focus).map(name=>{
+   const steps=lanes[name].map(id=>state.skills[id]);
+   return {skill:steps.find(s=>!s.clear)||steps.at(-1),ms:state.laneTime[name],minutes:focus[name]};
+  });
+ }
+ function dailyMaths(state){
+  return mathsFocus(state).sort((a,b)=>a.ms/a.minutes-b.ms/b.minutes)[0].skill;
+ }
+ const stretch={
+  reading:['solo_readCvc','solo_speak','solo_phrases','solo_sentences','solo_books'],
+  words:['solo_first','solo_last','solo_segment','solo_decode','solo_newWords'],
+  writing:['solo_spell','solo_compose']
+ };
+ function dailyEnglish(state,bucket){
+  const standard=recommend(state,'english',bucket);
+  if(!stretch[bucket])return standard;
+  const candidates=stretch[bucket].map(id=>state.skills[id]);
+  // Alternate a short stretch with unfinished work on the open path.
+  // Neither the invitation nor an assisted answer earns a pass.
+  const n=state.rounds[bucket]?.size||0;
+  if(n%2&&!standard.clear&&!standard.waiting)return standard;
+  const open=candidates.filter(s=>!s.clear);
+  return open[0]||candidates.at(-1);
+ }
  // Use the same plan on Start, after each short round, and on reopening.
  // Balance time across the two subjects, then across English areas.
  function todayPlan(state){
   const progress={...dailyProgress(state.time),day:state.day};
   if(!progress.remaining)return {...progress,kind:'done'};
-  const maths=progress.maths/mathsTarget<progress.english/englishTarget;
-  const id=maths?'maths':areas.filter(x=>x!=='maths').sort((a,b)=>state.time[a]-state.time[b])[0];
-  const skill=recommend(state,maths?'maths':'english',id);
+  const maths=progress.maths/progress.mathsTarget<=progress.english/progress.englishTarget;
+  const id=areas.filter(x=>x!=='maths').sort((a,b)=>state.time[a]/targets[a]-state.time[b]/targets[b])[0];
+  const skill=maths?dailyMaths(state):dailyEnglish(state,id);
   return {...progress,kind:'skill',skill};
  }
  function round(s,rand=Math.random){
@@ -365,6 +422,11 @@
   const pool=practice?s.cards:s.ready;
   const sorted=pool.map(c=>({card:c,last:s.last[c.key]||0,r:rand()}))
    .sort((a,b)=>a.last-b.last||a.r-b.r);
+  // Include a tens boundary early, then cycle through the rest of the band.
+  if(laneOf[s.id]==='count'){
+   const edge=sorted.findIndex(x=>!x.last&&Number(x.card.answer)%10===0);
+   if(edge>0)sorted.unshift(...sorted.splice(edge,1));
+  }
   return {practice,cards:sorted.slice(0,practice?4:Math.min(4,s.need)).map(x=>x.card)};
  }
  function meta(s,c){
@@ -377,6 +439,9 @@
   const state=status(sessions,day);
   const lines=['Learning path · '+day,'Solo checks measure recognition, sequencing and answers. Speaking and free writing are observed separately.',
    Object.entries(plan).map(([id,[label,min]])=>label+' '+(state.time[id]/60000).toFixed(1)+'/'+min+' min').join(' · ')];
+  for(const {skill,ms} of mathsFocus(state)){
+   lines.push('Daily maths · '+skill.title+': '+skill.label+' · '+(ms/60000).toFixed(1)+' min in this area');
+  }
   for(const [id,path] of Object.entries(state.paths)){
    const s=path.current;
    lines.push(subjects[id]+' · '+(path.complete?'All four stages cleared':'Stage '+s.level+' of 4 · '+s.title));
@@ -391,5 +456,5 @@
   }
   return lines.join('\n');
  }
- return {subjects,plan,tracks,skills,status,recommend,bucket,activeToday,practiceTime,dailyProgress,todayPlan,round,meta,report};
+ return {subjects,plan,tracks,skills,status,mathsFocus,recommend,bucket,activeToday,practiceTime,dailyProgress,todayPlan,round,meta,report};
 });

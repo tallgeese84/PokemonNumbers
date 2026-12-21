@@ -228,18 +228,18 @@ test('daily clock counts each subject once and never lets extra practice replace
  const state=G.status(),next=()=>G.todayPlan(state),min=60000;
  const reading={complete:false,stage:{label:'Writing'}};
  const first=G.todayPlan(state,reading);
- assert.equal(first.kind,'skill');assert.equal(first.skill.id,'solo_names1');
+ assert.equal(first.kind,'skill');assert.equal(first.skill.id,'sub5');
  assert.equal(first.remaining,30*min);
  state.time.sounds=1000;assert.equal(next().skill.bucket,'maths');
  state.time={sounds:8*min,words:0,reading:0,writing:0,maths:4*min};
  assert.equal(next().remaining,18*min,'work in a single English area still counts toward English');
  state.time.maths=30*min;
- assert.equal(next().maths,10*min);assert.equal(next().remaining,12*min);
+ assert.equal(next().maths,20*min);assert.equal(next().remaining,2*min);
  assert.equal(next().skill.subject,'english');assert.notEqual(next().skill.bucket,'sounds');
- assert.equal(next().skill.level,1);
- state.time={sounds:0,words:0,reading:22*min,writing:0,maths:10*min-1};
+ assert.equal(next().skill.id,'solo_readCvc');
+ state.time={sounds:0,words:0,reading:22*min,writing:0,maths:20*min-1};
  const last=G.todayPlan(state,reading);
- assert.equal(last.english,20*min);
+ assert.equal(last.english,10*min);
  assert.equal(last.remaining,1);
  assert.equal(last.skill.subject,'maths','do not send him back to an unfinished reading routine after the English time goal');
  state.time.maths++;
@@ -332,4 +332,34 @@ test('pause, background and stale speech events never charge a later turn',()=>{
  const progress=G.dailyProgress(G.practiceTime(t.sessions,day));
  assert.equal(progress.maths,1200);
  assert.equal(progress.english,3500);
+});
+
+test('daily previews use separate maths levels, retain independent clears and do not unlock the map',()=>{
+ const l=learner();
+ for(let d=0;d<2;d++){
+  for(let i=0;i<4;i++){
+   l.mark('add5',i);
+   l.mark('sub5',i,i===1?'model':'independent');
+   l.mark('solo_count30',i); // easier sequences only
+  }
+  l.next();
+ }
+ const before=l.get();
+ assert(before.skills.solo_count30.clear);
+ assert(!before.skills.next30.clear);
+ assert(before.paths.maths.list[1].locked);
+ const pick=()=>{const s=l.get();s.time.reading=600000;return G.todayPlan(s).skill;};
+ assert.equal(pick().id,'sub5');
+ l.mark('sub5',0,'wrong');assert.equal(pick().id,'add10');
+ l.mark('add10');assert.equal(pick().id,'next30');
+ const cards=G.round(pick()).cards;
+ assert(cards.every(c=>+c.answer>20&&+c.answer<=30));
+ assert(cards.some(c=>c.face.trim().endsWith('29   ?')));
+ for(let d=0;d<2;d++){
+  for(let i=0;i<4;i++)l.mark('next30',i);
+  l.next();
+  assert.equal(l.get().skills.next30.clear,d===1);
+ }
+ assert.equal(G.mathsFocus(l.get())[2].skill.id,'next50');
+ assert(!l.get().skills.sub5.clear);
 });

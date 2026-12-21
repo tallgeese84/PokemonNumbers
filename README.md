@@ -1,3 +1,10 @@
+## v124 · Maths first
+
+- Start today and Continue balance 20 minutes of maths with 10 of English, followed by 10 of Chinese. Focus Dive is optional. If old sessions already earned over 10 minutes of English, that local date keeps the former targets.
+- Short rounds share the maths time roughly 8 / 7 / 5 between number-only subtraction, addition and counting past 20. The two operations advance independently from within five to within ten. Sequences have their own checks for 21–30, 31–50 and 51–100, including crossings like 29 to 30.
+- Daily English mixes short word reading, spelling and sound work with unfinished skills. Guided previews do not unlock the map. Only independent answers on different days count towards clearance.
+- See Learning journal → Learning path for the three maths areas. The overall timer still counts each second once.
+
 ## v123 · Focus Dive
 
 Open **Focus** on the home screen. Play all five games or choose one. The guided route resumes at the next game after a completed round on the same local day. Movement, waiting, reproducing a sequence, switching rules and a gentle breathing cue are separate from schoolwork. There is no race or camera. Pausing or switching away stops the current turn.

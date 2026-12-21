@@ -70,7 +70,7 @@ function createStages(){
   root.querySelector('[tabindex="-1"]')?.focus({preventScroll:true});
  }
  function daily(s){
-  return '<section class="sg-plan"><h3>Today’s practice</h3><p>20 minutes of English, 10 of maths and 10 of Chinese. Reading together counts. The English times below are a guide.</p>'+
+  return '<section class="sg-plan"><h3>Today’s practice</h3><p>20 minutes of maths, 10 of English and 10 of Chinese. Reading together counts. The English times below are a guide.</p>'+
    '<div>'+Object.entries(G.plan).map(([id,[name,min]])=>{
     const ms=s.time[id],done=ms>=min*60000;
     return '<button data-area="'+id+'"><b>'+name+'</b>'+bar(ms/(min*60000))+'<small>'+(done?'✓ ':'')+timer(ms)+' / '+min+' min</small></button>';
@@ -116,8 +116,9 @@ function createStages(){
   const s=state(),stored=s.skills[id];
   if(!stored)return;
   const step=s.paths[stored.subject].list[stored.level-1];
-  const skill=stored.solo?stored:step.items.find(x=>x.id===id);
-  if(!skill||step.locked)return;
+  // A guided preview may go beyond the map only for the planner's pick.
+  const skill=guided?G.todayPlan(s).skill:stored.solo?stored:step.items.find(x=>x.id===id);
+  if(!skill||skill.id!==id||(!guided&&step.locked))return;
   if(guided&&skill.cards[0].adult)return;
   subject=skill.subject;level=skill.level;
   run={skill,guided,...G.round(skill),at:0,score:0};
@@ -135,6 +136,8 @@ function createStages(){
  function journal(host){
   const s=state(),box=document.createElement('details');box.dataset.k='stages';
   box.innerHTML='<summary>Learning path · English &amp; maths</summary>'+
+   '<h3>Daily maths</h3><p>Short rounds can preview a skill before its stage is open.</p><ul>'+
+   G.mathsFocus(s).map(({skill,ms})=>'<li>'+skill.title+' · '+timer(ms)+' today — '+skill.label+'</li>').join('')+'</ul>'+
    '<p>All-time progress. Each skill needs first tries without hints on two different days. Solo tasks check taps, spelling and word order. Tracing is guided practice. Reading aloud, speech and free handwriting are optional observations; solo answers never mark those checks. A missed or helped item can be checked again another day. Time and stars do not open stages.</p>'+
    Object.entries(s.paths).map(([id,path])=>'<h3>'+G.subjects[id]+' · '+(path.complete?'Complete':'Stage '+path.current.level+' of 4')+'</h3>'+
     path.list.map(g=>'<p><b>'+g.level+'. '+g.title+(g.locked?' · locked':g.complete?' · cleared':'')+'</b></p><ul>'+
@@ -163,7 +166,7 @@ function createStages(){
  }
  const header=()=>'<div class="sg-round">'+(run.guided?'<span class="sg-dots" aria-hidden="true">'+
   run.cards.map((_,i)=>'<i class="'+(i<run.at?'past':i===run.at?'now':'')+'"></i>').join('')+'</span>':'<button data-map="here">‹ Stages</button>')+'<span>'+
-  G.subjects[subject]+' · '+level+' · '+(run.at+1)+' / '+run.cards.length+'</span></div>';
+  (run.guided?run.skill.title:G.subjects[subject]+' · '+level)+' · '+(run.at+1)+' / '+run.cards.length+'</span></div>';
  function activity(c){
   if(c.retell)return '<div class="sg-book" id="sgBook">'+safe(c.face)+'</div><button id="sgRetell" class="sg-primary">Close story &amp; retell</button>';
   if(c.equation){
@@ -179,7 +182,9 @@ function createStages(){
   if(!run||mode!=='stages')return;
   if(!adventure.beforeQuestion())return;
   stop();page='question';const {skill,cards,at}=run,c=cards[at];
-  const ref=adventure.begin(G.meta(skill,c));if(!ref)return map(level);
+  const meta=G.meta(skill,c);
+  if(run.guided)meta.dailyRound=run.roundId??=adventure.tracker.sessionId+':'+Date.now();
+  const ref=adventure.begin(meta);if(!ref)return map(level);
   run.ref=ref;
   const q=run.q=adventure.tracker.question();
   if(!c.adult)return soloQuestion(c,q);
@@ -467,7 +472,7 @@ function createStages(){
   const {q,skill,at,cards}=run,c=cards[at],good=PokeLearning.independent(q);
   const s=state();save(s);
   const path=s.paths[subject],wasCleared=skill.clear,now=s.skills[skill.id];
-  const skillWon=!wasCleared&&now.clear,stageWon=skillWon&&path.list[level-1].complete&&(!skill.solo||!s.skills[skill.solo].clear);
+  const skillWon=!wasCleared&&now.clear,stageWon=skillWon&&path.list[level-1].items.some(x=>x.id===skill.id||x.observed===skill.id)&&path.list[level-1].complete&&(!skill.solo||!s.skills[skill.solo].clear);
   if(good){run.score++;addStar(1);}
   const last=at===cards.length-1||skillWon;
   const message=stageWon?(level===4?G.subjects[subject]+' path cleared!':'Stage '+(level+1)+' is open!'):

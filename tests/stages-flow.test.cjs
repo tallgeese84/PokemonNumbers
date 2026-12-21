@@ -66,7 +66,11 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.equal(w.eval('fox.state.animal'),'fox','visiting a shark keeps the saved buddy');
  assert($('homeSharkPoster').src.endsWith('/shark-v105.png'));
  click($('teamBtn'));assert($('scr-team').classList.contains('on'));click($('backBtn'));
- click($('todayBtn'));await until(()=>read()?.skill==='solo_names1','start today goes straight to an independent question');
+ click($('todayBtn'));await until(()=>read()?.skill==='sub5','a fresh day starts with number-only subtraction');
+ assert.equal(select('.sg-rows').children.length,4);
+ assert(!$('sgAdult')&&!read().observer);
+ click($('backBtn'));
+ await open('english');tap('[data-skill=solo_names1]');
  assert(!$('sgAdult')&&!select('[data-result]')&&!read().observer);
  assert.equal(select('#sgKeys').children.length,3);
  assert($('sgListen').classList.contains('sg-play-cue'),'a muted audio question highlights Listen');
@@ -114,7 +118,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.equal(select('.sg-rows img,.sg-rows svg'),null);
  const q=read();
  tap('[data-answer="'+(q.expected==='1'?'2':'1')+'"]');
- assert(q.helped);assert.match($('sgFeedback').textContent,/\+ \? =/);
+ assert(q.helped);assert.match($('sgFeedback').textContent,/Count back|Count up/);
  tap('[data-answer="'+q.expected+'"]');assert.equal(q.responses.length,2);
  tap('#sgNext');assert.notEqual(q.goalItem,read().goalItem);
  click($('backBtn'));assert.equal(read(),null);
@@ -123,18 +127,18 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  // A sync close to the finish must update both the lesson and home.
  const day=C.dayKey(now);
  const other={id:'tablet',rev:1,days:{},questions:{
-  reading:{section:'read',day,kind:'adultBlend',activeMs:1200000},
-  maths:{section:'sub',day,activeMs:595500}
+  reading:{section:'read',day,kind:'adultBlend',activeMs:600000},
+  maths:{section:'sub',day,activeMs:1195500}
  }};
  w.dispatchEvent(new w.StorageEvent('storage',{key:'pokemath_learning_v1',newValue:JSON.stringify({sessions:{tablet:other}})}));
  advance(0);assert.equal(remaining(),'10:01 left today');
- assert.match($('englishTime').textContent,/20\/20 min ✓/);
- assert.match($('mathsTime').textContent,/9\/10 min/);
+ assert.match($('englishTime').textContent,/10\/10 min ✓/);
+ assert.match($('mathsTime').textContent,/19\/20 min/);
  click($('todayBtn'));await until(()=>read()?.section==='goals','maths is the last subject');
  assert.equal(G.skills[read().skill].subject,'maths');
  advance(1000);
  assert.equal(remaining(),'10:00 left today');
- assert.match($('mathsTime').textContent,/10\/10 min ✓/);
+ assert.match($('mathsTime').textContent,/20\/20 min ✓/);
  assert.equal($('todayMeter').getAttribute('aria-valuenow'),'1800');
  assert.equal($('todayMeter').getAttribute('aria-valuemax'),'2400');
  click($('backBtn'));assert.equal($('todayTitle').textContent,'Continue');
@@ -151,16 +155,16 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  w.speechSynthesis={getVoices:()=>[],cancel(){},speak(u){heard.push(u.text);u.onend?.();}};
  w.Audio=class{constructor(src){this.src=src;}play(){heard.push(this.src);this.onended?.();return Promise.resolve();}pause(){}};
  if(!w.eval('soundOn'))click($('soundBtn'));
- const seen=new Set();
+ const seen=new Set(),skills=new Set();
  let count=0,trace=false;
  click($('todayBtn'));await until(()=>read()?.soloVersion===1,'start fresh');
- assert.match(heard[0],/Tap the letter|Which letter makes this sound/);
- if(read().skill==='solo_sounds1')assert.match(heard.at(-1),/recorded-v82.*wav/);
+ assert.match(heard[0],/minus/);
  const target=read(),prompt=heard.at(-1);tap('#sgListen');
  assert.equal(heard.at(-1),prompt);assert(!target.helped);
  while(read()){
   const q=read(),item=G.skills[q.skill],card=item.cards.find(c=>c.key===q.goalItem);
-  seen.add(item.bucket);
+  seen.add(item.bucket);skills.add(q.skill);
+  if(q.skill==='solo_sounds1')assert.match(heard.at(-1),/recorded-v82.*wav/);
   assert(q.soloVersion===1&&!q.observer&&$('adultReady').hidden&&!$('sgAdult'),q.skill);
   assert(!select('.sg-script')&&!select('[data-result]'));
   if(card.pictures)assert.equal(select('#sgKeys').querySelectorAll('.word-art').length,3);
@@ -184,6 +188,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   tap('#sgNext');
  }
  assert(trace);
+ for(const id of ['sub5','add5','next30','solo_readCvc','solo_spell'])assert(skills.has(id),id);
  assert.deepEqual([...seen].sort(),['maths','reading','sounds','words','writing']);
  assert.equal(w.eval('mode'),'home');assert.equal(remaining(),'All done for today!');
  assert.equal(w.eval('adventure.dailyStatus().ms'),0);
@@ -229,8 +234,8 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  await reload(1000);assert.equal(remaining(),'39:51 left today','saved final word');
  const localDay=C.dayKey(now);
  const almost={id:'almost',rev:1,localDays:true,days:{},questions:{
-  reading:{section:'read',day:localDay,activeMs:1191000},
-  maths:{section:'sub',day:localDay,activeMs:599000}
+  reading:{section:'read',day:localDay,activeMs:600000},
+  maths:{section:'sub',day:localDay,activeMs:1190000}
  }};
  w.dispatchEvent(new w.StorageEvent('storage',{key:'pokemath_learning_v1',newValue:JSON.stringify({sessions:{almost}})}));
  w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
