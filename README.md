@@ -1,3 +1,10 @@
+## v126 · Restore a completed day
+
+- A connected tablet with an empty daily timer checks recent practice and Chinese progress before offering a new lesson. The read can succeed even if uploads fail. Local practice is still available offline.
+- Open **Grown-ups → Restore history** to merge a private learning JSON export. Existing sessions with the same or newer revisions stay in place. The file leaves the collection and settings alone.
+- **Mark today complete** accepts a grown-up’s confirmation until local midnight. **Undo confirmation** reverses it. Both actions leave answers, times, skill assessments and rewards unchanged.
+- The journal retains daily Chinese counters with the sessions so the history can recover them even if a backup service keeps only sessions. Repeated restores keep the highest recorded counts for each day.
+
 ## v125 · Save Chinese practice when browser storage fills up
 
 - The journal moves into IndexedDB on this device. The app checks the saved sessions before releasing the old browser storage entry. It writes only changed sessions and sync status on subsequent saves.

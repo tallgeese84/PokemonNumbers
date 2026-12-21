@@ -62,6 +62,33 @@ function createAdventure() {
   const deviceStatus=document.createElement('p');
   deviceStatus.id='journalDevice';deviceStatus.className='muted';deviceStatus.setAttribute('role','status');
   $('journalSync').before(deviceStatus);
+  const recovery=document.createElement('section');
+  recovery.id='historyRecovery';
+  recovery.innerHTML='<div class="journal-controls"><button class="btn" id="restoreHistory" type="button">Restore history</button><input id="historyFile" type="file" accept=".json,application/json,text/plain" hidden><button class="btn secondary" id="parentDay" type="button">Mark today complete</button></div><p id="daySummary" class="muted"></p><p id="recoveryMsg" role="status"></p>';
+  dashboard.querySelector('h2').after(recovery);
+  $('restoreHistory').onclick=()=>$('historyFile').click();
+  $('historyFile').onchange=async event=>{
+    const file=event.target.files[0];event.target.value='';
+    if(!file)return;
+    $('restoreHistory').disabled=true;
+    $('recoveryMsg').textContent='Checking the history file…';
+    try{
+      if(file.size>24*1024*1024)throw Error('size');
+      const result=await importHistory(await file.text());
+      $('recoveryMsg').textContent=result.saved?
+        'History restored. '+result.added.toLocaleString()+' new or updated sessions. '+(parentDone()?'Today is complete.':''):
+        'History opened but could not be saved here. Keep this file and this screen open.';
+    }catch(e){$('recoveryMsg').textContent='Could not restore this file. Choose a Shark Academy learning history for Jonah (.json).';}
+    finally{$('restoreHistory').disabled=false;}
+  };
+  $('parentDay').onclick=async()=>{
+    const day=today(),prev=SharkRecovery.confirmation(tracker.sessions,day);
+    setParentNote({day,done:!prev?.done,source:'parent',at:Math.max(Date.now(),(prev?.at||0)+1)});
+    refreshHistory();
+    $('recoveryMsg').textContent=await save()?
+      (parentDone()?'Today is complete. No extra minutes or scores were added.':'Parent confirmation removed. Recorded practice is unchanged.'):
+      'Could not save the change on this device. Keep this page open.';
+  };
   // The optional 12-minute reading checklist is under Practise.
   const path=document.createElement('ol');path.id='dailyReadingPath';path.className='daily-reading-path';path.setAttribute('aria-label','Today’s reading path');
   for(const [i,stage] of PokeAdultReading.STAGES.entries()){
@@ -102,9 +129,56 @@ function createAdventure() {
       return false;
     }
   }
+  function parentDone(day=today()){
+    return !!SharkRecovery.confirmation(tracker?.sessions,day)?.done;
+  }
+  function setParentNote(note){
+    const prev=SharkRecovery.confirmation(tracker.sessions,note.day);
+    if(prev&&prev.at>=note.at)return;
+    const prior=tracker.sessions[tracker.sessionId].learningState?.parentDays?.state||{};
+    recordState('parentDays',{...prior,[note.day]:note});
+  }
+  function rememberChinese(){
+    if(!loaded||!window.FamilyChinese)return;
+    const d=today(),c=FamilyChinese.cloud().days[d];
+    if(!c||(!c.ms&&!c.attempts&&!c.writes))return;
+    const past=tracker.sessions[tracker.sessionId].learningState?.chineseDays?.state||{};
+    recordState('chineseDays',{...past,[d]:c});
+  }
+  window.addEventListener('jonah:chinese',rememberChinese);
+  document.addEventListener('huawen:return',rememberChinese);
+  function acceptChinese(data){
+    if(!window.FamilyChinese||!data)return;
+    const before=FamilyChinese.remaining();
+    FamilyChinese.accept(data);
+    if(!loaded||before===FamilyChinese.remaining())return;
+    rememberChinese();
+    if(mode==='home')stages.home();
+  }
+  function refreshHistory(){
+    base=null;
+    SharkRecovery.recoverChinese(window.FamilyChinese,tracker.sessions);
+    stages.refresh();render();
+    if(parentOpen())journal();
+  }
+  async function importHistory(text){
+    await ready;
+    const book=SharkRecovery.parse(text);
+    // Merge higher revisions only. An imported snapshot is not a queue of
+    // outstanding uploads and must not replace newer data on other devices.
+    const added=Object.entries(book.sessions).filter(([id,s])=>
+      !tracker.sessions[id]||tracker.sessions[id].rev<s.rev).length;
+    tracker.merge(book.sessions);
+    if(book.chinese)window.FamilyChinese?.accept(book.chinese);
+    if(book.note)setParentNote(book.note);
+    refreshHistory();rememberChinese();
+    const saved=await save();
+    return {added,saved};
+  }
   function mergeJournal(v,fromDatabase=false){
     if(!tracker)return;
     tracker.merge(v.sessions);base=null;
+    SharkRecovery.recoverChinese(window.FamilyChinese,v.sessions);
     if(fromDatabase){
       for(const [id,incoming] of Object.entries(v.sessions)){
         if(tracker.sessions[id]?.rev===incoming.rev) dirty.delete(id);
@@ -136,6 +210,9 @@ function createAdventure() {
   function releaseLease(){try{const l=JSON.parse(localStorage.getItem('pokemath_timer_lease')||'null');if(l?.id===leaseId)localStorage.removeItem('pokemath_timer_lease');}catch(e){}}
   const ready=(async()=>{
     $('app').inert=true;
+    $('todayTitle').textContent='Getting ready…';
+    $('todayNext').textContent='Checking your saved work';
+    $('todayTime').textContent='Checking today’s work…';
     const [data]=await Promise.all([SharkStorage.loadJournal(),window.FamilyChinese?.ready]);
     try{settings={...settings,...JSON.parse(localStorage.getItem(SETTINGS)||'{}')};}catch(e){}
     settings.goalMinutes=12;settings.bonusEnabled=false;settings.dailyReadingVersion=PokeAdultReading.VERSION;
@@ -145,9 +222,17 @@ function createAdventure() {
     tracker=new C.Tracker({id:()=>crypto.randomUUID(),sessions:data.sessions || {},onChange:sid=>dirty.add(sid)});
     // A fresh page has its own session ID. Completed events are never counted twice on upload.
     tracker.sessions[tracker.sessionId].deviceId=await deviceId();
+    SharkRecovery.recoverChinese(window.FamilyChinese,tracker.sessions);
+    const cfg=await getSyncCfg();
+    // Read today's records before offering another lesson on an empty clock.
+    // Never require an upload to succeed before trying this small download.
+    if(cfg&&navigator.onLine!==false&&needsHistory()){
+      if(!await readRecent(cfg))syncMessage='Some saved work could not be checked. Retry sync or restore a history file.';
+    }
+    tracker.lastTick=Date.now();
     $('goalMinutes').value=String(settings.goalMinutes);$('enableBonus').checked=settings.bonusEnabled;
     SharkStorage.listen(v=>mergeJournal(v,true));
-    loaded=true;updateLease();render();
+    loaded=true;updateLease();rememberChinese();render();
     if(typeof reading!=='undefined')recordState('reading',PokeReadingCore.withSessions(reading.state,tracker.sessions));
     if(typeof mathPath!=='undefined')recordState('math',PokeMathPath.withSessions(mathPath.state,tracker.sessions));
     mirror=PokeMirror.mount(()=>({sessions:tracker.sessions,settings,lastCloudSyncAt:lastSync}));
@@ -251,21 +336,27 @@ function createAdventure() {
   function paintClock(p){
     const hw=window.FamilyChinese;
     if(hw){const left=hw.remaining();p={...p,total:p.total+hw.target,ms:p.ms+hw.target-left,remaining:p.remaining+left};hw.repaint();}
+    const confirmed=parentDone();
+    if(confirmed)p={...p,remaining:0};
     const done=!p.remaining,label=clockLabel(p);
     const text=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
     const subject=(id,value,target)=>{
       const full=value>=target;
       $(id).parentElement.classList.toggle('met',full);
-      text($(id),Math.floor(value/60000)+'/'+target/60000+' min'+(full?' ✓':''));
+      text($(id),confirmed&&!full?'✓':Math.floor(value/60000)+'/'+target/60000+' min'+(full?' ✓':''));
     };
     subject('englishTime',p.english,p.englishTarget);
     subject('mathsTime',p.maths,p.mathsTarget);
+    if(confirmed){
+      for(const id of ['englishTime','mathsTime','chineseTime'])$(id).parentElement.classList.add('met');
+      if(!hw?.completed())text($('chineseTime'),'✓');
+    }
     text($('todayTime'),label);
     clock.classList.toggle('day-complete',done);
-    meter.style.setProperty('--earned',100*p.ms/p.total+'%');
-    meter.setAttribute('aria-valuenow',Math.floor(p.ms/1000));
+    meter.style.setProperty('--earned',100*(done?p.total:p.ms)/p.total+'%');
+    meter.setAttribute('aria-valuenow',Math.floor((done?p.total:p.ms)/1000));
     meter.setAttribute('aria-valuemax',p.total/1000);
-    meter.setAttribute('aria-valuetext',label);
+    meter.setAttribute('aria-valuetext',confirmed?'Complete · confirmed by a grown-up':label);
     const q=tracker?.timedQuestion(),area=q&&PokeStages.bucket(q);
     const finished=area==='maths'?p.maths===p.mathsTarget:area&&p.english===p.englishTarget;
     const hint=done?'All done for today!':!leaseOwned&&area?'Paused · another tab is active':
@@ -288,6 +379,12 @@ function createAdventure() {
     const g=PokeAdultReading.guidance(tracker.sessions,day), comparisons=C.comparisons(week,prev);
     const days=Array.from({length:7},(_,i)=>{const date=C.shiftDay(day,i-6);return {date,ms:C.summarize(tracker.sessions,date,date).practiceMs};});
     const progress=clockProgress();
+    const confirmed=parentDone(),chinese=window.FamilyChinese;
+    $('parentDay').textContent=confirmed?'Undo confirmation':'Mark today complete';
+    $('daySummary').textContent=(confirmed?'Today was confirmed by a grown-up. ':'')+
+      'Recorded today · English '+fmt(progress.english)+' · Maths '+fmt(progress.maths)+
+      (chinese?' · Chinese '+fmt(chinese.target-chinese.remaining()):'')+
+      '. A parent confirmation changes today’s checklist only. It adds no practice time, answers or skill credit.';
     const chartMax=Math.max(progress.total,...days.map(d=>d.ms),1);
     const bars=days.map(d=>{const label=new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'}).format(new Date(d.date+'T12:00:00Z'));return `<div class="journal-day${d.date===day?' today':''}" aria-label="${d.date}: ${mins(d.ms)} active minutes"><b>${mins(d.ms)}</b><div class="bar-track" aria-hidden="true"><span class="bar-fill" style="height:${d.ms/chartMax*100}%"></span></div><span>${d.date===day?'Today':label}</span></div>`;}).join('');
     const chart=`<div class="journal-chart"><header><strong>Last 7 days</strong><span>Active minutes per day</span></header><div class="journal-week">${bars}</div></div>`;
@@ -295,8 +392,8 @@ function createAdventure() {
     const adultChecks=C.allQuestions(tracker.sessions).filter(q=>q.observer==='grown-up'&&q.adultOutcome&&q.day>=from&&q.day<=day);
     const adultRows=[['Letter names',q=>q.kind==='adultLetterRecall'&&q.letterSkill==='name'],['Letter sounds',q=>q.kind==='adultSound'||(q.kind==='adultLetterRecall'&&q.letterSkill==='sound')],['Blending',q=>q.kind==='adultBlend'],['Copying letters',q=>q.writingMode==='copy'],['Writing from memory',q=>q.writingMode==='memory'],['Reading aloud',q=>q.kind==='adultRead']].map(([label,matches])=>{const qs=adultChecks.filter(matches);return '<tr><td>'+label+'</td>'+['independent','helped','not-yet'].map(outcome=>'<td>'+qs.filter(q=>q.adultOutcome===outcome).length+'</td>').join('')+'</tr>';}).join('');
     const adultSummary='<h3>What you observed together</h3><p>For the selected dates. These observations are separate from app-choice accuracy; copying and writing from memory are different skills.</p><div class="journal-table"><table><thead><tr><th>Practice</th><th>On his own</th><th>With help</th><th>Not yet</th></tr></thead><tbody>'+adultRows+'</tbody></table></div>';
-    const groups=Object.values(s.groups).map(x=>`<tr><td>${esc(C.LABELS[x.section])}<small>${esc(x.skill)} · ${x.section==='goals'?'stage ':'≤'}${x.range} · ${esc(x.support)} · ${esc(x.format)}</small></td><td>${x.independent}/${x.n}<small>${pct(x.accuracy)}</small></td><td>${x.helped}</td><td>${x.medianMs===null?'—':(x.medianMs/1000).toFixed(1)+'s'}</td></tr>`).join('');
-    const trends=comparisons.map(x=>`<li>${esc(C.LABELS[x.section])} · ${esc(x.skill)} · ${x.section==='goals'?'stage ':'≤'}${x.range} · ${esc(x.support)} · ${esc(x.format)}: ${x.accuracyChange===null?'Too little data (need ≥5 attempts in each week)':(x.accuracyChange>=0?'+':'')+Math.round(x.accuracyChange*100)+' percentage points'}; n=${x.n} / ${x.previousN}.${x.timeChange===null?'':' Typical independent response '+(x.timeChange>=0?'+':'')+(x.timeChange/1000).toFixed(1)+'s.'}</li>`).join('');
+    const groups=Object.values(s.groups).map(x=>`<tr><td>${esc(C.LABELS[x.section])}<small>${esc(x.skill)} · ${x.section==='goals'?'stage ':'≤'}${esc(x.range)} · ${esc(x.support)} · ${esc(x.format)}</small></td><td>${x.independent}/${x.n}<small>${pct(x.accuracy)}</small></td><td>${x.helped}</td><td>${x.medianMs===null?'—':(x.medianMs/1000).toFixed(1)+'s'}</td></tr>`).join('');
+    const trends=comparisons.map(x=>`<li>${esc(C.LABELS[x.section])} · ${esc(x.skill)} · ${x.section==='goals'?'stage ':'≤'}${esc(x.range)} · ${esc(x.support)} · ${esc(x.format)}: ${x.accuracyChange===null?'Too little data (need ≥5 attempts in each week)':(x.accuracyChange>=0?'+':'')+Math.round(x.accuracyChange*100)+' percentage points'}; n=${x.n} / ${x.previousN}.${x.timeChange===null?'':' Typical independent response '+(x.timeChange>=0?'+':'')+(x.timeChange/1000).toFixed(1)+'s.'}</li>`).join('');
     const changes=[...new Set(C.allQuestions(tracker.sessions).map(q=>q.section+':'+q.skill))].filter(key=>!key.startsWith('goals:')).flatMap(key=>{const [section,skill]=key.split(':');return (section==='foundation'?PokeFoundations.plan(skill,tracker.sessions):C.planFor(section,skill,tracker.sessions)).changes.map(c=>({...c,section,skill}));}).filter(c=>C.dayKey(c.at)>=from && C.dayKey(c.at)<=day);
     // Rebuilding must not undo what the grown-up opened or closed, or jump the page.
     const box=$('parentPanel').querySelector('.ppbox'),scroll=box?box.scrollTop:0;
@@ -310,13 +407,28 @@ function createAdventure() {
     if(box)box.scrollTop=scroll;
     $('journalSync').textContent=syncMessage+(lastSync?' · last confirmed upload '+new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE}):'')+ (dirty.size?' · local changes waiting to sync':'');
   }
+  function needsHistory(){
+    if(parentDone())return false;
+    const p=PokeStages.dailyProgress(PokeStages.practiceTime(tracker.sessions,today()));
+    return !p.ms||(!p.remaining&&window.FamilyChinese?.remaining());
+  }
+  async function readRecent(cfg){
+    try{
+      const pending=await SharkRecovery.recent(cfg);
+      tracker.merge(pending.sessions);base=null;
+      acceptChinese(pending.chinese);
+      SharkRecovery.recoverChinese(window.FamilyChinese,pending.sessions);
+      if(loaded){rememberChinese();await save();}
+      return !pending.unavailable;
+    }catch(_){return false;}
+  }
   async function sync(cfg) {
     if(syncing || !loaded || !cfg)return;syncing=true;save();let changedRemote=false;
     try {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:125,zone:C.ZONE,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:126,zone:C.ZONE,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -324,8 +436,15 @@ function createAdventure() {
       const params=new URLSearchParams({orderBy:JSON.stringify('$key'),startAt:JSON.stringify(String(Date.now()-90*86400000))});
       const read=await fetch(root+'/sessions.json?'+params,{cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!read.ok)throw new Error('download');
-      const before=JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));tracker.merge(await read.json());base=null;changedRemote=before!==JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));syncMessage='Learning history synced';save();
-    }catch(e){syncMessage='Learning history not fully synced. Check the connection and Firebase family rules.';}
+      const before=JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));tracker.merge(await read.json());base=null;SharkRecovery.recoverChinese(window.FamilyChinese,tracker.sessions);changedRemote=before!==JSON.stringify(Object.entries(tracker.sessions).map(([id,x])=>[id,x.rev]));syncMessage='Learning history synced';save();
+    }catch(e){
+      syncMessage='Learning history not fully synced. Check the connection and Firebase family rules.';
+      if(navigator.onLine!==false&&needsHistory()){
+        const before=Object.values(tracker.sessions).map(s=>s.rev).join(',');
+        await readRecent(cfg);
+        changedRemote=before!==Object.values(tracker.sessions).map(s=>s.rev).join(',');
+      }
+    }
     finally{syncing=false;render();if(changedRemote)stages.refresh();if(parentOpen()){if(changedRemote)journal();else $('journalSync').textContent=syncMessage+(lastSync?' · last confirmed upload '+new Date(lastSync).toLocaleString('en-US',{timeZone:C.ZONE}):'')+(dirty.size?' · local changes waiting to sync':'');}}
   }
   pause.onclick=()=>{stages.pauseSolo();tracker.tick();tracker.idle=true;idle.hidden=false;tracker.setBlocked(true);$('adventureResume').focus();render();};
@@ -365,5 +484,5 @@ function createAdventure() {
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,snapshot,restoreJournal,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,snapshot,restoreJournal,parentDone,acceptChinese,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }

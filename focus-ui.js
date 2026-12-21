@@ -215,7 +215,7 @@ function createFocus(){
  // Finishing the guided reading sitting is also a full lesson, even though
  // adult observations are deliberately outside the solo focus score.
  let soloDay='',soloAnswers=0;
- const locked=()=>settings.firstThen&&settings.rounds&&!(soloDay===today()&&soloAnswers>=4)&&!F.earnedPlay(state,today())&&!adventure.dailyStatus().complete;
+ const locked=()=>settings.firstThen&&settings.rounds&&!adventure.parentDone()&&!(soloDay===today()&&soloAnswers>=4)&&!F.earnedPlay(state,today())&&!adventure.dailyStatus().complete;
  let tour=0,lastSaid='',demoTimer=0;
  const tell=t=>{lastSaid=t;speak(t);};
  function demoSetup(emoji){

@@ -22,18 +22,23 @@ function createStages(){
   }
  }
  const today=$('todayBtn');
+ const needsChinese=()=>!adventure.parentDone()&&window.FamilyChinese&&!FamilyChinese.completed();
+ function dayPlan(s){
+  const p=G.todayPlan(s);
+  return adventure.parentDone(s.day)?{...p,kind:'done',remaining:0}:p;
+ }
  function paintToday(s){
-  const p=G.todayPlan(s),cn=p.kind==='done'&&window.FamilyChinese&&!FamilyChinese.completed(),done=p.kind==='done'&&!cn;
+  const p=dayPlan(s),cn=p.kind==='done'&&needsChinese(),done=p.kind==='done'&&!cn;
   $('todayTitle').textContent=done?'All done!':p.ms||s.soloCount?'Continue':'Start today';
   $('todayNext').textContent=cn?'Chinese · 写字':done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
   adventure.paintClock(p);
   today.dataset.day=s.day;today.disabled=false;
  }
  function nextDaily(){
-  const p=G.todayPlan(state());
+  const p=dayPlan(state());
   if(p.kind==='done'){
    $('backBtn').click();
-   if(window.FamilyChinese&&!FamilyChinese.completed())FamilyChinese.open();
+   if(needsChinese())FamilyChinese.open();
    return;
   }
   start(p.skill.id,true);
@@ -41,8 +46,8 @@ function createStages(){
  today.onclick=async()=>{
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='home'||$('app').inert)return;
-  const p=G.todayPlan(state());
-  if(p.kind==='done'&&window.FamilyChinese&&!FamilyChinese.completed())return FamilyChinese.open();
+  const p=dayPlan(state());
+  if(p.kind==='done'&&needsChinese())return FamilyChinese.open();
   adventure.cancelMission();mode='stages';show('stages');
   if(p.kind==='done'){subject='english';map();root.querySelector('.sg-plan')?.scrollIntoView?.({block:'center'});}
   else start(p.skill.id,true);
@@ -69,9 +74,14 @@ function createStages(){
   window.scrollTo(0,0);
   root.querySelector('[tabindex="-1"]')?.focus({preventScroll:true});
  }
+ function planRows(s){
+  return Object.entries(G.plan).map(([id,[name,min]])=>[id,[name,s.time.previousSplit?(id==='maths'?10:2*min):min]]);
+ }
  function daily(s){
-  return '<section class="sg-plan"><h3>Today’s practice</h3><p>20 minutes of maths, 10 of English and 10 of Chinese. Reading together counts. The English times below are a guide.</p>'+
-   '<div>'+Object.entries(G.plan).map(([id,[name,min]])=>{
+  if(adventure.parentDone(s.day))return '<section class="sg-plan"><h3>All done for today!</h3><p>Any more practice today is optional.</p></section>';
+  const p=G.dailyProgress(s.time);
+  return '<section class="sg-plan"><h3>Today’s practice</h3><p>'+p.mathsTarget/60000+' minutes of maths, '+p.englishTarget/60000+' of English and 10 of Chinese. Reading together counts. The English times below are a guide.</p>'+
+   '<div>'+planRows(s).map(([id,[name,min]])=>{
     const ms=s.time[id],done=ms>=min*60000;
     return '<button data-area="'+id+'"><b>'+name+'</b>'+bar(ms/(min*60000))+'<small>'+(done?'✓ ':'')+timer(ms)+' / '+min+' min</small></button>';
    }).join('')+'</div></section>';
@@ -117,7 +127,7 @@ function createStages(){
   if(!stored)return;
   const step=s.paths[stored.subject].list[stored.level-1];
   // A guided preview may go beyond the map only for the planner's pick.
-  const skill=guided?G.todayPlan(s).skill:stored.solo?stored:step.items.find(x=>x.id===id);
+  const skill=guided?dayPlan(s).skill:stored.solo?stored:step.items.find(x=>x.id===id);
   if(!skill||skill.id!==id||(!guided&&step.locked))return;
   if(guided&&skill.cards[0].adult)return;
   subject=skill.subject;level=skill.level;
@@ -143,7 +153,7 @@ function createStages(){
     path.list.map(g=>'<p><b>'+g.level+'. '+g.title+(g.locked?' · locked':g.complete?' · cleared':'')+'</b></p><ul>'+
      g.items.map(x=>'<li>'+x.title+' — '+(g.locked?'later':x.clear?'cleared '+safe(s.cleared[x.via||x.id])+(x.via?' together':''):x.label+
      (x.waiting&&!x.label.includes('tomorrow')?' · check tomorrow':'')+'<br><small>'+rule(x)+'</small>'+(x.observed?'<br><small>Observed · '+s.skills[x.observed].title+': '+s.skills[x.observed].label+'</small>':''))+'</li>').join('')+'</ul>').join('')).join('')+
-   '<p>Today · '+Object.entries(G.plan).map(([id,[label,min]])=>label+' '+timer(s.time[id])+' / '+min+' min').join(' · ')+'</p>';
+   '<p>Today · '+planRows(s).map(([id,[label,min]])=>label+' '+timer(s.time[id])+' / '+min+' min').join(' · ')+'</p>';
   host.prepend(box);
  }
  function refresh(){
@@ -365,9 +375,9 @@ function createStages(){
  // One next action at each boundary. Re-read the plan before advancing
  // so another session finishing a subject can't send him back into it.
  function soloResult(c,s,good,last,message){
-  const {guided,skill,q}=run,p=G.todayPlan(s),done=guided&&!p.remaining;
+  const {guided,skill,q}=run,p=dayPlan(s),done=guided&&!p.remaining;
   const change=guided&&(last||p[subject]>=p[subject+'Target']);
-  const cn=done&&window.FamilyChinese&&!FamilyChinese.completed();
+  const cn=done&&needsChinese();
   const label=cn?'Chinese →':done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
   const answer=c.equation?c.face.replace('?',c.answer):c.keypad?c.tiles.join(''):c.tiles&&!c.sentence&&!c.pictures?
    c.tiles.join(''):c.answer;
@@ -389,7 +399,7 @@ function createStages(){
    if(s.day!==PokeLearning.dayKey(Date.now())){$('backBtn').click();return;}
    if(guided){
     const current=G.dailyProgress(state().time);
-    if(change||current[subject]>=current[subject+'Target'])return nextDaily();
+    if(adventure.parentDone()||change||current[subject]>=current[subject+'Target'])return nextDaily();
    }
    if(!last){run.at++;question();return;}
    const path=s.paths[subject],next=G.recommend(s,subject);
