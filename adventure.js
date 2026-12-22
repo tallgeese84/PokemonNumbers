@@ -3,7 +3,7 @@ function createAdventure() {
   'use strict';
   const C=PokeLearning, $=id=>document.getElementById(id);
   const KEY='pokemath_learning_v1', SETTINGS='pokemath_learning_settings';
-  let mirror=null, saveSequence=0;
+  let mirror=null, saveSequence=0, checkingHistory=false, recentRequest=null;
   let tracker, dirty=new Set(), savedAt=0, syncing=false, lastSync=0, syncMessage='Cloud sync is off';
   let settings={goalMinutes:12,bonusEnabled:false}, goalShown={}, breakShown={}, bonusDay=null, modal=false, loaded=false;
   const mission={enabled:false,day:null,cycle:0};
@@ -224,10 +224,18 @@ function createAdventure() {
     tracker.sessions[tracker.sessionId].deviceId=await deviceId();
     SharkRecovery.recoverChinese(window.FamilyChinese,tracker.sessions);
     const cfg=await getSyncCfg();
-    // Read today's records before offering another lesson on an empty clock.
-    // Never require an upload to succeed before trying this small download.
+    // Local data is ready. A slow family sync must never hold the app inert.
+    // Show a neutral label instead of reporting a reset during this first read.
     if(cfg&&navigator.onLine!==false&&needsHistory()){
-      if(!await readRecent(cfg))syncMessage='Some saved work could not be checked. Retry sync or restore a history file.';
+      checkingHistory=true;
+      readRecent(cfg).then(ok=>{
+        checkingHistory=false;
+        if(!ok)syncMessage='Some saved work could not be checked. Retry sync or restore a history file.';
+        base=null;
+        render();
+        if(mode==='home'||mode==='practice')stages.home();
+        if(parentOpen())journal();
+      });
     }
     tracker.lastTick=Date.now();
     $('goalMinutes').value=String(settings.goalMinutes);$('enableBonus').checked=settings.bonusEnabled;
@@ -351,7 +359,7 @@ function createAdventure() {
       for(const id of ['englishTime','mathsTime','chineseTime'])$(id).parentElement.classList.add('met');
       if(!hw?.completed())text($('chineseTime'),'✓');
     }
-    text($('todayTime'),label);
+    text($('todayTime'),checkingHistory&&!done&&!p.ms&&mode==='home'?'Checking time…':label);
     clock.classList.toggle('day-complete',done);
     meter.style.setProperty('--earned',100*(done?p.total:p.ms)/p.total+'%');
     meter.setAttribute('aria-valuenow',Math.floor((done?p.total:p.ms)/1000));
@@ -412,13 +420,17 @@ function createAdventure() {
     const p=PokeStages.dailyProgress(PokeStages.practiceTime(tracker.sessions,today()));
     return !p.ms||(!p.remaining&&window.FamilyChinese?.remaining());
   }
-  async function readRecent(cfg){
+  function readRecent(cfg){
+    if(!recentRequest)recentRequest=fetchRecent(cfg).finally(()=>{recentRequest=null;});
+    return recentRequest;
+  }
+  async function fetchRecent(cfg){
     try{
       const pending=await SharkRecovery.recent(cfg);
       tracker.merge(pending.sessions);base=null;
       acceptChinese(pending.chinese);
       SharkRecovery.recoverChinese(window.FamilyChinese,pending.sessions);
-      if(loaded){rememberChinese();await save();}
+      if(loaded){rememberChinese();save();}
       return !pending.unavailable;
     }catch(_){return false;}
   }
@@ -428,7 +440,7 @@ function createAdventure() {
       const root=cfg.url.replace(/\/+$/,'')+'/fam/'+encodeURIComponent(cfg.code)+'/pokemathAnalytics';
       const upload={};const revisions={};
       for(const id of dirty)if(tracker.sessions[id]){upload['sessions/'+id]=structuredClone(tracker.sessions[id]);revisions[id]=tracker.sessions[id].rev;}
-      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:126,zone:C.ZONE,sessionId:tracker.sessionId};
+      upload['devices/'+await deviceId()]={lastSeenAt:Date.now(),build:127,zone:C.ZONE,sessionId:tracker.sessionId};
       const r=await fetch(root+'.json',{method:'PATCH',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(upload),signal:AbortSignal.timeout(15000)});
       if(!r.ok)throw new Error('upload');
       for(const [id,rev] of Object.entries(revisions))if(tracker.sessions[id]?.rev===rev)dirty.delete(id);
@@ -484,5 +496,5 @@ function createAdventure() {
     celebrate();render();if(Date.now()-savedAt>=5000)save();
   },1000);
   setInterval(()=>getSyncCfg().then(sync),30000);
-  return {ready,snapshot,restoreJournal,parentDone,acceptChinese,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
+  return {ready,snapshot,restoreJournal,get checkingHistory(){return checkingHistory;},parentDone,acceptChinese,dailyStatus,refreshPause,paintClock,plan,begin,playback,respond,observe,get adultLetters(){return settings.adultLetters||[];},recordState,recordListening,help,section,routeMission,cancelMission:()=>{mission.enabled=false;},beforeQuestion,render,journal,sync,get tracker(){return tracker;},isPaused:()=>blocked() || tracker?.idle || document.hidden};
 }

@@ -82,3 +82,31 @@ test('recent records can be recovered before any upload if one subject is unavai
   }});
   assert(other.unavailable);assert.deepEqual(other.sessions,{});assert.equal(other.chinese.kid,'jonah');
 });
+
+test('an unavailable family server never holds up local startup or blocks the home controls',async()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const source=fs.readFileSync(path.join(__dirname,'../adventure.js'),'utf8');
+  const boot=source.slice(source.indexOf('  const ready=(async()=>'),source.indexOf('  async function deviceId('));
+  let release;
+  const delayed=new Promise(resolve=>release=resolve);
+  const dom={app:{inert:false},todayTitle:{},todayNext:{},todayTime:{},goalMinutes:{},enableBonus:{}};
+  const context={
+    $:id=>dom[id],window:{},navigator:{onLine:true},localStorage:{getItem:()=>null,setItem(){}},
+    SharkStorage:{loadJournal:async()=>({sessions:{}}),listen(){}},SharkRecovery:{recoverChinese(){}},
+    C,crypto:globalThis.crypto,PokeAdultReading:{VERSION:1},PokeMirror:{mount(){}},
+    settings:{},SETTINGS:'local',deviceId:async()=>'local',
+    getSyncCfg:async()=>({url:'https://example.invalid'}),needsHistory:()=>true,
+    readRecent:()=>delayed,mergeJournal(){},rememberChinese(){},updateLease(){},
+    render(){dom.app.inert=false;},parentOpen:()=>false,mode:'home',stages:{home(){dom.refreshed=true;}}
+  };
+  vm.createContext(context);
+  const ready=vm.runInContext(boot+'\nready',context);
+  let timer;
+  try{
+    await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('network blocked boot')),1000);})]);
+    assert.equal(context.loaded,true);assert.equal(context.checkingHistory,true);
+    assert.equal(dom.app.inert,false);
+    release(true);await new Promise(r=>setImmediate(r));
+    assert.equal(context.checkingHistory,false);assert.equal(dom.refreshed,true);
+  }finally{clearTimeout(timer);release(true);}
+});

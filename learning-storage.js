@@ -43,9 +43,15 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(names, mode);
       let result;
-      tx.oncomplete = () => resolve(result);
-      tx.onabort = () => reject(tx.error || Error('Learning transaction aborted'));
-      try { result = work(tx); } catch (e) { tx.abort(); reject(e); }
+      // Opening can succeed even if a subsequent read stalls. A timeout must
+      // leave the original records in place and must never acknowledge a write.
+      const timer=setTimeout(()=>{
+        try{tx.abort();}catch(_){}
+        reject(Error('The learning database took too long to respond'));
+      },mode==='readonly'?5000:20000);
+      tx.oncomplete = () => {clearTimeout(timer);resolve(result);};
+      tx.onabort = () => {clearTimeout(timer);reject(tx.error || Error('Learning transaction aborted'));};
+      try { result = work(tx); } catch (e) { clearTimeout(timer);tx.abort();reject(e); }
     });
   }
 

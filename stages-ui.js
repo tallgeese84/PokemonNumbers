@@ -29,7 +29,7 @@ function createStages(){
  }
  function paintToday(s){
   const p=dayPlan(s),cn=p.kind==='done'&&needsChinese(),done=p.kind==='done'&&!cn;
-  $('todayTitle').textContent=done?'All done!':p.ms||s.soloCount?'Continue':'Start today';
+  $('todayTitle').textContent=done?'All done!':p.ms||s.soloCount?'Continue':adventure.checkingHistory?'Today’s practice':'Start today';
   $('todayNext').textContent=cn?'Chinese · 写字':done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
   adventure.paintClock(p);
   today.dataset.day=s.day;today.disabled=false;

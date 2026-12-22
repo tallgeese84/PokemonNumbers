@@ -8,7 +8,7 @@ function harness(){
  const events={},saved=new Map(),network=[],precache=[];
  const key=x=>new URL(typeof x==='string'?x:x.url,scope).href;
  const cache={match:async x=>saved.get(key(x))?.clone(),put:async(x,r)=>saved.set(key(x),r.clone()),addAll:async xs=>precache.push(...xs)};
- const ctx={URL,Response,caches:{open:async()=>cache},fetch:async(req)=>{network.push(key(req));return new Response('downloaded');},self:{registration:{scope},addEventListener:(type,fn)=>events[type]=fn,skipWaiting:async()=>{ctx.activated=true;}}};
+ const ctx={URL,Response,AbortController,setTimeout,clearTimeout,caches:{open:async()=>cache},fetch:async(req)=>{network.push(key(req));return new Response('downloaded');},self:{registration:{scope},addEventListener:(type,fn)=>events[type]=fn,skipWaiting:async()=>{ctx.activated=true;}}};
  vm.createContext(ctx);vm.runInContext(source,ctx);
  return {ctx,events,saved,network,precache,key,request(path,mode='cors'){let response;events.fetch({request:{method:'GET',url:key(path),mode},respondWith:p=>response=p});return response;}};
 }
@@ -63,4 +63,48 @@ test('a 3D buddy or sea friend is saved the first time it is opened, then works 
  assert.equal(await (await h.request('assets/orca.glb?v=103')).text(),'downloaded');
  h.ctx.fetch=()=>assert.fail('a saved buddy waited for the network');
  assert.equal(await (await h.request('assets/orca.glb?v=103')).text(),'downloaded');
+});
+
+test('a hanging website cannot hold a saved app on the startup screen',async()=>{
+ const h=harness();let aborted=false;
+ h.saved.set(h.key('index.html'),new Response('ready'));
+ h.ctx.fetch=(_req,options)=>new Promise(()=>{
+   options.signal.addEventListener('abort',()=>{aborted=true;});
+ });
+ // Shorten the real deadline for this test, but verify the installed limit.
+ let delay;
+ h.ctx.setTimeout=(fn,ms)=>{delay=ms;return setTimeout(fn,5);};
+ for(const rel of ['index.html','./','index.html?launch=1']){
+   aborted=false;
+   assert.equal(await (await h.request(rel,'navigate')).text(),'ready');
+   assert.ok(delay<=750);assert.equal(aborted,true);
+ }
+});
+test('the home page still opens when caching a fresh response fails',async()=>{
+ const h=harness(),cache=await h.ctx.caches.open();
+ cache.put=async()=>{throw Error('full');};
+ assert.equal(await (await h.request('index.html','navigate')).text(),'downloaded');
+ h.ctx.caches.open=async()=>{throw Error('unavailable');};
+ assert.equal(await (await h.request('index.html','navigate')).text(),'downloaded');
+});
+test('a missing sound does not prevent the lessons and controls from installing',async()=>{
+ const h=harness(),cache=await h.ctx.caches.open(),attempts=[];
+ const sound='./assets/phonemes/recorded-v82/a.wav';
+ cache.keys=async()=>[];
+ cache.add=async key=>{attempts.push(key);if(key===sound)throw Error('media offline');};
+ let task;
+ h.events.install({waitUntil:p=>task=p});await task;
+ assert(h.ctx.activated);assert(!h.precache.includes(sound));
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ for(const [,path] of html.matchAll(/<(?:script[^>]* src|link rel="stylesheet" href)="([^"]+)"/g))
+   assert.ok(h.precache.includes('./'+path),path+' is required to launch');
+ h.events.message({data:'save-offline-lessons',waitUntil:p=>task=p});await task;
+ assert(attempts.includes(sound));assert(attempts.includes('./assets/phonemes/recorded-v82/qu.wav'));
+});
+test('the independent update page stays outside the app navigation handler and never resets data',()=>{
+ const h=harness(),html=fs.readFileSync(require('node:path').join(__dirname,'../start.html'),'utf8');
+ assert.equal(h.request('start.html','navigate'),undefined);
+ assert.match(html,/register\('\.\/sw\.js'/);
+ assert.match(html,/href="\.\/index\.html"/);
+ assert.doesNotMatch(html,/localStorage|indexedDB|unregister\(|caches\.delete/);
 });

@@ -702,21 +702,67 @@
     .pad button{ font-size:18px; min-height:42px; }
   }
 </style>
+<style>
+  #sharkLaunch{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;padding:20px;text-align:center;background:#f4f9ff;color:#173e6e;font-family:system-ui,sans-serif}
+  #sharkLaunch img{display:block;margin:0 auto 14px;width:92px;height:92px;border-radius:24px}
+  #sharkLaunch strong{font-size:clamp(24px,5vw,32px);font-weight:800;letter-spacing:-.7px}
+  #sharkLaunch p{color:#395977;font-size:17px;max-width:24em;margin:8px auto 18px;line-height:1.5}
+  #sharkLaunch a{color:white;background:#0769bd;border-radius:14px;padding:14px 24px;text-decoration:none;font-weight:700}
+  #sharkLaunch a:not([hidden]){display:inline-block}
+</style>
+</head>
+<body data-screen="home">
+<div id="sharkLaunch" role="status" aria-live="polite"><div>
+  <img alt="" src="assets/home/shark-fin.svg" width="92" height="92">
+  <strong>Shark Academy</strong>
+  <p id="launchNote">Opening your lessons…</p>
+  <a hidden href="./start.html" id="launchRetry">Try again</a>
+</div></div>
+<script>
+/* Paint a useful screen before any external script can block the parser.
+   A slow picture or remote sound must never delay a service worker update. */
+const sharkLaunch=(()=>{
+  const panel=document.getElementById('sharkLaunch');
+  function retry(){
+    if(!panel.isConnected)return;
+    document.getElementById('launchNote').textContent='The app is taking a while. Check Wi-Fi, then try again. Keep your saved data.';
+    document.getElementById('launchRetry').hidden=false;
+  }
+  const timer=setTimeout(retry,8000);
+  function scriptError(event){if(event.target?.tagName==='SCRIPT')retry();}
+  window.addEventListener('error',scriptError,true);
+  if('serviceWorker' in navigator){
+    const sw=navigator.serviceWorker;
+    const warm=()=>sw.controller?.postMessage('save-offline-lessons');
+    sw.addEventListener('controllerchange',warm);
+    document.addEventListener('DOMContentLoaded',()=>{
+      warm();
+      sw.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
+    },{once:true});
+    window.addEventListener('online',warm);
+  }
+  return {retry,done(){
+    clearTimeout(timer);
+    window.removeEventListener('error',scriptError,true);
+    panel.remove();
+  }};
+})();
+</script>
 <link rel="stylesheet" href="adventure.css?v=97">
 <link rel="stylesheet" href="visuals.css?v=114">
 <script src="grownup-gate.js?v=97"></script>
 <script src="visuals.js?v=123"></script>
 <script src="collection.js?v=97"></script>
 <script src="assets/pokemon-catalog.js?v=97"></script>
-<script src="learning-storage.js?v=125"></script>
+<script src="learning-storage.js?v=127"></script>
 <script src="learning-recovery.js?v=126"></script>
-<script src="learning-core.js?v=126"></script>
+<script src="learning-core.js?v=127"></script>
 <script src="solo-lessons.js?v=118"></script>
 <script src="stages-core.js?v=124"></script>
-<script src="stages-ui.js?v=126"></script>
+<script src="stages-ui.js?v=127"></script>
 <script src="subtraction.js?v=114"></script>
-<script src="drive-mirror.js?v=126"></script>
-<script src="adventure.js?v=126"></script>
+<script src="drive-mirror.js?v=127"></script>
+<script src="adventure.js?v=127"></script>
 <script src="foundations.js?v=120"></script>
 <script src="foundation-ui.js?v=122"></script>
 <script src="reading-data.js?v=97"></script>
@@ -812,8 +858,6 @@
 </style>
 <link rel="stylesheet" href="focus-dive.css?v=123">
 <script data-student="jonah" src="family/chinese.js?v=125"></script>
-</head>
-<body data-screen="home">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="gBody" x1="0" y1="0" x2="1" y2="0">
     <stop offset="0" stop-color="#FFFDF6"/><stop offset=".55" stop-color="#F3EAD6"/><stop offset="1" stop-color="#D9CCAE"/>
@@ -969,7 +1013,7 @@
     </section>
     <footer class="home-footer">
       <span id="parentEntry"></span>
-      <span class="build-label">v126</span>
+      <span class="build-label">v127</span>
       <button type="button" id="teamBtn" class="home-art-choice" aria-label="My Pokémon collection">
         <span data-illustration="team" aria-hidden="true"></span>Pokémon<small id="teamTally" hidden></small>
       </button>
@@ -4366,7 +4410,7 @@ document.addEventListener('visibilitychange', () => {
       ['maths path', typeof PokeMathPath === 'object' && PokeMathPath.SKILLS.length === 28]
     ];
     document.getElementById('ppVer').textContent =
-      'build v126 — ' + checks.map(([n, ok]) => (ok ? '✓ ' : '✗ ') + n).join(', ');
+      'build v127 — ' + checks.map(([n, ok]) => (ok ? '✓ ' : '✗ ') + n).join(', ');
     showPraise(praiseLine(true));
     say(praiseLine(true));
   });
@@ -4394,11 +4438,6 @@ document.addEventListener('visibilitychange', () => {
 })();
 
 /* ---------- boot ---------- */
-if ('serviceWorker' in navigator){
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).catch(() => {});
-  });
-}
 (function setModeIcons(){
   document.querySelectorAll('.mico').forEach(im => {
     im.onerror = function(){
@@ -4456,6 +4495,10 @@ PokeVisuals.init();
 PokeVisuals.screen('home', 'home');
 buildNumRow();
 const profileReady=loadStars().then(() => { reading.importLegacy(); fox.updateHomeBadge(); });
+profileReady.then(()=>{
+  if(document.getElementById('todayBtn').disabled)sharkLaunch.retry();
+  else sharkLaunch.done();
+},sharkLaunch.retry);
 window.addEventListener('resize', () => {
   if (mode === 'trace'){ sizeCanvas(); drawTrace(); }
   if (mode === 'line'){ lnSize(); }
