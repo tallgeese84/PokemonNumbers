@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f9ff">
+<meta name="robots" content="noindex,nofollow">
+<title>Open Shark Academy</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f9ff;color:#173e6e;min-height:100vh;min-height:100dvh;display:grid;place-items:center;text-align:center;font:17px/1.5 system-ui,sans-serif}
+  main{padding:22px;max-width:28em}
+  img{width:92px;height:92px;border-radius:24px}
+  h1{font-size:clamp(24px,5vw,32px);margin:6px 0 0;letter-spacing:-.7px}
+  p{color:#395977;margin:8px 0 22px}
+  a{display:inline-block;padding:14px 24px;border-radius:15px;color:white;background:#0769bd;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+  <img src="assets/home/shark-fin.svg" width="92" height="92" alt="">
+  <h1>Shark Academy</h1>
+  <p id="note" role="status">Checking for the latest version…</p>
+  <a href="./index.html" id="openLessons">Open lessons now</a>
+</main>
+<script>
+// Keep this address independent of the installed app's navigation cache.
+// Updating the app code does not require opening the journal or clearing data.
+(()=>{
+  const link=document.getElementById('openLessons');
+  let leaving=false;
+  const go=()=>{if(!leaving){leaving=true;location.replace(link.href);}};
+  link.onclick=event=>{event.preventDefault();go();};
+  const sw=navigator.serviceWorker;
+  if(!sw){go();return;}
+  const timeout=setTimeout(go,6500);
+  function activated(){
+    clearTimeout(timeout);
+    document.getElementById('note').textContent='Opening your lessons…';
+    go();
+  }
+  function follow(worker){
+    const check=()=>{
+      if(worker.state==='activated'||worker.state==='redundant')activated();
+    };
+    worker.addEventListener('statechange',check);
+    check();
+  }
+  sw.register('./sw.js',{updateViaCache:'none'}).then(async reg=>{
+    if(!reg.installing&&!reg.waiting)await reg.update();
+    const worker=reg.installing||reg.waiting;
+    if(worker)follow(worker);
+    else activated();
+  }).catch(activated);
+})();
+</script>
+</body>
+</html>

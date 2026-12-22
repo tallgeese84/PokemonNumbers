@@ -1,3 +1,10 @@
+## v127 · Open lessons on a slow connection
+
+- If the installed app is stuck on its icon, open [Start Shark Academy](./start.html) in the browser used to install it. This page checks for the latest app code and opens the lessons. It leaves the journal, rewards and settings in place.
+- When a saved home page exists, an update check gets half a second before the app opens its saved copy. Today’s local time and lessons are available while the family history syncs in the background.
+- The offline installer saves the page, code and styles first. Pictures and recordings download in small batches after activation. The app retries any missing files on the next online visit.
+- The launch screen offers a retry if loading stalls. A stalled database transaction can time out without reporting a successful save.
+
 ## v126 · Restore a completed day
 
 - A connected tablet with an empty daily timer checks recent practice and Chinese progress before offering a new lesson. The read can succeed even if uploads fail. Local practice is still available offline.
