@@ -59,7 +59,7 @@ details{padding:14px 0;border-top:1px solid var(--line)}summary{padding:8px 0;fo
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(95px,1fr));gap:12px}.tiles button{display:grid;justify-items:center;padding:10px 6px}.tiles strong{font-size:34px}.tiles progress{height:6px}.tiles .met{background:var(--wash)}.tiles small{overflow-wrap:anywhere}
 select{min-width:0;max-width:100%}.selectors select:last-child{flex:1}
 #lookup:not(:empty){position:sticky;top:0;background:var(--wash);padding:12px;font-size:21px;border-radius:10px}
-.list button{display:grid;width:100%;text-align:left;grid-template-columns:1fr auto;row-gap:6px;padding:15px}.list button span{grid-area:1/2/3;font-size:24px}.list button+button{margin-top:8px}
+.list button{display:grid;width:100%;text-align:left;grid-template-columns:1fr auto;row-gap:6px;padding:15px}.list button>span{grid-area:1/2/3;font-size:24px}.list button+button{margin-top:8px}
 @media(max-width:750px) and (orientation:portrait),(max-width:600px){
  main{padding:12px 12px 20px}
  .heading{margin-bottom:10px}.heading button{font-size:14px;padding:6px 10px}
@@ -98,3 +98,33 @@ select{min-width:0;max-width:100%}.selectors select:last-child{flex:1}
  .example{min-width:0}.example p{overflow-wrap:anywhere}
  .mystery{font-size:19px}
 }
+
+/* Each reading stays attached to its character at any line width. */
+.han{overflow-wrap:anywhere;letter-spacing:normal;line-height:2.18}
+.han ruby{ruby-position:over;ruby-align:center;padding-inline:.055em}
+.han rt{font:600 max(13px,.57em)/1.15 system-ui,sans-serif;color:var(--accent);letter-spacing:0;text-align:center;user-select:none}
+.no-pinyin .han rt,.no-pinyin .source:has(#model) .py{display:none}
+.no-pinyin .han{line-height:1.65}
+.no-pinyin .han ruby{padding:0}
+.heading:has(#pyToggle){flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.heading:has(#pyToggle)>div:first-child,.heading:has(#pyToggle)>h1{margin-right:auto}
+#pyToggle{font-size:14px;min-height:42px;padding:7px 12px;color:var(--accent)}
+#pyToggle[aria-pressed=true]{background:var(--wash)}
+.source .tones{grid-column:1/-1;padding:0}
+.tones summary{font-size:15px}
+.tone-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tone-grid button{padding:7px 1px;display:grid;justify-items:center;gap:3px;min-width:0}
+.tone-grid b{font-size:16px;color:var(--accent)}
+.tone-grid span{font-size:24px}
+.tone-grid small{font-size:12px}
+.tones p{font-size:14px;margin-top:7px}
+.han rt:empty{display:none}
+.source .example>div:last-child{min-width:0}
+.source .example h2 .han{line-height:1.86}
+.choices:has(ruby) button{min-width:min(125px,100%);padding-block:12px}
+.choices.long:has(ruby) button{min-width:100%}
+#pieces:has(ruby) button{flex:auto;min-width:0}
+#sentence button:has(ruby){max-width:100%}
+@media(max-width:600px){.heading:has(#pyToggle)>div:first-child{flex-basis:100%}.heading:has(#pyToggle){justify-content:flex-start}
+ .source .sample:has(ruby){display:block;grid-column:1/-1;font-size:17px}
+ .heading:has(#pyToggle) button{flex:auto;min-height:38px}}

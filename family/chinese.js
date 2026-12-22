@@ -122,7 +122,7 @@ function load(file){
 }
 async function start(){
  window.HuawenBooks=[];
- await Promise.all(['writer',...cfg.books,...(junior?[]:['read'])].map(load));
+ await Promise.all(['writer','pinyin',...cfg.books,...(junior?[]:['read'])].map(load));
  books=cfg.books.map(n=>window.HuawenBooks.find(b=>b.name===n));
  units=books.flatMap(b=>b.units.map(u=>({...u,book:b.name})));
  ink=Object.assign({},...books.map(b=>b.ink));lex=Object.assign({},...books.slice().reverse().map(b=>b.lex));
@@ -144,6 +144,8 @@ function mount(){
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  for(const event of ['pointerdown','keydown','input','wheel'])root.addEventListener(event,()=>{if(!pause){tick();waiting=false;activeAt=performance.now();}},true);
  root.addEventListener('click',event=>{
+   const tone=event.target.closest('[data-tone]');
+   if(tone){speak(tone.dataset.tone);return;}
    let b=event.target.closest('[data-do]'); if(!b||b.disabled||!loaded)return;
    const k=b.dataset.do;
    if(k==='today')resume();
@@ -191,7 +193,7 @@ const on=(sel,fn)=>{const el=$(sel);if(el)el.onclick=fn;};
 const ct=(s,v)=>{const el=$(s);if(el)el.textContent=v;};
 const btn=(txt,act,cls='')=>'<button type="button" class="'+cls+'" data-do="'+act+'">'+txt+'</button>';
 function page(v,html,tab='today'){
- tick();cancel();waiting=answered=false;view=v;const main=$('main');main.innerHTML=html;main.scrollTop=0;
+ tick();cancel();waiting=answered=false;view=v;const main=$('main');main.innerHTML=html;main.scrollTop=0;pyMode();
  $('nav').innerHTML=pause?'':[['today','今日','Today'],['shelf','写字','Characters'],...(junior?[]:[['read','阅读','Stories']]),['log','进步','Progress']].map(([k,z,e])=>btn('<b lang="zh-Hans">'+z+'</b>'+e,k,k===tab?'on':'')).join('');
  $('#saving').hidden=!storageFail;
  tick();repaint();return token;
@@ -226,7 +228,7 @@ function speak(s,lang='zh-CN',prompt=false){
  current.guard=setTimeout(current.end,junior?12000:60000);
  try{speechSynthesis.speak(a);}catch{current.end();audioNote();}
 }
-function audioNote(){const el=$('#audio');if(el){el.hidden=false;el.textContent='No Mandarin voice. Use pinyin or add a device voice.';}}
+function audioNote(){const el=$('#audio')||$('.toneStatus');if(el){el.hidden=false;el.textContent='No Mandarin voice. Use pinyin or add a device voice.';}}
 const sound='<button id="listen" aria-label="Listen in Mandarin"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg> Listen</button>';
 const note='<small id="audio" hidden></small>';
 const row=()=>units.find(u=>u.id===S.unit)||units[0];
@@ -292,6 +294,53 @@ function reward(){
    d.stars++;return ' · +1 '+cfg.prize;
  }catch{return '';}
 }
+// Guided reading only. Never annotate a tone/recognition question, a hidden
+// handwriting target, a placement item, or an unseen oral passage.
+function annotated(text){
+ const chars=Array.from(text), dict=window.HuawenPinyin||{}, syllables=[];
+ for(let i=0;i<chars.length;){
+   let n=Math.min(4,chars.length-i),py;
+   while(n>0&&!(py=dict[chars.slice(i,i+n).join('')]))n--;
+   if(!n){syllables.push('');i++;continue;}
+   syllables.push(...py.split(' '));i+=n;
+ }
+ // Show spoken sandhi for 一 and 不, retaining the citation tone on the card.
+ for(let i=0;i<chars.length-1;i++){
+   const after=syllables[i+1],fourth=/[àèìòùǜ]/.test(after);
+   if(chars[i]==='不'&&fourth)syllables[i]='bú';
+   if(chars[i]==='一'&&syllables[i]==='yī'&&after&&chars[i-1]!=='第'&&
+     !'二三四五六七八九十百千万加是'.includes(chars[i+1])&&chars[i-1]!=='加'){
+     syllables[i]=chars[i-1]===chars[i+1]?'yi':fourth?'yí':'yì';
+   }
+ }
+ return '<span class="han" lang="zh-Hans">'+chars.map((c,i)=>syllables[i]&&c!=='□'?'<ruby>'+safe(c)+'<rt lang="zh-Latn">'+safe(syllables[i])+'</rt></ruby>':safe(c)).join('')+'</span>';
+}
+const showPy=()=>S.showPinyin!==false;
+function pyMode(){
+ const main=$('main'),show=showPy();
+ main.classList.toggle('no-pinyin',!show);
+ const old=main.querySelector('#pyToggle');
+ if(old)old.remove();
+ if(!main.querySelector('ruby'))return;
+ const toggle=document.createElement('button');
+ toggle.type='button';toggle.id='pyToggle';toggle.setAttribute('aria-pressed',String(show));
+ toggle.textContent=show?'Hide Pinyin':'Show Pinyin';
+ toggle.onclick=()=>{
+   S.showPinyin=!showPy();persist();
+   main.classList.toggle('no-pinyin',!showPy());
+   toggle.setAttribute('aria-pressed',String(showPy()));
+   toggle.textContent=showPy()?'Hide Pinyin':'Show Pinyin';
+   sizeWriters();
+ };
+ const bar=main.querySelector('.heading');
+ if(bar)bar.append(toggle);else main.prepend(toggle);
+}
+function tones(){
+ return '<details class="tones"><summary>四声 · Hear the four tones</summary>'+
+ '<div class="tone-grid">'+[['妈','mā','→','High'],['麻','má','↗','Rising'],['马','mǎ','↘↗','Dip'],['骂','mà','↘','Falling']].map(([c,p,a,l])=>
+ '<button type="button" data-tone="'+c+'"><b>'+p+' '+a+'</b><span lang="zh-Hans">'+c+'</span><small>'+l+'</small></button>').join('')+
+ '</div><p>Tap, listen and repeat.</p><small role="status" class="toneStatus"></small></details>';
+}
 function heading(u,title){
  return '<div class="heading"><div><small>'+unitName(u)+' · '+safe(u.title)+'</small><h1>'+title+'</h1></div>'+btn('Choose set','shelf','light')+'</div>';
 }
@@ -302,10 +351,10 @@ function write(u,c,dictation=false){
  const phrase=a[1],clue=phrase.replaceAll(c,'□'),say=(initial=false)=>speak((['为','弹','觉','倒','脏','仔','尽','漂','假','差','似','晃','量','得','数','系','着','的','了','重','谁','便','称','长'].includes(c)?'':c+'。')+phrase,'zh-CN',initial===true);
  const model=hidden?'<div class="mystery">'+safe(clue)+'</div>':'<div id="model" aria-label="Stroke demonstration"></div>';
  const title=dictation?'Fill in the missing character':junior?(hidden?'Write it!':'Follow the strokes'):'Write the character';
- const stamp=page('work',heading(u,title)+'<div class="workspace"><section class="card source"><div class="example">'+model+'<div><div class="py">'+safe(a[0])+'</div><h2 lang="zh-Hans">'+safe(hidden?clue:phrase)+'</h2><p>'+safe(a[2])+'</p></div></div>'+
+ const stamp=page('work',heading(u,title)+'<div class="workspace"><section class="card source"><div class="example">'+model+'<div><div class="py">'+safe(a[0])+'</div><h2 lang="zh-Hans">'+(hidden?safe(clue):annotated(phrase))+'</h2><p>'+safe(a[2])+'</p></div></div>'+
    '<div class="actions">'+sound+'<button id="demo">'+(hidden?'Show me':'Watch')+'</button></div>'+note+
-   (!hidden&&a[4]?'<p class="sample">'+safe(a[4])+'</p>':'')+
-   '<div class="lifetime"><div class="spread"><b>'+stage+'</b><strong id="count">'+n+' / 50</strong></div><progress max="50" value="'+n+'"></progress><small>'+(!soft?'Trace to 15':!hidden?'Lighter guide to 35':'Write from memory to 50')+' · '+ink[c].strokes.length+' stroke'+(ink[c].strokes.length===1?'':'s')+'</small></div></section>'+
+   (!hidden&&a[4]?'<p class="sample">'+annotated(a[4])+'</p>':'')+
+   (!hidden?tones():'')+'<div class="lifetime"><div class="spread"><b>'+stage+'</b><strong id="count">'+n+' / 50</strong></div><progress max="50" value="'+n+'"></progress><small>'+(!soft?'Trace to 15':!hidden?'Lighter guide to 35':'Write from memory to 50')+' · '+ink[c].strokes.length+' stroke'+(ink[c].strokes.length===1?'':'s')+'</small></div></section>'+
    '<section class="card padcard"><div class="spread"><b>'+(dictation?'No guide':junior?'Your turn':'This round')+'</b>'+(dictation?'':dots(S.batch,cfg.batch))+'<button id="redo" aria-label="Start this character again">↺ Retry</button></div><div id="pad" lang="zh-Hans"></div><div id="hint" role="status">'+(hidden?'Write without a guide.':'Start on the highlighted stroke.')+'</div></section></div>');
  let helped=false,misses=0,finished=false,playing=false;
  const loadedData=(ch,done)=>done(ink[ch]);
@@ -403,8 +452,8 @@ function choice(html,q,mode,subject,next,tab){
    if(!tried)record(mode,subject,ok,{selected:a[i],answer:q.answer});
    if(!ok){tried=true;b.disabled=true;b.classList.add('miss');ct('#reply',junior?'Listen and try again.':'Try again. Look for a clue in the words.');if(q.audio)speak(q.audio);return;}
    locked=true;tick();answered=true;b.classList.add('right');
-   $('#reply').innerHTML='<p>'+safe((tried?'Now you have it. ':'✓ ')+q.explain)+'</p><button class="primary" id="go">Next →</button>';
-   if(q.audio)speak(q.audio);$('#go').focus({preventScroll:true});$('#go').scrollIntoView({block:'nearest'});on('#go',next);
+   $('#reply').innerHTML='<p>'+(tried?'Now you have it. ':'✓ ')+annotated(q.explain)+'</p><button class="primary" id="go">Next →</button>';
+   if(!$('#pyToggle'))pyMode();if(q.audio)speak(q.audio);$('#go').focus({preventScroll:true});$('#go').scrollIntoView({block:'nearest'});on('#go',next);
  });
 }
 function storyFor(u){
@@ -469,7 +518,7 @@ function shelf(chosen){
  const rows=units.filter(t=>t.book===u.book),complete=x=>[...x.w].filter(c=>reps(c)>=50).length;
  const list=(chars,canWrite)=>'<div class="tiles">'+[...chars].map(c=>'<button data-char="'+c+'" data-write="'+Number(canWrite)+'" class="'+(canWrite&&reps(c)>=50?'met':'')+'"><strong>'+c+'</strong><small>'+safe(info(u,c)[0])+'</small>'+(canWrite?'<progress value="'+reps(c)+'" max="50"></progress><small>'+reps(c)+'/50</small>':'')+'</button>').join('')+'</div>';
  page('shelf','<div class="heading"><h1>写字 · Choose a set</h1>'+btn('Resume','today','primary')+'</div><section class="card">'+
-  '<div class="selectors"><select id="book" aria-label="Chinese course">'+cfg.books.map(k=>'<option '+(k===u.book?'selected':'')+' value="'+k+'">'+labels[k]+'</option>').join('')+'</select><select id="set" aria-label="Unit">'+rows.map(t=>'<option value="'+t.id+'" '+(u.id===t.id?'selected':'')+'>'+unitName(t)+' · '+t.title+' ('+complete(t)+'/'+t.w.length+')</option>').join('')+'</select></div>'+
+  tones()+'<div class="selectors"><select id="book" aria-label="Chinese course">'+cfg.books.map(k=>'<option '+(k===u.book?'selected':'')+' value="'+k+'">'+labels[k]+'</option>').join('')+'</select><select id="set" aria-label="Unit">'+rows.map(t=>'<option value="'+t.id+'" '+(u.id===t.id?'selected':'')+'>'+unitName(t)+' · '+t.title+' ('+complete(t)+'/'+t.w.length+')</option>').join('')+'</select></div>'+
   '<div class="spread"><h2>识写字 · Write</h2><button id="here" class="primary">Start set →</button></div>'+list(u.w,true)+
   (u.book==='p3'?'<h2>识读字 · Read</h2><p>Tap for sound and meaning. Reading does not count as handwriting.</p><div id="lookup" role="status"></div>'+note+list(u.r,false):'')+'</section>','shelf');
  $('#book').onchange=e=>shelf(units.find(t=>t.book===e.target.value).id);
