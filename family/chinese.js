@@ -23,8 +23,9 @@ let saveId=0;
 const ready=storage?storage.loadChinese(S).then(saved=>{
  if(saved&&storage.newer(saved,S)){S=Object.assign(fresh(),saved);repaint();}
 }):Promise.resolve();
-const blank=()=>({ms:0,writes:0,independent:0,attempts:0,first:0,stars:0});
+const blank=()=>({...(junior?{bookPrompts:0}:{}),ms:0,writes:0,independent:0,attempts:0,first:0,stars:0});
 const today=()=>S.days[day()]||blank();
+const bookPrompts=()=>today().bookPrompts||0;
 const tally=()=>S.days[day()]??=blank();
 const stat=c=>S.chars[c]??={n:0,recall:0,miss:0};
 const reps=c=>S.chars[c]?.n||0;
@@ -120,11 +121,12 @@ function accept(remote){
  persist();repaint();
 }
 function completed(){return today().ms>=target;}
-window.FamilyChinese={ready,open:()=>open(),openBook:()=>open(junior),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
+window.FamilyChinese={ready,open:()=>open(),openBook:()=>open(junior),
+ ...(junior?{bookPrompts,openRound:(round,onDone)=>open(false,{...round,onDone})}:{}),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
 // Spoken questions and corrections use the same clock as writing. Once
 // answered, only the actual response audio may earn more time.
 let speech=null,waiting=false,answered=false,voicing=false;
-let workbook,bookOnly=false,preview=null;
+let workbook,bookOnly=false,preview=null,dailyRound=null;
 let dialog,root,view='',books,units,lex,ink,stories,W,modelWriter,token=0,later=0,activeAt=0,last=0,wasDay='',pause=false,extra=false,oldFocus;
 const labels={early:'First words',base:'P1–2 review',bridge:'More practice',p3:'Primary 3',p5:'Primary 5',p6:'Primary 6'};
 function load(file){
@@ -163,6 +165,7 @@ function mount(){
    if(tone){speak(tone.dataset.tone);return;}
    let b=event.target.closest('[data-do]'); if(!b||b.disabled||!loaded)return;
    const k=b.dataset.do;
+   if(k==='shelf'||k==='hanzi'||k==='log')dailyRound=null;
    if(k==='today'){if(!pause){preview=null;bookOnly=false;}resume();}
    if(k==='shelf'){preview=null;bookOnly=false;shelf();}
    if(junior&&k==='hanzi')bookShelf();
@@ -186,17 +189,17 @@ function tick(){
  el.setAttribute('aria-label',(pause?'Resume':'Pause')+' Chinese · '+(left?timer(left)+' left':'target reached'));
 }
 function close(){
- tick();persist();flush();cancel();dialog.close();document.body.style.overflow=oldFocus;pause=false;repaint();
+ dailyRound=null;tick();persist();flush();cancel();dialog.close();document.body.style.overflow=oldFocus;pause=false;repaint();
  document.dispatchEvent(new Event('huawen:return'));
 }
-async function open(showBook=false){
+async function open(showBook=false,round=null){
  if(dialog?.open)return;
  if(!dialog)mount();
  oldFocus=document.body.style.overflow;document.body.style.overflow='hidden';
- dialog.showModal();pause=false;wasDay=day();last=activeAt=performance.now();extra=completed();
+ dialog.showModal();pause=false;wasDay=day();view='loading';last=activeAt=performance.now();
  root.querySelector('main').innerHTML='<section class="card">Opening Chinese…</section>';
  try{await ready;if(!loaded){loading??=start();await loading;}if(!dialog.open)return;
-   tick();preview=null;bookOnly=showBook;
+   tick();preview=null;bookOnly=showBook;dailyRound=round;extra=!round&&completed();
    if(showBook)bookShelf();else resume();
  }catch(e){console.error(e);loading=null;root.querySelector('main').innerHTML='<section class="card">The Chinese lessons could not open. Reconnect and try again. Your saved work is still here.</section>';}
 }
@@ -267,6 +270,15 @@ function assign(){
 }
 function resume(){
  pause=false;last=activeAt=performance.now();
+ if(dailyRound){
+   if(day()!==dailyRound.day){close();return;}
+   if(completed()||bookPrompts()>=dailyRound.end){
+     const next=dailyRound.onDone;
+     close();next();return;
+   }
+   const pick=workbook.daily(S.hanzi,day(),bookPrompts());
+   bookTask(pick.set,pick.task);return;
+ }
  if(!extra&&completed()){finish();return;}
  if(junior){
    // Keep older saved rounds intact. New learners alternate one character
@@ -576,9 +588,14 @@ function bookShelf(){
  });
 }
 function bookMark(u,task,ok){
+ const d=tally();
+ d.bookPrompts=(d.bookPrompts||0)+1;
  const review=preview?.replay;
  if(!review&&S.hanzi[task.id]!==1)S.hanzi[task.id]=ok?1:-1;
- if(!bookOnly)S.bookLeft=Math.max(0,S.bookLeft-1);
+ if(dailyRound){
+   // Preserve the current basic-character lesson. Resume it after this block.
+   S.bookLeft=0;
+ }else if(!bookOnly)S.bookLeft=Math.max(0,S.bookLeft-1);
  if(preview){
    preview.task=preview.single?null:review?u.tasks[u.tasks.indexOf(task)+1]:
      u.tasks.find(t=>!S.hanzi[t.id])||u.tasks.find(t=>S.hanzi[t.id]!==1);
@@ -586,12 +603,15 @@ function bookMark(u,task,ok){
  S.at=Date.now();persist(true);flush();
 }
 function bookContinue(){
+ if(dailyRound){resume();return;}
  if(!extra&&completed()){finish();return;}
  if(preview&&!preview.task){bookShelf();return;}
  resume();
 }
 function bookHeading(u,task,label){
- return '<div class="heading bHead"><div><small>'+unitName(u)+' · '+safe(u.title)+' · '+(u.tasks.indexOf(task)+1)+'/'+u.tasks.length+'</small>'+
+ const labelText=dailyRound?'Workbook · Round '+dailyRound.number+' · '+(dailyRound.size-dailyRound.end+bookPrompts()+1)+' of '+dailyRound.size:
+    unitName(u)+' · '+safe(u.title)+' · '+(u.tasks.indexOf(task)+1)+'/'+u.tasks.length;
+ return '<div class="heading bHead"><div><small>'+labelText+'</small>'+
  '<h1>'+label+'</h1></div>'+btn('Sets','hanzi','light')+'</div>';
 }
 // The glyph, partial stroke sequences and the finger-writing pad use the same paths.
@@ -715,7 +735,7 @@ function log(){
  page('log','<div class="heading"><h1>进步 · My progress</h1>'+btn('Resume','today','primary')+'</div><section class="card"><h2>'+name+' · '+cfg.title+'</h2>'+
  '<p>Today · '+Math.floor(d.ms/60000)+' of '+cfg.minutes+' minutes · '+d.writes+' written · '+d.independent+' from memory</p>'+
  '<p>'+all.filter(x=>x.n>=50).length+' of '+pool.size+' characters at 50. Earn one '+cfg.prize+' every five writes or when a character reaches 50, up to ten a day.</p>'+
- (junior?'<p>Chinese workbook · '+workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length+' / 13 sets cleared. '+btn('Open workbook','hanzi')+'</p>':'')+
+ (junior?'<p>Chinese workbook · '+bookPrompts()+' exercises today · '+workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length+' / 13 sets cleared. '+btn('Open workbook','hanzi')+'</p>':'')+
  '<h2>Writing stages</h2><p>1–15 · Trace &nbsp; 16–35 · Faint guide &nbsp; 36–50 · Memory</p><p>Every complete character counts. A memory success needs a first try with no help.</p>'+
  '<div class="tiles">'+Object.keys(S.chars).filter(c=>ink[c]&&reps(c)).sort((a,b)=>S.chars[b].last-S.chars[a].last).map(c=>'<button data-again="'+c+'"><strong>'+c+'</strong><small>'+reps(c)+'/50</small><small>'+stat(c).recall+' recalled</small></button>').join('')+'</div>'+
  '<h2>Recent practice</h2>'+last.map(x=>'<p class="spread"><b>'+safe(skillName[x.skill])+' · '+safe(x.topic)+'</b><span>'+(x.independent?'From memory':!x.first?'With help':x.guide?'Traced':'First try')+'</span></p>').join('')+
@@ -742,7 +762,7 @@ function log(){
 document.addEventListener('click',event=>{if(event.target.closest?.('[data-hw-open]'))open();});
 window.addEventListener('storage',event=>{if(event.key===KEY&&event.newValue){
  const incoming=read(KEY,null);if(!incoming||(storage&&storage.newer(S,incoming)))return;
- if(dialog?.open){tick();pause=true;cancel();preview=null;bookOnly=false;S=Object.assign(fresh(),incoming);pauseView();}else S=Object.assign(fresh(),incoming);repaint();
+ if(dialog?.open){tick();pause=true;cancel();dailyRound=null;preview=null;bookOnly=false;S=Object.assign(fresh(),incoming);pauseView();}else S=Object.assign(fresh(),incoming);repaint();
 }});
 document.addEventListener('visibilitychange',()=>{if(!dialog?.open)return;if(document.hidden){tick();speech?.end();persist();flush();}last=activeAt=performance.now();});
 window.addEventListener('pagehide',()=>{if(dialog?.open){tick();persist();flush();}});

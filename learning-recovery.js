@@ -43,7 +43,7 @@
   }
   // Each record is a cumulative daily snapshot. Reopening or syncing another
   // device must never pay a second time for the same minutes.
-  const counters=['ms','writes','independent','attempts','first','stars'];
+  const counters=['ms','writes','independent','attempts','first','stars','bookPrompts'];
   function chineseDays(sessions){
     const days={};
     for(const s of Object.values(sessions||{})){

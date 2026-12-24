@@ -131,5 +131,20 @@ function next(done){
  const task=pending.find(t=>done[t.id]!==-1)||pending[0];
  return {set,task};
 }
-window.JonahHanzi={sets,lex,reading,next,cleared};
+// Once the book is clear, rotate familiar material by the device's local date.
+// Date.UTC converts the calendar components to an ordinal, independent of DST.
+function daily(done,day,count){
+ const pending=next(done);
+ if(pending)return pending;
+ const [y,m,d]=day.split('-').map(Number);
+ const ordinal=Math.floor(Date.UTC(y,m-1,d)/86400000);
+ const round=Math.floor(count/3);
+ const set=sets[(ordinal+round)%sets.length];
+ const cycle=Math.floor(ordinal/sets.length);
+ const character=set.w[cycle%set.w.length];
+ const task=count%3===2?set.review[cycle%set.review.length]:
+   set.tasks.find(t=>t.c===character&&t.kind===(count%3?'tone':'write'));
+ return {set,task};
+}
+window.JonahHanzi={sets,lex,reading,next,cleared,daily};
 })();

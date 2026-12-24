@@ -279,9 +279,13 @@
     if(skills[id]&&typeof when==='string'&&when<=day&&(!cleared[id]||cleared[id]>when))cleared[id]=when;
    }
   }
+  const guidedSubjects=new Set();
   const history=C.allQuestions(sessions);
   for(const q of history){
-   if(q.soloVersion===1&&q.section==='goals'&&q.completedAt&&!q.teach&&(q.responses?.at(-1)?.day||stamp(q.completedAt,q.day))===day)soloCount++;
+   if(q.soloVersion===1&&q.section==='goals'&&q.completedAt&&!q.teach&&(q.responses?.at(-1)?.day||stamp(q.completedAt,q.day))===day){
+    soloCount++;
+    if(q.dailyRound&&skills[q.skill])guidedSubjects.add(skills[q.skill].subject);
+   }
    const ref=evidence(q);
    if(!ref)continue;
    const [id,key]=ref,card=skills[id]?.cards&&pick(skills[id],key);
@@ -373,7 +377,7 @@
    });
    paths[subject]={list,current:current||list.at(-1),complete:!current};
   }
-  return {day,paths,skills:result,cleared,time,soloCount,laneTime,bookTime,rounds};
+  return {day,paths,skills:result,cleared,time,soloCount,guidedSubjects,laneTime,bookTime,rounds};
  }
  function recommend(state,subject,bucket){
   const path=state.paths[subject];
@@ -425,6 +429,15 @@
   const id=Object.keys(load).sort((a,b)=>load[a]-load[b])[0];
   const skill=maths?dailyMaths(state):dailyEnglish(state,id);
   return {...progress,kind:'skill',skill};
+ }
+ // Offer a short workbook turn at a guided round boundary, then again
+ // after ten and twenty active maths/English minutes. This never adds time.
+ function workbookRound(state,completed){
+  const p=dailyProgress(state.time);
+  if(!p.remaining||!state.guidedSubjects.has('maths')||!state.guidedSubjects.has('english'))return null;
+  const size=3,number=1+Math.floor(completed/size);
+  if(number>3||p.ms<(number-1)*600000)return null;
+  return {day:state.day,number,size,end:number*size};
  }
  function round(s,rand=Math.random){
   const practice=s.clear||s.waiting;
@@ -480,5 +493,5 @@
   }
   return lines.join('\n');
  }
- return {subjects,plan,tracks,skills,status,mathsFocus,recommend,bucket,activeToday,practiceTime,dailyProgress,todayPlan,round,meta,report};
+ return {subjects,plan,tracks,skills,status,mathsFocus,recommend,bucket,activeToday,practiceTime,dailyProgress,todayPlan,workbookRound,round,meta,report};
 });

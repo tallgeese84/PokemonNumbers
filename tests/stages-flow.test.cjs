@@ -348,5 +348,58 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.match(root2.querySelector('.bHead small').textContent,/3\/13/);
  assert.equal(w.FamilyChinese.report().characters['分'].n,1);
  click(root2.querySelector('#leave'));
+ // Start a new local day. Only use Start today, the answer buttons and Next.
+ await reload();
+ const prepVoices=()=>{
+  w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+  w.speechSynthesis={getVoices:()=>[],cancel(){},speak(u){u.onstart?.();u.onend?.();}};
+  w.Audio=class{play(){this.onplaying?.();this.onended?.();return Promise.resolve();}pause(){}};
+  w.HTMLDialogElement.prototype.showModal??=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close??=function(){this.open=false;};
+  w.HTMLElement.prototype.scrollIntoView=()=>{};w.performance.now=()=>now;
+ };
+ prepVoices();
+ assert.equal(w.FamilyChinese.bookPrompts(),0);
+ // A returning learner is at the first word review.
+ w.FamilyChinese.accept({kid:'jonah',v:1,hanzi:Object.fromEntries(Array.from({length:9},(_,i)=>['B1_'+i,1]))});
+ const seenToday=new Set();
+ click($('todayBtn'));await until(()=>read()?.dailyRound,'fresh guided session');
+ for(let i=0;i<10&&!w.FamilyChinese.active;i++){
+   assert(read()?.dailyRound);
+   seenToday.add(G.skills[read().skill].subject);
+   advance(3000);solve();
+   const label=$('sgNext').textContent;tap('#sgNext');
+   if(w.FamilyChinese.active)assert.match(label,/Chinese workbook/);
+ }
+ assert.deepEqual([...seenToday],['maths','english']);
+ const lesson=sel=>$('hwClass')?.firstElementChild.shadowRoot.querySelector(sel);
+ const chooseWord=c=>{
+   const buttons=$('hwClass').firstElementChild.shadowRoot.querySelectorAll('[data-book-choice]');
+   click([...buttons].find(b=>b.textContent===c));
+ };
+ await until(()=>lesson('.b-word'),'daily workbook without the shelf');
+ assert.match(lesson('.bHead small').textContent,/Round 1 · 1 of 3/);
+ assert(!read(),'the previous subject has released the timer');
+ const beforeCn=remaining();
+ now+=1500;chooseWord('公');assert.equal(w.FamilyChinese.bookPrompts(),0);
+ now+=500;chooseWord('分');assert.equal(w.FamilyChinese.bookPrompts(),1);
+ assert.equal(w.FamilyChinese.remaining(),598000);
+ click(lesson('#leave'));advance(0);
+ assert.notEqual(remaining(),beforeCn);
+ const leftAfterCn=remaining();
+ await reload(100);prepVoices();
+ assert.equal(remaining(),leftAfterCn);
+ assert.equal(w.FamilyChinese.bookPrompts(),1);
+ assert.match($('todayNext').textContent,/Chinese workbook/);
+ click($('todayBtn'));
+ await until(()=>lesson('.b-word'),'resume Chinese round');
+ assert.match(lesson('.bHead small').textContent,/2 of 3/);
+ chooseWord('开');click(lesson('#go'));
+ assert.match(lesson('.bHead small').textContent,/3 of 3/);
+ chooseWord('开');click(lesson('#go'));
+ await until(()=>read()?.dailyRound,'back to the next guided lesson');
+ assert(!w.FamilyChinese.active);assert.equal(w.FamilyChinese.bookPrompts(),3);
+ assert.equal(w.FamilyChinese.report().hanzi.B1_9,-1,'the corrected gap still needs independent review');
+ assert.equal(remaining(),leftAfterCn,'no extra time for returning to the planner');
  assert.deepEqual(errors,[]);
 });

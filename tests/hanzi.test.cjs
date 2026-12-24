@@ -55,3 +55,28 @@ test('after a miss, the set returns to the question before it clears',()=>{
  }
  assert.equal(next(done),null);
 });
+
+test('daily practice follows unfinished material, then reviews without reopening cleared sets',()=>{
+ const day='2026-12-25',done={},book=w.JonahHanzi;
+ const [first,tone]=sets[0].tasks;
+ assert.equal(book.daily(done,day,0).task,first);done[first.id]=1;
+ assert.equal(book.daily(done,day,1).task,tone);
+ for(const set of sets)for(const t of set.tasks)done[t.id]=1;
+ const rounds=Array.from({length:9},(_,i)=>book.daily(done,day,i));
+ assert.equal(new Set(rounds.map(r=>r.set.id)).size,3);
+ assert.equal(rounds[0].task.kind,'write');
+ assert.equal(rounds[1].task.kind,'tone');
+ assert(rounds[2].set.review.includes(rounds[2].task));
+ assert.notEqual(book.daily(done,'2026-12-26',0).set,rounds[0].set);
+ assert.equal(next(done),null);
+});
+test('daily workbook rounds follow both subjects, respect earlier practice and stop at the finish',()=>{
+ const G=require('../stages-core.js'),state=G.status(),round=n=>G.workbookRound(state,n);
+ assert.equal(round(0),null);
+ state.guidedSubjects.add('maths');assert.equal(round(0),null);
+ state.guidedSubjects.add('english');
+ assert.equal(round(2).end,3);assert.equal(round(3),null);
+ state.time.maths=600000;assert.equal(round(3).number,2);assert.equal(round(6),null);
+ state.time.maths=1200000;assert.equal(round(8).end,9);assert.equal(round(9),null);
+ state.time.reading=600000;assert.equal(round(0),null);
+});

@@ -1,3 +1,9 @@
+## v131 · Chinese workbook rounds in Start today
+
+Start today and Continue bring in a three-exercise Chinese round after practising both maths and English, then at round boundaries after 10 and 20 combined minutes of maths and English. The app returns to the next daily exercise without a trip to Practise. The workbook uses the existing 10 minutes of Chinese, and any Chinese time left after maths and English still goes to regular Chinese lessons.
+
+Today's finished workbook exercises count even when started separately. Choosing a wrong answer does not advance the counter until corrected; the item remains due for independent review. Daily counts follow the device date, while the 13 sets and handwriting totals carry forward. Once all sets are clear, the daily rounds rotate through familiar characters, tones and activities.
+
 ## v130 · Chinese workbook
 
 **Chinese → Workbook** or **Practise → My workbooks → Chinese workbook** opens 13 sets covering 32 characters. Tap Continue for the next unfinished prompt, pick a set, or replay one already cleared. Each character has a pair of guided writes, a tone check, three listenable words and a short sentence. Picture choices, word and sentence gaps, stroke puzzles, character parts and paths review each group. A corrected choice returns for a fresh try before clearance.

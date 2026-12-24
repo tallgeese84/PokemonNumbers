@@ -25,32 +25,43 @@ function createStages(){
  const needsChinese=()=>!adventure.parentDone()&&window.FamilyChinese&&!FamilyChinese.completed();
  function dayPlan(s){
   const p=G.todayPlan(s);
-  return adventure.parentDone(s.day)?{...p,kind:'done',remaining:0}:p;
+  if(adventure.parentDone(s.day))return {...p,kind:'done',remaining:0};
+  if(needsChinese()){
+   const round=G.workbookRound(s,FamilyChinese.bookPrompts());
+   if(round)return {...p,kind:'hanzi',round};
+  }
+  return p;
  }
  function paintToday(s){
   const p=dayPlan(s),cn=p.kind==='done'&&needsChinese(),done=p.kind==='done'&&!cn;
   $('todayTitle').textContent=done?'All done!':p.ms||s.soloCount?'Continue':adventure.checkingHistory?'Today’s practice':'Start today';
-  $('todayNext').textContent=cn?'Chinese · 写字':done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
+  $('todayNext').textContent=p.kind==='hanzi'?'Chinese workbook · Round '+p.round.number:cn?'Chinese · 写字':done?'See my progress':G.subjects[p.skill.subject]+' · '+p.skill.title;
   adventure.paintClock(p);
   today.dataset.day=s.day;today.disabled=false;
  }
  function nextDaily(){
   const p=dayPlan(state());
+  if(p.kind==='hanzi'){
+   if(mode==='stages')$('backBtn').click();
+   return FamilyChinese.openRound(p.round,()=>{
+    if(mode==='home'&&!$('app').inert&&p.day===PokeLearning.dayKey(Date.now()))nextDaily();
+   });
+  }
   if(p.kind==='done'){
-   $('backBtn').click();
+   if(mode==='stages')$('backBtn').click();
    if(needsChinese())FamilyChinese.open();
    return;
   }
+  if(mode==='home'){adventure.cancelMission();mode='stages';show('stages');}
   start(p.skill.id,true);
  }
  today.onclick=async()=>{
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='home'||$('app').inert)return;
   const p=dayPlan(state());
-  if(p.kind==='done'&&needsChinese())return FamilyChinese.open();
+  if(p.kind!=='done'||needsChinese())return nextDaily();
   adventure.cancelMission();mode='stages';show('stages');
-  if(p.kind==='done'){subject='english';map();root.querySelector('.sg-plan')?.scrollIntoView?.({block:'center'});}
-  else start(p.skill.id,true);
+  subject='english';map();root.querySelector('.sg-plan')?.scrollIntoView?.({block:'center'});
  };
  function home(){
   const s=state();save(s);
@@ -92,7 +103,7 @@ function createStages(){
  function daily(s){
   if(adventure.parentDone(s.day))return '<section class="sg-plan"><h3>All done for today!</h3><p>Any more practice today is optional.</p></section>';
   const p=G.dailyProgress(s.time);
-  return '<section class="sg-plan"><h3>Today’s practice</h3><p>'+p.mathsTarget/60000+' minutes of maths, '+p.englishTarget/60000+' of English and 10 of Chinese. Reading together counts. The English times below are a guide.</p>'+
+  return '<section class="sg-plan"><h3>Today’s practice</h3><p>'+p.mathsTarget/60000+' minutes of maths, '+p.englishTarget/60000+' of English and 10 of Chinese. Short Chinese workbook rounds are included. Reading together counts. The English times below are a guide.</p>'+
    '<div>'+planRows(s).map(([id,[name,min]])=>{
     const ms=s.time[id],done=ms>=min*60000;
     return '<button data-area="'+id+'"><b>'+name+'</b>'+bar(ms/(min*60000))+'<small>'+(done?'✓ ':'')+timer(ms)+' / '+min+' min</small></button>';
@@ -178,7 +189,7 @@ function createStages(){
   box.innerHTML='<summary>Learning path · English &amp; maths</summary>'+
    '<h3>Daily maths</h3><p>Short rounds can preview a skill before its stage is open.</p><ul>'+
    G.mathsFocus(s).map(({skill,ms})=>'<li>'+skill.title+' · '+timer(ms)+' today — '+skill.label+'</li>').join('')+'</ul>'+
-   '<h3>Workbooks</h3><ul>'+Object.entries(SharkBooks.books).map(([id,b])=>
+   '<h3>Workbooks</h3><ul><li>Chinese workbook · '+FamilyChinese.bookPrompts()+' exercises today</li>'+Object.entries(SharkBooks.books).map(([id,b])=>
     SharkBooks.tracks(s,id).map(({current,group})=>'<li>'+b.name+' · '+safe(current.title)+' · '+
      timer(s.bookTime[group])+' today — '+safe(current.label)+'</li>').join('')).join('')+'</ul>'+
    '<p>All-time progress. Each skill needs first tries without hints on two different days. Solo tasks check taps, spelling and word order. Tracing is guided practice. Reading aloud, speech and free handwriting are optional observations; solo answers never mark those checks. A missed or helped item can be checked again another day. Time and stars do not open stages.</p>'+
@@ -421,8 +432,8 @@ function createStages(){
  function soloResult(c,s,good,last,message){
   const {guided,skill,q}=run,p=dayPlan(s),done=guided&&!p.remaining;
   const change=guided&&(last||p[subject]>=p[subject+'Target']);
-  const cn=done&&needsChinese();
-  const label=!guided&&skill.book&&last?'Workbook':cn?'Chinese →':done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
+  const cn=done&&needsChinese(),workbookNext=change&&p.kind==='hanzi';
+  const label=!guided&&skill.book&&last?'Workbook':cn?'Chinese →':done?'Home':workbookNext?'Chinese workbook':change?'Next · '+G.subjects[p.skill.subject]:'Next';
   const answer=c.equation?c.face.replace('?',c.answer):c.keypad?c.tiles.join(''):c.tiles&&!c.sentence&&!c.pictures?
    c.tiles.join(''):c.answer;
   const title=cn?'English and maths done!':done?'All done for today!':good?message:'You got it!';
@@ -455,7 +466,7 @@ function createStages(){
   const confirm=c.visualCue?c.model.replace(/[.]$/,''):c.name?'The letter '+PokeReadingData.LETTER_NAME[c.name]:
    c.equation?spokenMath(answer):c.modelParts?'':c.pictures&&!c.tiles?c.answer:c.tiles?c.model:answer;
   if(soundOn)reading.stageCue(cn?'Well done, Jonah! Tap the blue arrow for Chinese.':done?'Well done, Jonah! All done for today.':
-   (confirm?confirm+'. ':'')+(good?'Well done! ':'You got it! ')+(change?G.subjects[p.skill.subject]+' is next. ':'')+
+   (confirm?confirm+'. ':'')+(good?'Well done! ':'You got it! ')+(workbookNext?'Chinese workbook is next. ':change?G.subjects[p.skill.subject]+' is next. ':'')+
    'Tap the blue arrow.'+(trace?' Or trace the letter.':''),null,null,run.ref);
   if(trace&&$('sgTrace'))$('sgTrace').onclick=()=>{
    if(page!=='result'||adventure.isPaused()||run?.q!==q)return;
@@ -499,7 +510,7 @@ function createStages(){
    next.textContent=label;
    $('sgTrace')?.remove();
   }else if(p[subject]>=p[subject+'Target']){
-   const label='Next · '+G.subjects[subject==='english'?'maths':'english']+' →';
+   const label=dayPlan(state()).kind==='hanzi'?'Chinese workbook →':'Next · '+G.subjects[subject==='english'?'maths':'english']+' →';
    if(next.textContent!==label)next.textContent=label;
   }
  }
