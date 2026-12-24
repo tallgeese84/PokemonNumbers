@@ -1,3 +1,13 @@
+## v129 · Three interactive workbooks
+
+**Practise → My workbooks** opens Subtraction stories, Time & calendar or Build sentences. Pick any topic to try it, or use Play for the next suggested level. Three different independent successes in a row on each of two days advance a topic. The workbooks do not change earlier stage clearances.
+
+- Put the starting number and the change into a subtraction sentence, then enter the result by digit. The same numbers line up in columns. The optional cross-out aid counts as help. Five levels progress from within 10 to within 50.
+- Read and set analogue clocks, match digital and word forms, and practise a.m./p.m., parts of the day, weekly plans, days and months. Clock and calendar practice progress independently.
+- Use a picture and a four-word bank to complete two gaps. Hear the completed sentence. Eight sets cover agreement, descriptions and actions.
+
+The daily clock stays at 20 minutes of maths, 10 of English and 10 of Chinese. Maths aims for about 5 minutes each of subtraction facts and addition, 4 of counting, 3 of subtraction stories and 3 of time. Sentence work shares English reading time. The journal shows workbook progress separately.
+
 ## v127 · Open lessons on a slow connection
 
 - If the installed app is stuck on its icon, open [Start Shark Academy](./start.html) in the browser used to install it. This page checks for the latest app code and opens the lessons. It leaves the journal, rewards and settings in place.

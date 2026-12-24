@@ -57,11 +57,21 @@ function createStages(){
   paintToday(s);
   focusTraining.renderGate(s.soloCount);
   const box=$('stageChoices');
+  if(mode==='practice')$('wbShelf').innerHTML='<h2>My workbooks</h2><div>'+
+   Object.entries(SharkBooks.books).map(([id,b])=>'<button type="button" data-book="'+id+'">'+b.name+
+    '<small>'+SharkBooks.pick(s,id).title+' ›</small></button>').join('')+'</div>';
   box.innerHTML=Object.entries(s.paths).map(([id,path])=>
    '<button type="button" data-track="'+id+'"><b>'+G.subjects[id]+' <span aria-hidden="true">›</span></b>'+
    '<small>'+(path.complete?'All stages cleared':('Stage '+path.current.level+' of 4'))+'</small>'+
    '<span class="sg-steps">'+path.list.map(st=>bar(st.progress)).join('')+'</span></button>').join('');
  }
+ let shelf='';
+ $('wbShelf').onclick=async e=>{
+  const id=e.target.closest('[data-book]')?.dataset.book;if(!id)return;
+  audio();sndTap();shutUp();await profileReady;
+  if(mode!=='practice')return;
+  adventure.cancelMission();mode='stages';show('stages');book(id);
+ };
  $('stageChoices').onclick=async e=>{
   const id=e.target.closest('[data-track]')?.dataset.track;if(!id)return;
   audio();sndTap();shutUp();await profileReady;
@@ -122,22 +132,40 @@ function createStages(){
     '</section>'+daily(s));
   if(keepPosition)window.scrollTo(0,y);
  }
+ function book(id){
+  leave();adventure.section('stages');page='book';shelf=id;
+  const s=state(),next=SharkBooks.pick(s,id),name=SharkBooks.books[id].name;
+  panel('<div class="sg-round"><button data-books="all">‹ Practise</button></div>'+
+   '<section class="sg-box wb-toc"><h2 tabindex="-1">'+safe(name)+'</h2>'+
+   '<button class="sg-primary" data-lesson="'+next.id+'">Play · '+safe(next.title)+' →</button>'+
+   SharkBooks.tracks(s,id).map(({group,items,current})=>
+    '<h3>'+({dial:'Clocks',calendar:'Days & months',take:'Story levels',write:'Word pairs'}[group])+'</h3>'+
+    '<div class="sg-items">'+items.map(x=>'<button data-lesson="'+x.id+'"><span>'+safe(x.title)+
+     '<small>'+safe(x.label)+'</small>'+bar(x.progress)+'</span><em>'+
+     (x.clear?'✓ Review':x===current?'Play':'Try')+'</em></button>').join('')+'</div>').join('')+'</section>');
+ }
  function start(id,guided=false){
   const s=state(),stored=s.skills[id];
   if(!stored)return;
   const step=s.paths[stored.subject].list[stored.level-1];
   // A guided preview may go beyond the map only for the planner's pick.
-  const skill=guided?dayPlan(s).skill:stored.solo?stored:step.items.find(x=>x.id===id);
-  if(!skill||skill.id!==id||(!guided&&step.locked))return;
+  const selected=stored.book&&page==='book'&&stored.book===shelf;
+  const skill=guided?dayPlan(s).skill:stored.solo||selected?stored:step.items.find(x=>x.id===id);
+  if(!skill||skill.id!==id||(!guided&&!selected&&step.locked))return;
   if(guided&&skill.cards[0].adult)return;
   subject=skill.subject;level=skill.level;
   run={skill,guided,...G.round(skill),at:0,score:0};
+  // Leave room for every English activity even with long thinking time.
+  if(guided&&subject==='english')run.cards=run.cards.slice(0,2);
   question();
  }
  root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled||!root.contains(b))return;
   const d=b.dataset;
-  if(d.track){subject=d.track;map();}
+  if(d.books){mode='practice';show('practice');}
+  else if(d.book)book(d.book);
+  else if(d.lesson)start(d.lesson);
+  else if(d.track){subject=d.track;map();}
   else if(d.level)map(Number(d.level));
   else if(d.skill)start(d.skill);
   else if(d.area)start(G.recommend(state(),d.area==='maths'?'maths':'english',d.area).id);
@@ -148,6 +176,9 @@ function createStages(){
   box.innerHTML='<summary>Learning path · English &amp; maths</summary>'+
    '<h3>Daily maths</h3><p>Short rounds can preview a skill before its stage is open.</p><ul>'+
    G.mathsFocus(s).map(({skill,ms})=>'<li>'+skill.title+' · '+timer(ms)+' today — '+skill.label+'</li>').join('')+'</ul>'+
+   '<h3>Workbooks</h3><ul>'+Object.entries(SharkBooks.books).map(([id,b])=>
+    SharkBooks.tracks(s,id).map(({current,group})=>'<li>'+b.name+' · '+safe(current.title)+' · '+
+     timer(s.bookTime[group])+' today — '+safe(current.label)+'</li>').join('')).join('')+'</ul>'+
    '<p>All-time progress. Each skill needs first tries without hints on two different days. Solo tasks check taps, spelling and word order. Tracing is guided practice. Reading aloud, speech and free handwriting are optional observations; solo answers never mark those checks. A missed or helped item can be checked again another day. Time and stars do not open stages.</p>'+
    Object.entries(s.paths).map(([id,path])=>'<h3>'+G.subjects[id]+' · '+(path.complete?'Complete':'Stage '+path.current.level+' of 4')+'</h3>'+
     path.list.map(g=>'<p><b>'+g.level+'. '+g.title+(g.locked?' · locked':g.complete?' · cleared':'')+'</b></p><ul>'+
@@ -159,6 +190,7 @@ function createStages(){
  function refresh(){
   if(mode==='home'||mode==='practice')home();
   else if(mode==='stages'&&page==='map')map(level,true);
+  else if(mode==='stages'&&page==='book')book(shelf);
  }
  function trigger(){
   return mode==='stages'&&page==='question'&&!!run&&adventure.tracker.question()===run.q&&!adventure.isPaused();
@@ -175,9 +207,11 @@ function createStages(){
   }
  }
  const header=()=>'<div class="sg-round">'+(run.guided?'<span class="sg-dots" aria-hidden="true">'+
-  run.cards.map((_,i)=>'<i class="'+(i<run.at?'past':i===run.at?'now':'')+'"></i>').join('')+'</span>':'<button data-map="here">‹ Stages</button>')+'<span>'+
-  (run.guided?run.skill.title:G.subjects[subject]+' · '+level)+' · '+(run.at+1)+' / '+run.cards.length+'</span></div>';
+  run.cards.map((_,i)=>'<i class="'+(i<run.at?'past':i===run.at?'now':'')+'"></i>').join('')+'</span>':run.skill.book?
+   '<button data-book="'+run.skill.book+'">‹ Workbook</button>':'<button data-map="here">‹ Stages</button>')+'<span>'+
+  (run.guided||run.skill.book?run.skill.title:G.subjects[subject]+' · '+level)+' · '+(run.at+1)+' / '+run.cards.length+'</span></div>';
  function activity(c){
+  if(c.visualCue)return BookView.activity(c);
   if(c.retell)return '<div class="sg-book" id="sgBook">'+safe(c.face)+'</div><button id="sgRetell" class="sg-primary">Close story &amp; retell</button>';
   if(c.equation){
    return '<div class="sg-rows">'+run.cards.map((v,i)=>'<div class="'+(i===run.at?'sg-now':'')+'" '+
@@ -262,9 +296,9 @@ function createStages(){
    c.readOptions?c.listen+' '+options.join(', or '):c.listen||
    (c.equation?spokenMath(c.face):c.pattern?'What comes next? '+c.face.replace('?','').trim().split(/\s+/).join(', '):
     c.prompt);
-  const slots=c.tiles?'<div id="sgSlots" class="'+(c.sentence?'sg-sentence':'')+'" aria-label="Your answer">'+
+  const slots=c.visualCue?'<div id="wbStep" aria-live="polite"></div>':c.tiles?'<div id="sgSlots" class="'+(c.sentence?'sg-sentence':'')+'" aria-label="Your answer">'+
    tiles.map(()=>'<span></span>').join('')+'</div>':'';
-  panel(header()+'<section class="sg-box sg-task sg-solo">'+
+  panel(header()+'<section class="sg-box sg-task sg-solo'+(c.visualCue?' wb-task':'')+'">'+
    '<h2 id="sgPrompt" tabindex="-1">'+safe(c.prompt)+'</h2>'+activity(c)+
    '<div class="sg-listening">'+listenBtn('Listen')+'<button id="sgHelp"><b aria-hidden="true">?</b> Show me</button></div>'+
    '<div id="sgFeedback" role="status"></div>'+slots+
@@ -274,7 +308,7 @@ function createStages(){
   const msg=$('sgFeedback');
   const silent=()=>{
    if(!live())return;
-   if(c.parts||c.name||c.listen){
+   if(!c.visualCue&&(c.parts||c.name||c.listen)){
     const cue=c.parts?c.parts.join(' · '):c.name?c.name.toUpperCase():c.listen;
     msg.textContent=cue;
     // A printed clue can give away an audio-only question.
@@ -287,7 +321,7 @@ function createStages(){
    if(explicit)audio();
    stop();
    if(!soundOn){
-    if(c.parts||c.name||c.listen){
+    if(!c.visualCue&&(c.parts||c.name||c.listen)){
      $('sgListen').classList.add('sg-play-cue');
      $('sgListen').setAttribute('aria-label','Turn sound on and listen');
     }
@@ -296,7 +330,7 @@ function createStages(){
    cued=true;
    $('sgListen').classList.remove('sg-play-cue');
    $('sgListen').removeAttribute('aria-label');
-   reading.stageCue(instruction,c.parts,silent);
+   reading.stageCue(picked.length&&c.visualCue?BookView.instruction(c,picked.length):instruction,c.parts,silent);
   }
   $('sgListen').onclick=()=>replay(true);
   const buttons=options.map(value=>{
@@ -311,10 +345,13 @@ function createStages(){
    b.onclick=()=>tap(b);
    $('sgKeys').append(b);return b;
   });
+  if(c.visualCue)BookView.setup(c);
   function guide(model){
    if(!live())return;
    adventure.help(model?'model':'hint');
    const want=tiles[picked.length];
+   if(c.storySum)BookView.help(c,picked,live);
+   const hint=c.visualCue?BookView.hint(c,picked):c.hint;
    if(model){
     const right=buttons.find(b=>b.dataset.answer===want&&!b.disabled);
     right?.classList.add('sg-guide');
@@ -325,17 +362,17 @@ function createStages(){
      reading.stageCue(c.modelParts?'Listen. Tap the green one.':clue+'. Tap the green one.',c.modelParts);
     }
    }else{
-    msg.textContent=c.hint||'Try again.';
+    msg.textContent=hint||'Try again.';
     if(soundOn){
      stop();
-     reading.stageCue(c.hint?spokenMath(c.hint):'Try again. '+instruction,c.parts);
+     reading.stageCue(hint?spokenMath(hint):'Try again. '+instruction,c.parts);
     }
    }
   }
   $('sgHelp').onclick=()=>guide(true);
   function tap(b){
-   if(!live()||b.disabled)return;
-   if(!cued&&(c.parts||c.name||c.listen)&&!q.helped){replay(true);return;}
+   if(!live()||b.disabled||b.hidden)return;
+   if(!c.visualCue&&!cued&&(c.parts||c.name||c.listen)&&!q.helped){replay(true);return;}
    const val=b.dataset.answer;
    if(val!==tiles[picked.length]){
     adventure.respond([...picked,val].join(' '),false);
@@ -344,7 +381,8 @@ function createStages(){
     return;
    }
    picked.push(val);
-   if(c.tiles){
+   if(c.frame){b.disabled=true;b.classList.add('sg-picked');}
+   if(c.tiles&&!c.visualCue){
     const slot=$('sgSlots').children[picked.length-1];
     if(!c.pictures||!PokeReadingArt.paint(slot,val))slot.textContent=val;
     slot.classList.add('filled');
@@ -359,6 +397,10 @@ function createStages(){
     key.disabled=key.classList.contains('sg-picked');
    }
    sndTap();
+   if(c.visualCue){
+    const cue=BookView.update(c,picked);
+    if(soundOn&&cue)reading.stageCue(cue);
+   }
   }
   run.replay=()=>replay(false);
   replay(false);
@@ -378,12 +420,12 @@ function createStages(){
   const {guided,skill,q}=run,p=dayPlan(s),done=guided&&!p.remaining;
   const change=guided&&(last||p[subject]>=p[subject+'Target']);
   const cn=done&&needsChinese();
-  const label=cn?'Chinese →':done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
+  const label=!guided&&skill.book&&last?'Workbook':cn?'Chinese →':done?'Home':change?'Next · '+G.subjects[p.skill.subject]:'Next';
   const answer=c.equation?c.face.replace('?',c.answer):c.keypad?c.tiles.join(''):c.tiles&&!c.sentence&&!c.pictures?
    c.tiles.join(''):c.answer;
   const title=cn?'English and maths done!':done?'All done for today!':good?message:'You got it!';
-  const model=c.pictures&&!c.tiles?'<div id="sgMatch"></div>':'';
-  const line=c.pictures&&c.tiles?c.tiles.join(' → '):answer;
+  const model=c.visualCue?BookView.result(c):c.pictures&&!c.tiles?'<div id="sgMatch"></div>':'';
+  const line=c.solution||(c.pictures&&c.tiles?c.tiles.join(' → '):answer);
   const trace=c.trace&&!done;
   panel(header()+'<section class="sg-box sg-result sg-solo" role="status">'+
    '<div class="sg-badge" aria-hidden="true">'+(done?'★':'✓')+'</div>'+
@@ -392,7 +434,8 @@ function createStages(){
    '<button class="sg-primary" id="sgNext">'+label+(done?'': ' →')+'</button>'+
    (trace?'<button id="sgTrace">Trace '+safe(c.trace)+'</button>':'')+
    '</section>');
-  if(model)PokeReadingArt.paint($('sgMatch'),c.answer);
+  if(c.frame)PokeReadingArt.paint($('wbArt'),c.art,{count:c.count});
+  else if(model&&!c.visualCue)PokeReadingArt.paint($('sgMatch'),c.answer);
   const go=()=>{
    if(mode!=='stages'||page!=='result'||!run||run.q!==q||adventure.isPaused())return;
    pad?.destroy();pad=null;stop();
@@ -402,11 +445,12 @@ function createStages(){
     if(adventure.parentDone()||change||current[subject]>=current[subject+'Target'])return nextDaily();
    }
    if(!last){run.at++;question();return;}
+   if(skill.book)return book(skill.book);
    const path=s.paths[subject],next=G.recommend(s,subject);
    if(path.list[level-1].complete||next.waiting)map();else start(next.id);
   };
   $('sgNext').onclick=go;
-  const confirm=c.name?'The letter '+PokeReadingData.LETTER_NAME[c.name]:
+  const confirm=c.visualCue?c.model.replace(/[.]$/,''):c.name?'The letter '+PokeReadingData.LETTER_NAME[c.name]:
    c.equation?spokenMath(answer):c.modelParts?'':c.pictures&&!c.tiles?c.answer:c.tiles?c.model:answer;
   if(soundOn)reading.stageCue(cn?'Well done, Jonah! Tap the blue arrow for Chinese.':done?'Well done, Jonah! All done for today.':
    (confirm?confirm+'. ':'')+(good?'Well done! ':'You got it! ')+(change?G.subjects[p.skill.subject]+' is next. ':'')+

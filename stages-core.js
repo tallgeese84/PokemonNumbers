@@ -1,12 +1,12 @@
 /* Learning path. The journal, the app and the daily report replay the same evidence. */
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./learning-core.js'),require('./solo-lessons.js'));
- else root.PokeStages=factory(root.PokeLearning,root.PokeSolo);
-})(typeof globalThis!=='undefined'?globalThis:this,function(C,Solo){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./learning-core.js'),require('./solo-lessons.js'),require('./workbook-core.js'));
+ else root.PokeStages=factory(root.PokeLearning,root.PokeSolo,root.SharkBooks);
+})(typeof globalThis!=='undefined'?globalThis:this,function(C,Solo,Books){
  'use strict';
  const subjects={english:'English',maths:'Maths'};
  const plan={maths:['Maths',20],reading:['Reading & stories',4],words:['Word skills',3],writing:['Writing & spelling',2],sounds:['Letters & sounds',1]};
- const focus={sub:8,add:7,count:5};
+ const focus={sub:5,add:5,count:4,take:3,time:3};
  const tracks={english:[],maths:[]}, skills={}, alphabet={};
  const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>i+a);
  const words=s=>s.split(' ');
@@ -193,6 +193,7 @@
  equations(maths(4,'Solve within ten'),10);
 
  Solo.register(skills);
+ Object.assign(skills,Books.lessons);
 
  // The broad count-to-30 check includes 1–20. A child can have passed it
  // without ever crossing a ten. Give each daily band its own evidence.
@@ -270,7 +271,7 @@
  function status(sessions={},day=C.dayKey(Date.now())){
   const time=practiceTime(sessions,day),events={},cleared={},seen={},models=new Set();
   let soloCount=0;
-  const laneTime={sub:0,add:0,count:0},rounds={};
+  const laneTime={sub:0,add:0,count:0,take:0,time:0},bookTime={take:0,calendar:0,dial:0,write:0},rounds={};
   for(const s of Object.values(sessions)){
    const saved=s.learningState?.goals?.state;
    if(saved?.version!==1)continue;
@@ -285,7 +286,8 @@
    if(!ref)continue;
    const [id,key]=ref,card=skills[id]?.cards&&pick(skills[id],key);
    if(!card)continue;
-   const lane=laneOf[id];
+   const lesson=Books.lessons[id],lane=laneOf[id]||(lesson?.subject==='maths'?lesson.book:null);
+   if(lesson&&!q.teach)bookTime[lesson.group]+=activeToday(q,day);
    if(lane&&!q.teach)laneTime[lane]+=activeToday(q,day);
    const first=q.responses?.[0],at=Math.min(first?.at??Infinity,q.helps?.[0]?.at??Infinity);
    const model=q.kind==='letterModel';
@@ -295,7 +297,7 @@
    if(!date||date>day)continue;
    const ok=!model&&C.independent(q)&&(card.adult?q.observer==='grown-up'&&q.adultOutcome==='independent':
     (q.observer!=='grown-up'&&String(q.expected)===card.answer&&String(first?.value)===card.answer));
-   if(date===day&&q.dailyRound&&!q.teach)(rounds[skills[id].bucket]||=new Set()).add(q.dailyRound);
+   if(!lesson&&date===day&&q.dailyRound&&!q.teach)(rounds[skills[id].bucket]||=new Set()).add(q.dailyRound);
    const entry={key,date,at:Number.isFinite(at)?at:q.startedAt,ok,letter:card.letter,model:model||q.helped};
    (events[id]||=[]).push(entry);
    // Daily and map versions ask the same next-number question. Share an
@@ -371,7 +373,7 @@
    });
    paths[subject]={list,current:current||list.at(-1),complete:!current};
   }
-  return {day,paths,skills:result,cleared,time,soloCount,laneTime,rounds};
+  return {day,paths,skills:result,cleared,time,soloCount,laneTime,bookTime,rounds};
  }
  function recommend(state,subject,bucket){
   const path=state.paths[subject];
@@ -384,6 +386,7 @@
  }
  function mathsFocus(state){
   return Object.keys(focus).map(name=>{
+   if(Books.books[name])return {skill:Books.pick(state,name),ms:state.laneTime[name],minutes:focus[name]};
    const steps=lanes[name].map(id=>state.skills[id]);
    return {skill:steps.find(s=>!s.clear)||steps.at(-1),ms:state.laneTime[name],minutes:focus[name]};
   });
@@ -397,6 +400,7 @@
   writing:['solo_spell','solo_compose']
  };
  function dailyEnglish(state,bucket){
+  if(bucket==='frames')return Books.pick(state,'write');
   const standard=recommend(state,'english',bucket);
   if(!stretch[bucket])return standard;
   const candidates=stretch[bucket].map(id=>state.skills[id]);
@@ -413,7 +417,12 @@
   const progress={...dailyProgress(state.time),day:state.day};
   if(!progress.remaining)return {...progress,kind:'done'};
   const maths=progress.maths/progress.mathsTarget<=progress.english/progress.englishTarget;
-  const id=areas.filter(x=>x!=='maths').sort((a,b)=>state.time[a]/targets[a]-state.time[b]/targets[b])[0];
+  // Picture sentences share the reading goal. Choose the least-filled
+  // part of it without creating a second source of time credit.
+  const frames=state.bookTime.write;
+  const load={reading:(state.time.reading-frames)/(targets.reading/2),frames:frames/(targets.reading/2),
+   words:state.time.words/targets.words,writing:state.time.writing/targets.writing,sounds:state.time.sounds/targets.sounds};
+  const id=Object.keys(load).sort((a,b)=>load[a]-load[b])[0];
   const skill=maths?dailyMaths(state):dailyEnglish(state,id);
   return {...progress,kind:'skill',skill};
  }
@@ -427,12 +436,22 @@
    const edge=sorted.findIndex(x=>!x.last&&Number(x.card.answer)%10===0);
    if(edge>0)sorted.unshift(...sorted.splice(edge,1));
   }
-  return {practice,cards:sorted.slice(0,practice?4:Math.min(4,s.need)).map(x=>x.card)};
+  // Mix reading and setting a clock in every full round.
+  if(s.group==='dial'&&sorted.some(x=>x.card.clock.mode==='set')){
+   const mix=[];
+   for(const mode of ['read','words','set']){
+    const index=sorted.findIndex(x=>x.card.clock.mode===mode);
+    if(index>=0)mix.push(...sorted.splice(index,1));
+   }
+   sorted.unshift(...mix);
+  }
+  const size=s.book==='write'?2:s.book?3:4;
+  return {practice,cards:sorted.slice(0,practice?size:Math.min(size,s.need)).map(x=>x.card)};
  }
  function meta(s,c){
   return {section:'goals',goalVersion:1,goalItem:c.key,skill:s.id,level:s.level,range:s.level,
    item:s.id+':'+c.key,support:c.adult?'observed':'independent',
-   kind:'stageCheck',task:c.listen||c.face||c.prompt,...(c.adult?{observer:'grown-up',format:c.write?'writing':'oral'}:
+   kind:'stageCheck',task:c.listen||c.face||c.prompt,...(s.book?{workbook:s.book,topic:s.group}:{}),...(c.adult?{observer:'grown-up',format:c.write?'writing':'oral'}:
      {soloVersion:1,expected:c.answer,format:c.keypad?'digits':c.tiles?'sequence':c.pictures?'picture':c.equation?'equation':'choice'})};
  }
  function report(sessions,day){
@@ -441,6 +460,11 @@
    Object.entries(plan).map(([id,[label,min]])=>label+' '+(state.time[id]/60000).toFixed(1)+'/'+min+' min').join(' · ')];
   for(const {skill,ms} of mathsFocus(state)){
    lines.push('Daily maths · '+skill.title+': '+skill.label+' · '+(ms/60000).toFixed(1)+' min in this area');
+  }
+  for(const [book,{name}] of Object.entries(Books.books)){
+   for(const {current,group} of Books.tracks(state,book)){
+    lines.push(name+' · '+current.title+': '+current.label+' · '+(state.bookTime[group]/60000).toFixed(1)+' min');
+   }
   }
   for(const [id,path] of Object.entries(state.paths)){
    const s=path.current;

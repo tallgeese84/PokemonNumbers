@@ -175,7 +175,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   }
   for(let i=0;i<11;i++)advance(5000);
   for(const part of card.tiles||[card.answer]){
-   const button=[...select('#sgKeys').children].find(b=>b.dataset.answer===part&&!b.disabled);
+   const button=[...select('#sgKeys').children].find(b=>b.dataset.answer===part&&!b.disabled&&!b.hidden);
    assert(button,'enabled option '+part+' for '+q.skill);click(button);
   }
   assert(q.completedAt&&$('sgNext'),q.skill);
@@ -188,7 +188,7 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
   tap('#sgNext');
  }
  assert(trace);
- for(const id of ['sub5','add5','next30','solo_readCvc','solo_spell'])assert(skills.has(id),id);
+ for(const id of ['sub5','add5','next30','solo_readCvc','solo_spell','take10','clock_hours','pair_has'])assert(skills.has(id),id);
  assert.deepEqual([...seen].sort(),['maths','reading','sounds','words','writing']);
  assert.equal(w.eval('mode'),'home');assert.equal(remaining(),'All done for today!');
  assert.equal(w.eval('adventure.dailyStatus().ms'),0);
@@ -267,5 +267,39 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  now+=3000;click(room.querySelector('#leave'));
  assert.equal(w.FamilyChinese.remaining(),595500,'only the spoken exchange and thinking count');
  assert.equal(remaining(),'9:56 left today');
+ // The three workbooks can also be opened without the planner.
+ if(w.eval('soundOn'))click($('soundBtn'));
+ const launch=async (book,lesson)=>{
+  click($('practiceBtn'));
+  click(d.querySelector('#wbShelf [data-book="'+book+'"]'));
+  await until(()=>select('.wb-toc'),'workbook shelf > '+book);
+  assert(!read(),'browsing does not start a question');
+  tap('[data-lesson="'+lesson+'"]');
+  assert.equal(read().skill,lesson);
+ };
+ const solve=()=>{
+  const q=read(),c=G.skills[q.skill].cards.find(x=>x.key===q.goalItem);
+  for(const value of c.tiles||[c.answer]){
+   const b=select('[data-answer="'+value+'"]');
+   assert(b&&!b.disabled&&!b.hidden,'can enter '+value+' for '+c.key);click(b);
+  }
+  assert(q.completedAt);
+  if(c.solution)assert.equal(select('.sg-solution').textContent,c.solution);
+ };
+ await launch('take','take50');
+ const story=read();
+ assert($('wbCross').hidden);tap('#sgHelp');
+ assert(story.helped&&!$('wbCross').hidden);
+ const dot=select('.wb-dots button');click(dot);assert(dot.disabled);
+ solve();assert(!C.independent(story));click($('backBtn'));
+ await launch('write','pair_can');
+ assert.equal(select('.wb-sentence').querySelectorAll('.wb-blank').length,2);
+ assert(select('#wbArt .word-art'));solve();click($('backBtn'));
+ await launch('time','clock_to');
+ solve();tap('#sgNext');solve();tap('#sgNext');
+ assert.equal(select('.wb-set').children.length,12);
+ solve();assert(select('.wb-minute'));tap('#sgNext');
+ assert(select('.wb-toc'));tap('[data-lesson="daysWeek"]');solve();
+ click($('backBtn'));
  assert.deepEqual(errors,[]);
 });

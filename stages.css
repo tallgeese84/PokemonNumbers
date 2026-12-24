@@ -128,3 +128,60 @@
 }
 
 #scr-stages #sgListen.sg-play-cue{background:#205eb5;border-color:#164a88;color:white}
+
+/* The workbook shelf lives inside Practise, away from the daily button. */
+#scr-practice #wbShelf h2{margin:16px 0 9px}
+#wbShelf>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#scr-practice #wbShelf button{padding:13px;color:#164875;border-left:6px solid #3385c4;line-height:1.2}
+#scr-practice #wbShelf [data-book=take]{border-left-color:#188674}
+#scr-practice #wbShelf [data-book=write]{border-left-color:#8663b7}
+#wbShelf button small{font-size:14px;font-weight:500}
+#scr-stages .wb-toc h3{margin-top:18px}
+#scr-stages .wb-toc .sg-items button{padding:10px 16px}
+#scr-stages .wb-toc .sg-track{margin-top:6px;height:5px}
+#scr-stages .wb-task #sgFeedback:empty{display:none}
+#wbStep:not(:empty){margin:7px 0;font-size:clamp(17px,3.5vw,22px);font-weight:800;color:#18508c}
+#wbArt{--art-size:clamp(76px,18vh,138px);margin:8px auto}
+#wbArt:has(:nth-child(2)){--art-size:clamp(57px,20vw,96px)}
+.wb-story,.wb-sentence{max-width:620px;margin:8px auto 14px;line-height:1.45;font-weight:650;font-size:clamp(21px,4.6vw,28px)}
+.wb-blank{display:inline-block;min-width:2em;min-height:1.5em;border-bottom:3px solid #aac9e6;color:#617692;font-weight:800;text-align:center;vertical-align:baseline}
+.wb-sentence .wb-blank{min-width:3.6em;padding:0 .12em}
+.wb-blank.wb-done{background:#e4f7ee;color:#136953;border-color:#138166;border-radius:7px 7px 0 0}
+.wb-blank.wb-now{background:#e3f2ff;border-color:#1371ce;color:#104b98;border-radius:7px 7px 0 0}
+.wb-sum{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,34px);font-size:clamp(19px,4.6vw,32px);font-weight:800;font-variant-numeric:tabular-nums}
+.wb-column{border:2px solid #ccdeec;border-radius:13px;padding:6px 10px;text-align:right;font-size:.85em}
+.wb-column>div{border-bottom:2px solid #355b7a;padding-bottom:3px;margin-bottom:3px}
+.wb-column .wb-blank{min-height:1.1em;border-bottom-width:1px}
+.wb-numbers,.wb-times,.wb-words{display:grid;gap:9px;max-width:490px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.wb-words{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wb-numbers.wb-digits{grid-template-columns:repeat(5,minmax(0,1fr))}
+#scr-stages .wb-numbers button,#scr-stages .wb-times button,#scr-stages .wb-words button{padding:5px;min-height:56px;font-size:clamp(21px,4.6vw,29px);border-width:2px}
+#scr-stages .wb-words button{font-size:clamp(19px,4vw,26px)}
+#wbCross{background:#f4f9ff;font-size:16px;padding:8px;margin:7px auto;border-radius:16px;max-width:420px}
+.wb-dots{display:grid;margin-top:5px;gap:3px;grid-template-columns:repeat(10,1fr)}
+#scr-stages .wb-dots button{aspect-ratio:1;min-height:0;border-radius:50%;padding:0;background:#2887bb;color:#fff;font-size:18px}
+#scr-stages .wb-dots button:disabled{background:#edf2fa;color:#9b4136;border:1px dashed currentColor;opacity:1}
+.wb-week{font-size:clamp(18px,4vw,24px);max-width:440px;margin:10px auto;text-align:left}
+.wb-week div{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:9px;background:#eff6fd;margin:4px 0;border-radius:10px}
+.wb-dial{display:block;width:clamp(158px,28vh,234px);max-width:100%;margin:0 auto}
+.wb-dial text{fill:#143b64;font-size:18px;font-weight:800}
+.wb-clockbox{position:relative;width:clamp(260px,46vh,348px);max-width:100%;aspect-ratio:1;margin:auto}
+#wbFace,.wb-set{position:absolute;inset:0}
+#wbFace svg{width:100%}
+#scr-stages .sg-solo #sgKeys.wb-set{margin:0}
+#scr-stages .wb-set button{position:absolute;transform:translate(-50%,-50%);width:16%;min-height:0;aspect-ratio:1;display:grid;place-items:center;padding:0;font-size:clamp(18px,4vw,26px);font-weight:800;border-radius:50%;background:#eaf5ff;box-shadow:none}
+#scr-stages .wb-set button:active:not(:disabled){transform:translate(-50%,-50%) scale(.94)}
+#scr-stages .wb-set button.sg-guide{background:#cdf6e3}
+#scr-stages .wb-task .sg-listening{margin:8px auto}
+#scr-stages .wb-task .sg-lines button{min-height:51px;padding:7px}
+.sg-result .wb-dial{width:clamp(130px,20vh,190px)}
+@media(max-width:530px){
+ #wbShelf>div{grid-template-columns:1fr;gap:7px}
+ #wbShelf button{display:flex;align-items:center;justify-content:space-between;gap:7px}
+ #wbShelf button small{margin:0;text-align:right}
+ .wb-sum{gap:10px}
+ .wb-column{padding:5px}
+ .wb-sum .wb-blank{min-width:1.6em}
+ .wb-numbers,.wb-times,.wb-words{gap:6px}
+ #scr-stages .wb-numbers button{padding:3px}
+}
