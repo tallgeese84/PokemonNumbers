@@ -1,3 +1,9 @@
+## v132 · Chinese workbook Part 1
+
+Start today now works through Part 1 (14 sets, 32 characters, 149 prompts) before resuming Part 2 (13 sets, 32 characters, 151 prompts). Both parts use the existing Chinese time and handwriting totals. The workbook shelf offers a separate Continue button per part. A-prefixed progress keys are new; the original B keys retain their meanings.
+
+The new activities include picture comparisons, vehicle and emotion word matches, stroke puzzles, paths and sentence gaps. Printed pages 10–11 and 20–21 were absent from the scan; the contents list 飞 and 天, so those two lessons and their reviews use original examples. The app does not need the PDF.
+
 ## v131 · Chinese workbook rounds in Start today
 
 Start today and Continue bring in a three-exercise Chinese round after practising both maths and English, then at round boundaries after 10 and 20 combined minutes of maths and English. The app returns to the next daily exercise without a trip to Practise. The workbook uses the existing 10 minutes of Chinese, and any Chinese time left after maths and English still goes to regular Chinese lessons.

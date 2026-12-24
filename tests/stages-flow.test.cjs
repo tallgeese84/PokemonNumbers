@@ -305,6 +305,10 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  click($('practiceBtn'));click(d.querySelector('[data-book="hanzi"]'));
  const hw=s=>room.querySelector(s),hit=s=>click(hw(s));
  await until(()=>hw('#bookPlay'),'Chinese workbook');
+ assert.equal(room.querySelectorAll('[data-unit]').length,14);
+ assert.match(hw('#bookPlay').textContent,/First pictures/);
+ // Continue a Part 2 lesson even though Part 1 is unfinished.
+ hit('[data-part="2"]');
  assert.equal(room.querySelectorAll('[data-unit]').length,13);
  const beforeBook=w.FamilyChinese.remaining();now+=2500;
  assert.equal(w.FamilyChinese.remaining(),beforeBook);
@@ -344,10 +348,29 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  await w.FamilyChinese.openBook();
  const root2=$('hwClass').firstElementChild.shadowRoot;
+ assert(root2.querySelector('[data-unit="A1"]'));
+ click(root2.querySelector('[data-part="2"]'));
  click(root2.querySelector('#bookPlay'));
  assert.match(root2.querySelector('.bHead small').textContent,/3\/13/);
  assert.equal(w.FamilyChinese.report().characters['分'].n,1);
  click(root2.querySelector('#leave'));
+ // Visual and whole-word reviews stay in the selected set.
+ w.FamilyChinese.accept({kid:'jonah',v:1,hanzi:Object.fromEntries([
+   ...Array.from({length:6},(_,i)=>['A3_'+i,1]),['A8_0',1],['A8_1',1],['A8_2',1],['A1_23',1]
+ ])});
+ await w.FamilyChinese.openBook();
+ const pressBook=s=>click(root2.querySelector(s));
+ const pickBook=x=>click([...root2.querySelectorAll('[data-book-choice]')].find(b=>b.textContent===x));
+ pressBook('[data-unit="A3"]');
+ assert.equal(root2.querySelector('.bScene .target').textContent,'🐇');
+ pickBook('大');pressBook('#go');
+ assert.equal(root2.querySelector('.bScene .target').textContent,'🍎');
+ pickBook('小');pressBook('.bHead [data-do="hanzi"]');
+ pressBook('[data-unit="A8"]');pickBook('火车');pressBook('#go');
+ assert.equal(root2.querySelector('.bPic').textContent,'🚗');
+ assert.equal(w.FamilyChinese.report().hanzi.A8_3,1);
+ assert.equal(w.FamilyChinese.report().hanzi.A1_23,1);
+ pressBook('#leave');
  // Start a new local day. Only use Start today, the answer buttons and Next.
  await reload();
  const prepVoices=()=>{
@@ -360,8 +383,8 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  };
  prepVoices();
  assert.equal(w.FamilyChinese.bookPrompts(),0);
- // A returning learner is at the first word review.
- w.FamilyChinese.accept({kid:'jonah',v:1,hanzi:Object.fromEntries(Array.from({length:9},(_,i)=>['B1_'+i,1]))});
+ // A returning learner is at the first Part 1 picture review.
+ w.FamilyChinese.accept({kid:'jonah',v:1,hanzi:Object.fromEntries(Array.from({length:18},(_,i)=>['A1_'+i,1]))});
  const seenToday=new Set();
  click($('todayBtn'));await until(()=>read()?.dailyRound,'fresh guided session');
  for(let i=0;i<10&&!w.FamilyChinese.active;i++){
@@ -377,12 +400,12 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
    const buttons=$('hwClass').firstElementChild.shadowRoot.querySelectorAll('[data-book-choice]');
    click([...buttons].find(b=>b.textContent===c));
  };
- await until(()=>lesson('.b-word'),'daily workbook without the shelf');
- assert.match(lesson('.bHead small').textContent,/Round 1 · 1 of 3/);
+ await until(()=>lesson('.b-picture'),'daily workbook without the shelf');
+ assert.match(lesson('.bHead small').textContent,/Part 1 · Round 1 · 1 of 3/);
  assert(!read(),'the previous subject has released the timer');
  const beforeCn=remaining();
- now+=1500;chooseWord('公');assert.equal(w.FamilyChinese.bookPrompts(),0);
- now+=500;chooseWord('分');assert.equal(w.FamilyChinese.bookPrompts(),1);
+ now+=1500;chooseWord('口');assert.equal(w.FamilyChinese.bookPrompts(),0);
+ now+=500;chooseWord('刀');assert.equal(w.FamilyChinese.bookPrompts(),1);
  assert.equal(w.FamilyChinese.remaining(),598000);
  click(lesson('#leave'));advance(0);
  assert.notEqual(remaining(),beforeCn);
@@ -392,14 +415,17 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  assert.equal(w.FamilyChinese.bookPrompts(),1);
  assert.match($('todayNext').textContent,/Chinese workbook/);
  click($('todayBtn'));
- await until(()=>lesson('.b-word'),'resume Chinese round');
+ await until(()=>lesson('.b-picture'),'resume Chinese round');
  assert.match(lesson('.bHead small').textContent,/2 of 3/);
- chooseWord('开');click(lesson('#go'));
+ chooseWord('口');click(lesson('#go'));
  assert.match(lesson('.bHead small').textContent,/3 of 3/);
- chooseWord('开');click(lesson('#go'));
+ chooseWord('山');click(lesson('#go'));
  await until(()=>read()?.dailyRound,'back to the next guided lesson');
  assert(!w.FamilyChinese.active);assert.equal(w.FamilyChinese.bookPrompts(),3);
- assert.equal(w.FamilyChinese.report().hanzi.B1_9,-1,'the corrected gap still needs independent review');
+ const bookSaved=w.FamilyChinese.report().hanzi;
+ assert.equal(bookSaved.A1_18,-1,'the corrected picture still needs independent review');
+ assert.equal(bookSaved.A1_20,1);
+ assert.equal(bookSaved.B1_0,1,'Part 2 progress survived the Part 1 session');
  assert.equal(remaining(),leftAfterCn,'no extra time for returning to the planner');
  assert.deepEqual(errors,[]);
 });

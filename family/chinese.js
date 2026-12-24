@@ -96,12 +96,14 @@ function merge(a,b){
  }
  out.days=counters('days',/^\d{4}-\d{2}-\d{2}$/,Object.keys(blank()));
  out.chars=counters('chars',/^[㐀-鿿]$/,['n','recall','miss','last']);
- out.skills=counters('skills',/^(write|dictate|recognise|word|tone|order|read|cloze|picture|stroke|count|route|build)$/,['tries','first']);
+ out.skills=counters('skills',/^(write|dictate|recognise|word|tone|order|read|cloze|picture|stroke|count|route|build|compare|match)$/,['tries','first']);
  if(junior){
    out.hanzi={};
+   // Sync runs before the workbook is loaded; A1 has 24 tasks. B is the original book.
+   const bookKey=/^(?:A(?:[1-9]|1[0-4])_(?:[0-9]|1[0-9]|2[0-3])|B(?:[1-9]|1[0-3])_(?:[0-9]|1[0-9]))$/;
    for(const src of [a.hanzi,b.hanzi]){
      for(const [key,value] of Object.entries(src||{})){
-       if(/^B(?:[1-9]|1[0-3])_(?:[0-9]|1[0-9])$/.test(key)&&(value===1||value===-1)&&out.hanzi[key]!==1)out.hanzi[key]=value;
+       if(bookKey.test(key)&&(value===1||value===-1)&&out.hanzi[key]!==1)out.hanzi[key]=value;
      }
    }
  }
@@ -253,10 +255,10 @@ const sound='<button id="listen" aria-label="Listen in Mandarin"><svg width="21"
 const note='<small id="audio" hidden></small>';
 const row=()=>units.find(u=>u.id===S.unit)||units[0];
 const info=(u,c)=>u.book==='hanzi'?workbook.lex[c]:books.find(b=>b.name===u.book).lex[c]||lex[c];
-const unitName=u=>(u.book==='hanzi'?'Book '+u.id.slice(1)+'/13':u.book==='early'?'Set '+u.id.slice(1):u.book==='p3'?'P3 · Lesson '+u.id.slice(1):'P'+u.id.split('.')[0]+' · Unit '+u.id.split('.')[1]);
+const unitName=u=>(u.book==='hanzi'?'Part '+u.part+' · Set '+u.id.slice(1):u.book==='early'?'Set '+u.id.slice(1):u.book==='p3'?'P3 · Lesson '+u.id.slice(1):'P'+u.id.split('.')[0]+' · Unit '+u.id.split('.')[1]);
 const plans=junior?['write','recognise','tone']:advanced?['write','dictate','word','tone','cloze','read','essay']:['write','recognise','tone','dictate','read','order','essay'];
 const rand=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
-const skillName={picture:'Picture',stroke:'Find the stroke',count:'Stroke count',route:'Character maze',build:'Build a character',write:'Handwriting',recognise:'Recognise',tone:'Pinyin',dictate:'Dictation',word:'Word choice',read:'Reading',cloze:'Vocabulary',order:'Build a sentence',essay:'Writing'};
+const skillName={compare:'Compare pictures',match:'Match a word',picture:'Picture',stroke:'Find the stroke',count:'Stroke count',route:'Character maze',build:'Build a character',write:'Handwriting',recognise:'Recognise',tone:'Pinyin',dictate:'Dictation',word:'Word choice',read:'Reading',cloze:'Vocabulary',order:'Build a sentence',essay:'Writing'};
 function assign(){
  const u=row(),chars=[...u.w],due=chars.filter(c=>reps(c)<50);
  if(!due.length){
@@ -565,27 +567,37 @@ function essay(u,daily){
 }
 // A visit from Practise stays in the book. Today returns to the mixed routine.
 // Replaying a cleared set never removes credit for the first pass.
-function bookShelf(){
- preview=null;bookOnly=false;
+function bookShelf(part){
  const next=workbook.next(S.hanzi);
- const cleared=workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length;
- page('shelf','<div class="heading"><div><small>汉字 · '+cleared+' / 13 sets cleared</small><h1>Chinese workbook</h1></div>'+
+ part=part||preview?.set.part||next?.set.part||1;
+ preview=null;bookOnly=false;
+ const groups=[1,2].map(p=>workbook.sets.filter(u=>u.part===p));
+ const group=groups[part-1],current=group.find(u=>!workbook.cleared(u,S.hanzi));
+ const tabs=groups.map((sets,i)=>{
+   const n=sets.filter(u=>workbook.cleared(u,S.hanzi)).length;
+   return '<button type="button" data-part="'+(i+1)+'" aria-pressed="'+(part===i+1)+'">Part '+(i+1)+
+     '<small>'+n+' / '+sets.length+' sets cleared</small></button>';
+ }).join('');
+ page('shelf','<div class="heading"><div><small>写汉字 · 64 characters</small><h1>Chinese workbook</h1></div>'+
  btn('Today','today','light')+'</div><section class="card bIndex">'+
- (next?'<button type="button" id="bookPlay" class="primary">Continue · '+safe(next.set.title)+' →</button>':'<h2>★ All 13 sets cleared!</h2>')+
- '<div class="bSets">'+workbook.sets.map((u,i)=>{
+ '<div class="bParts" role="group" aria-label="Workbook part">'+tabs+'</div>'+
+ (current?'<button type="button" id="bookPlay" class="primary">Continue · '+safe(current.title)+' →</button>':
+   '<h2>★ Part '+part+' cleared!</h2>')+
+ '<div class="bSets">'+group.map((u,i)=>{
    const n=u.tasks.filter(t=>S.hanzi[t.id]===1).length,done=n===u.tasks.length;
-   return '<button type="button" data-unit="'+u.id+'" class="'+(done?'met':next?.set===u?'current':'')+'">'+
-     '<small>'+(i+1)+' · '+safe(u.title)+'</small><b lang="zh-Hans">'+u.w+'</b>'+
+   return '<button type="button" data-unit="'+u.id+'" class="'+(done?'met':current===u?'current':'')+'">'+
+     '<small>'+(i+1)+' · '+safe(u.title)+'</small><b lang="zh-Hans"'+(u.w.length>4?' class="wide"':'')+'>'+u.w+'</b>'+
      '<span>'+(done?'✓ Play again':n+' / '+u.tasks.length+' ›')+'</span></button>';
  }).join('')+'</div></section>','hanzi');
- on('#bookPlay',()=>{bookOnly=true;extra=completed();resume();});
- root.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{
-   const u=workbook.sets.find(s=>s.id===b.dataset.unit);
+ root.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>bookShelf(Number(b.dataset.part)));
+ function begin(u){
    bookOnly=true;extra=completed();
    preview={set:u,task:u.tasks.find(t=>!S.hanzi[t.id])||u.tasks.find(t=>S.hanzi[t.id]!==1)||u.tasks[0],
      replay:workbook.cleared(u,S.hanzi)};
    resume();
- });
+ }
+ on('#bookPlay',()=>begin(current));
+ root.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>begin(group.find(u=>u.id===b.dataset.unit)));
 }
 function bookMark(u,task,ok){
  const d=tally();
@@ -609,7 +621,7 @@ function bookContinue(){
  resume();
 }
 function bookHeading(u,task,label){
- const labelText=dailyRound?'Workbook · Round '+dailyRound.number+' · '+(dailyRound.size-dailyRound.end+bookPrompts()+1)+' of '+dailyRound.size:
+ const labelText=dailyRound?'Part '+u.part+' · Round '+dailyRound.number+' · '+(dailyRound.size-dailyRound.end+bookPrompts()+1)+' of '+dailyRound.size:
     unitName(u)+' · '+safe(u.title)+' · '+(u.tasks.indexOf(task)+1)+'/'+u.tasks.length;
  return '<div class="heading bHead"><div><small>'+labelText+'</small>'+
  '<h1>'+label+'</h1></div>'+btn('Sets','hanzi','light')+'</div>';
@@ -632,9 +644,21 @@ function bookTask(u,task){
  question+'</div><p>'+safe(text)+'</p>';
  if(kind==='tone'){
    const q=pickQuiz(u,c,'tone');
-   title='Which pinyin fits?';prompt=c+'。'+a[1];feedback=prompt;
+   title='Which pinyin fits?';prompt=(c==='长'?'':c+'。')+a[1];feedback=prompt;
    body=clue(a[3],'<b>'+c+'</b>',a[2]);options=q.choices;expected=a[0];
    caption=c+' · '+a[1];
+ }else if(kind==='match'){
+   title='Match the word';options=task.options;expected=task.word;
+   body=clue(pic,'',help);
+   prompt='看图，找一找。'+task.word;feedback=caption=task.word;
+ }else if(kind==='compare'){
+   const size='大小'.includes(c),pair=size?'大小':'上下',index=pair.indexOf(c);
+   options=[...pair];title=size?'Big or small?':'Above or below?';
+   const pics=task.pics.map((icon,i)=>'<span'+(index===i?' class="target"':'')+'>'+icon+'</span>').join('');
+   body='<div class="bScene '+(size?'size':'position')+(task.flip?' flip':'')+'" aria-hidden="true">'+pics+'</div>'+
+     '<p>Look at the '+safe(help)+'.</p>';
+   prompt=task.name+(size?'是大的，还是小的？':'在上面，还是在下面？');
+   feedback=caption=task.name+(size?'比较'+c:'在'+c+'面')+'。';
  }else if(kind==='stroke'){
    title='Find stroke '+task.n;prompt=c+'。找出第'+task.n+'笔。';
    expected=task.n;options=task.options;caption=c+' · Stroke '+task.n;
@@ -735,7 +759,7 @@ function log(){
  page('log','<div class="heading"><h1>进步 · My progress</h1>'+btn('Resume','today','primary')+'</div><section class="card"><h2>'+name+' · '+cfg.title+'</h2>'+
  '<p>Today · '+Math.floor(d.ms/60000)+' of '+cfg.minutes+' minutes · '+d.writes+' written · '+d.independent+' from memory</p>'+
  '<p>'+all.filter(x=>x.n>=50).length+' of '+pool.size+' characters at 50. Earn one '+cfg.prize+' every five writes or when a character reaches 50, up to ten a day.</p>'+
- (junior?'<p>Chinese workbook · '+bookPrompts()+' exercises today · '+workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length+' / 13 sets cleared. '+btn('Open workbook','hanzi')+'</p>':'')+
+ (junior?'<p>Chinese workbook · '+bookPrompts()+' exercises today · '+workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length+' / '+workbook.sets.length+' sets cleared. '+btn('Open workbook','hanzi')+'</p>':'')+
  '<h2>Writing stages</h2><p>1–15 · Trace &nbsp; 16–35 · Faint guide &nbsp; 36–50 · Memory</p><p>Every complete character counts. A memory success needs a first try with no help.</p>'+
  '<div class="tiles">'+Object.keys(S.chars).filter(c=>ink[c]&&reps(c)).sort((a,b)=>S.chars[b].last-S.chars[a].last).map(c=>'<button data-again="'+c+'"><strong>'+c+'</strong><small>'+reps(c)+'/50</small><small>'+stat(c).recall+' recalled</small></button>').join('')+'</div>'+
  '<h2>Recent practice</h2>'+last.map(x=>'<p class="spread"><b>'+safe(skillName[x.skill])+' · '+safe(x.topic)+'</b><span>'+(x.independent?'From memory':!x.first?'With help':x.guide?'Traced':'First try')+'</span></p>').join('')+

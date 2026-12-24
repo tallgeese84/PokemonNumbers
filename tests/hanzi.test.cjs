@@ -6,14 +6,18 @@ for(const name of ['hanzi','pinyin','early','hanzi-ink']){
 }
 const {sets,lex,reading,next,cleared}=w.JonahHanzi;
 const ink={...w.HuawenBooks[0].ink,...w.JonahHanziInk},py={...w.HuawenPinyin,...reading};
-test('all 32 writing targets have complete offline stroke guides and readings',()=>{
- assert.equal(sets.map(u=>u.w).join(''),'分开少石打左右布叶电田头瓜鸟包叫对出写去外他耳地虫肉舌竹老扫吃吸');
+test('all 64 writing targets have complete offline stroke guides and readings',()=>{
+ const first=sets.filter(u=>u.part===1),second=sets.filter(u=>u.part===2);
+ assert.equal(first.map(u=>u.w).join(''),'人刀女口土山门马飞大小上下王天云木车牙水火牛手毛公日月风心尺书长');
+ assert.equal(second.map(u=>u.w).join(''),'分开少石打左右布叶电田头瓜鸟包叫对出写去外他耳地虫肉舌竹老扫吃吸');
  for(const [c,[sound,word,,icon,line,words]] of Object.entries(lex)){
    assert.equal(py[c],sound);assert(icon&&line.includes(word));
    assert.equal(new Set(words).size,3);
    for(const word of words)assert(word.includes(c));
    for(const ch of line+words.join(''))if(/[㐀-鿿]/.test(ch))assert(py[ch],'missing pinyin for '+ch);
-   assert(ink[c].strokes.length>=4);
+   const n=ink[c].strokes.length;
+   if(first.some(u=>u.w.includes(c)))assert.equal(n,'人刀'.includes(c)?2:'女口土山门马飞大小上下'.includes(c)?3:4,c);
+   else assert(n>=4);
    assert.equal(ink[c].medians.length,ink[c].strokes.length);
    for(const points of ink[c].medians)assert(points.length>1);
  }
@@ -33,6 +37,13 @@ test('every review can be solved, including four-way maze paths',()=>{
     assert(t.options.includes(t.n));assert(t.options.every(x=>x>=1&&x<=ink[t.c].strokes.length));
    }else if(t.kind==='order'){
     assert.notEqual(...t.swap);assert(t.swap.every(n=>ink[t.c].strokes[n]));
+   }else if(t.kind==='compare'){
+    assert('大小上下'.includes(t.c));assert.equal(new Set(t.pics).size,2);
+    assert(t.name&&t.help);
+   }else if(t.kind==='match'){
+    assert(t.pic&&t.word.includes(t.c)&&t.options.includes(t.word));
+    assert.equal(new Set(t.options).size,t.options.length);
+    for(const ch of t.word)assert(py[ch],t.word);
    }else if(t.kind==='count')assert(ink[t.c].strokes.length);
    else {
     assert(t.line.includes('□')&&t.options.includes(t.c));
@@ -40,6 +51,13 @@ test('every review can be solved, including four-way maze paths',()=>{
     for(const ch of t.line)if(/[㐀-鿿]/.test(ch))assert(py[ch],t.line);
    }
  }
+});
+test('Part 1 leads into the original Part 2 at its saved prompt',()=>{
+ const day='2026-12-24',done={B1_0:1,B1_1:1};
+ assert.equal(w.JonahHanzi.daily(done,day,0).task.id,'A1_0');
+ for(const u of sets.filter(u=>u.part===1))for(const task of u.tasks)done[task.id]=1;
+ assert.equal(w.JonahHanzi.daily(done,day,1).task.id,'B1_2');
+ assert.equal(sets.find(u=>u.id==='B1').tasks[9].c,'分');
 });
 test('after a miss, the set returns to the question before it clears',()=>{
  const done={},miss=sets[0].review[0];
