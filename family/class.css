@@ -128,3 +128,57 @@ select{min-width:0;max-width:100%}.selectors select:last-child{flex:1}
 @media(max-width:600px){.heading:has(#pyToggle)>div:first-child{flex-basis:100%}.heading:has(#pyToggle){justify-content:flex-start}
  .source .sample:has(ruby){display:block;grid-column:1/-1;font-size:17px}
  .heading:has(#pyToggle) button{flex:auto;min-height:38px}}
+
+/* Workbook */
+.bIndex{text-align:center}
+.bIndex #bookPlay{padding:14px 22px;font-size:19px}
+.bSets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.bSets button{display:grid;padding:14px 6px;gap:5px;align-content:center}
+.bSets button.current{background:var(--wash);border-color:var(--accent)}
+.bSets b{font:600 clamp(26px,4.2vw,36px)/1.25 serif;letter-spacing:.06em}
+.bSets span{font-size:14px;color:var(--accent)}
+.bSets button.met{background:#e6f8ee;border-color:#81c5a1}
+.bSets button.met span{color:#12694c}
+.bWords{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.bWords button,.source .bSample{background:var(--paper);border:none;color:var(--ink);font-size:19px;font-weight:550;padding:4px 6px;flex:auto}
+.bWords button:hover,.source .bSample:hover{background:var(--wash)}
+.bSample{width:100%}
+.bQuiz .bPic{font-size:clamp(50px,9dvh,82px);line-height:1.3}
+.bQuiz .bLine{font-size:clamp(30px,4.8vw,46px);line-height:1.25}
+.bQuiz .bLine b{font-size:1.45em}
+.bQuiz .bLine .han{line-height:1.85}
+.bQuiz .choices button{padding:6px;min-width:0}
+.bQuiz .b-tone button{font-size:clamp(25px,5vw,36px);font-weight:550}
+.bQuiz .bGlyph{width:clamp(96px,19dvh,158px);margin-inline:auto;border-radius:16px;background:var(--paper)}
+.bQuiz svg[viewBox="0 0 1024 1024"]{width:100%;display:block}
+.bQuiz .b-stroke button{max-width:140px}
+.bQuiz .b-order{flex-direction:column}
+.bQuiz .b-order button{display:flex;align-items:center;min-height:54px}
+.b-order svg{max-width:calc(100% / 6)}
+.b-order svg+svg{border-left:1px solid var(--line)}
+.bQuiz .bMaze{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:420px;margin:auto}
+.bMaze button{min-height:66px;font-size:clamp(23px,4vw,34px);padding:4px 0}
+.bMaze button:enabled{border:2px solid var(--accent);background:var(--wash)}
+.bMaze button.right{opacity:1}
+.bQuiz #audio{display:block}
+@media(max-width:600px){
+ .bSets{grid-template-columns:1fr 1fr;gap:6px}
+ .bSets small{font-size:12px}
+ .bSets button{padding:10px 2px}
+ .bQuiz .choices{gap:6px}
+ .bQuiz .choices button{min-height:62px}
+ .bQuiz .b-order button{min-height:48px}
+ .bHead h1{font-size:20px}
+ .source .bWords button,.source .bSample{font-size:16px;padding:3px}
+ .bQuiz .bLine{font-size:27px}
+}
+@media(max-height:740px){
+ .bHead{margin-bottom:7px}
+ .bQuiz.card>*+*{margin-top:8px}
+ .bQuiz .choices button{min-height:54px}
+ .bQuiz .bGlyph{width:90px}
+ .bQuiz .b-order{gap:6px}
+ .bQuiz .b-order button{padding:3px 7px}
+ .bQuiz .b-order svg{max-height:58px}
+ .bQuiz .bMaze button{min-height:50px}
+}

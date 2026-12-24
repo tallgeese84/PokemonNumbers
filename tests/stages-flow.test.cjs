@@ -301,5 +301,52 @@ test('stage map, writing, help, saved answers, recheck and a real unlock in the 
  solve();assert(select('.wb-minute'));tap('#sgNext');
  assert(select('.wb-toc'));tap('[data-lesson="daysWeek"]');solve();
  click($('backBtn'));
+ // Exercise the workbook through the actual app with a synthetic child.
+ click($('practiceBtn'));click(d.querySelector('[data-book="hanzi"]'));
+ const hw=s=>room.querySelector(s),hit=s=>click(hw(s));
+ await until(()=>hw('#bookPlay'),'Chinese workbook');
+ assert.equal(room.querySelectorAll('[data-unit]').length,13);
+ const beforeBook=w.FamilyChinese.remaining();now+=2500;
+ assert.equal(w.FamilyChinese.remaining(),beforeBook);
+ // jsdom has no layout/stylesheet for a shadow tree. Give the real writer a
+ // measured square and draw a finger path with its actual 1024-unit guides.
+ if(!hw('link').sheet)Object.defineProperty(hw('link'),'sheet',{value:{}});
+ hit('#bookPlay');
+ assert.equal(hw('#pad')?.lang,'zh-Hans');
+ Object.defineProperty(hw('#pad'),'clientWidth',{value:320});
+ await until(()=>hw('#pad svg path'),'stroke pad ready');
+ assert.match(pending.at(-1).text,/分开/);
+ const writingPrompt=pending.at(-1);
+ now+=1600;writingPrompt.onstart();now+=800;writingPrompt.onend();now+=500;
+ const draw=(type,x,y)=>{
+  const e=new w.Event(type,{bubbles:true,cancelable:true,composed:true});
+  e.touches=[{clientX:24+x*272/1024,clientY:24+(900-y)*272/1024}];
+  hw('#pad svg').dispatchEvent(e);
+ };
+ for(const path of w.JonahHanziInk['分'].medians){
+   path.forEach(([x,y],i)=>draw(i?'touchmove':'touchstart',x,y));
+   draw('touchend',...path.at(-1));
+ }
+ await until(()=>hw('.b-tone'),'first handwriting completed');
+ assert.equal(w.FamilyChinese.report().characters['分'].n,1);
+ assert.equal(w.FamilyChinese.remaining(),beforeBook-1300);
+ const answer=()=>[...room.querySelectorAll('[data-book-choice]')].find(b=>b.textContent==='fēn');
+ click([...room.querySelectorAll('[data-book-choice]')].find(b=>b!==answer()));
+ assert(!hw('#go'));click(answer());assert(hw('#go'));
+ hit('#leave');
+ assert.equal(w.FamilyChinese.report().hanzi.B1_0,1);
+ assert.equal(w.FamilyChinese.report().hanzi.B1_1,-1);
+ assert.equal(w.FamilyChinese.merge(w.FamilyChinese.cloud(),{kid:'jonah',v:1,hanzi:{B1_0:-1,B1_1:1}}).hanzi.B1_0,1);
+ click($('backBtn'));
+ await reload(100);
+ w.HTMLDialogElement.prototype.showModal??=function(){this.open=true;};
+ w.HTMLDialogElement.prototype.close??=function(){this.open=false;};
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ await w.FamilyChinese.openBook();
+ const root2=$('hwClass').firstElementChild.shadowRoot;
+ click(root2.querySelector('#bookPlay'));
+ assert.match(root2.querySelector('.bHead small').textContent,/3\/13/);
+ assert.equal(w.FamilyChinese.report().characters['分'].n,1);
+ click(root2.querySelector('#leave'));
  assert.deepEqual(errors,[]);
 });

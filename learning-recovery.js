@@ -29,7 +29,7 @@
     let chinese;
     if(b.chinese?.student==='Jonah'&&b.chinese.v===1){
       const c=b.chinese;
-      chinese={v:1,kid:'jonah',at:Number(c.updatedAt)||0,days:c.days,chars:c.characters,skills:c.skills};
+      chinese={v:1,kid:'jonah',at:Number(c.updatedAt)||0,days:c.days,chars:c.characters,skills:c.skills,...(c.hanzi?{hanzi:c.hanzi}:{})};
     }
     return {sessions:b.sessions,chinese,note:b.parentConfirmation};
   }

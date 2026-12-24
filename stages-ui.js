@@ -59,7 +59,8 @@ function createStages(){
   const box=$('stageChoices');
   if(mode==='practice')$('wbShelf').innerHTML='<h2>My workbooks</h2><div>'+
    Object.entries(SharkBooks.books).map(([id,b])=>'<button type="button" data-book="'+id+'">'+b.name+
-    '<small>'+SharkBooks.pick(s,id).title+' ›</small></button>').join('')+'</div>';
+    '<small>'+SharkBooks.pick(s,id).title+' ›</small></button>').join('')+
+    '<button type="button" data-book="hanzi">Chinese workbook<small lang="zh-Hans">写汉字 · 32 characters ›</small></button></div>';
   box.innerHTML=Object.entries(s.paths).map(([id,path])=>
    '<button type="button" data-track="'+id+'"><b>'+G.subjects[id]+' <span aria-hidden="true">›</span></b>'+
    '<small>'+(path.complete?'All stages cleared':('Stage '+path.current.level+' of 4'))+'</small>'+
@@ -70,6 +71,7 @@ function createStages(){
   const id=e.target.closest('[data-book]')?.dataset.book;if(!id)return;
   audio();sndTap();shutUp();await profileReady;
   if(mode!=='practice')return;
+  if(id==='hanzi')return FamilyChinese.openBook();
   adventure.cancelMission();mode='stages';show('stages');book(id);
  };
  $('stageChoices').onclick=async e=>{

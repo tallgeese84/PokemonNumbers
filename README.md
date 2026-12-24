@@ -1,3 +1,9 @@
+## v130 · Chinese workbook
+
+**Chinese → Workbook** or **Practise → My workbooks → Chinese workbook** opens 13 sets covering 32 characters. Tap Continue for the next unfinished prompt, pick a set, or replay one already cleared. Each character has a pair of guided writes, a tone check, three listenable words and a short sentence. Picture choices, word and sentence gaps, stroke puzzles, character parts and paths review each group. A corrected choice returns for a fresh try before clearance.
+
+Today alternates three workbook prompts with an existing early-character round. Both share the same local ten-minute Chinese clock and lifetime handwriting totals. Set progress saves with Chinese practice. Character outlines and stroke data are cached with the app; pronunciation uses the device's Mandarin voice.
+
 ## v129 · Three interactive workbooks
 
 **Practise → My workbooks** opens Subtraction stories, Time & calendar or Build sentences. Pick any topic to try it, or use Play for the next suggested level. Three different independent successes in a row on each of two days advance a topic. The workbooks do not change earlier stage clearances.

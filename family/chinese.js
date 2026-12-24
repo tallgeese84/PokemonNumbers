@@ -16,7 +16,7 @@ const day=()=>{if(advanced&&window.MochiPlanner?.localDay)return MochiPlanner.lo
  const d=new Date(Date.now());return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}};
-const fresh=()=>({v:1,days:{},chars:{},skills:{},drafts:{},answered:{},history:[],round:0,step:0,batch:0,unit:null,focus:'',queue:[],cursor:0,at:0});
+const fresh=()=>({v:1,days:{},chars:{},skills:{},drafts:{},answered:{},hanzi:{},history:[],round:0,step:0,batch:0,unit:null,focus:'',queue:[],cursor:0,at:0});
 let S=Object.assign(fresh(),read(KEY,{})), storageFail=false, pending=false,loaded=false,loading;
 const storage=junior&&window.SharkStorage;
 let saveId=0;
@@ -32,7 +32,7 @@ const seconds=ms=>Math.ceil(ms/1000);
 const timer=ms=>Math.floor(seconds(ms)/60)+':'+String(seconds(ms)%60).padStart(2,'0');
 const recent=()=>Object.fromEntries(Object.entries(S.days).sort(([a],[b])=>b.localeCompare(a)).slice(0,35));
 const report=()=>({v:1,student:name,goalMinutes:cfg.minutes,writesPerCharacter:50,day:day(),updatedAt:S.at,
-  days:recent(),characters:JSON.parse(JSON.stringify(S.chars)),skills:JSON.parse(JSON.stringify(S.skills)),currentUnit:S.unit,focus:S.focus,
+  days:recent(),...(junior?{hanzi:{...S.hanzi}}:{}),characters:JSON.parse(JSON.stringify(S.chars)),skills:JSON.parse(JSON.stringify(S.skills)),currentUnit:S.unit,focus:S.focus,
   draftLengths:Object.fromEntries(Object.entries(S.drafts).map(([k,t])=>[k.replaceAll('.','-'),[...t].length])),
   history:S.history.slice(-100),completed:Object.values(S.chars).filter(x=>x.n>=50).length});
 function persist(change=false){
@@ -69,7 +69,7 @@ function repaint(){
 }
 // Optional family sync stores aggregate counters only. Never send PINs, handwriting paths or essay text.
 function cloud(){
- return {v:1,kid,at:S.at,unit:S.unit||'',focus:S.focus||'',days:recent(),chars:S.chars,skills:S.skills};
+ return {v:1,kid,at:S.at,unit:S.unit||'',focus:S.focus||'',days:recent(),...(junior?{hanzi:{...S.hanzi}}:{}),chars:S.chars,skills:S.skills};
 }
 function merge(a,b){
  const valid=x=>x?.v===1&&x.kid===kid;
@@ -95,7 +95,15 @@ function merge(a,b){
  }
  out.days=counters('days',/^\d{4}-\d{2}-\d{2}$/,Object.keys(blank()));
  out.chars=counters('chars',/^[㐀-鿿]$/,['n','recall','miss','last']);
- out.skills=counters('skills',/^(write|dictate|recognise|word|tone|order|read|cloze)$/,['tries','first']);
+ out.skills=counters('skills',/^(write|dictate|recognise|word|tone|order|read|cloze|picture|stroke|count|route|build)$/,['tries','first']);
+ if(junior){
+   out.hanzi={};
+   for(const src of [a.hanzi,b.hanzi]){
+     for(const [key,value] of Object.entries(src||{})){
+       if(/^B(?:[1-9]|1[0-3])_(?:[0-9]|1[0-9])$/.test(key)&&(value===1||value===-1)&&out.hanzi[key]!==1)out.hanzi[key]=value;
+     }
+   }
+ }
  return out;
 }
 function accept(remote){
@@ -105,16 +113,18 @@ function accept(remote){
    if(!loaded||units.some(u=>u.id===m.unit)){S.unit=m.unit;S.focus=/^[㐀-鿿]$/.test(m.focus)?m.focus:'';S.batch=S.step=0;}
  }
  S.at=m.at;
+ if(junior)S.hanzi=m.hanzi;
  for(const k of ['days','skills','chars']){
    for(const [key,values] of Object.entries(m[k]))Object.assign(S[k][key]??={},values);
  }
  persist();repaint();
 }
 function completed(){return today().ms>=target;}
-window.FamilyChinese={ready,open:()=>open(),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
+window.FamilyChinese={ready,open:()=>open(),openBook:()=>open(junior),report,cloud,merge,accept,repaint,completed,get active(){return !!dialog?.open;},remaining:()=>Math.max(0,target-today().ms),target};
 // Spoken questions and corrections use the same clock as writing. Once
 // answered, only the actual response audio may earn more time.
 let speech=null,waiting=false,answered=false,voicing=false;
+let workbook,bookOnly=false,preview=null;
 let dialog,root,view='',books,units,lex,ink,stories,W,modelWriter,token=0,later=0,activeAt=0,last=0,wasDay='',pause=false,extra=false,oldFocus;
 const labels={early:'First words',base:'P1–2 review',bridge:'More practice',p3:'Primary 3',p5:'Primary 5',p6:'Primary 6'};
 function load(file){
@@ -122,10 +132,15 @@ function load(file){
 }
 async function start(){
  window.HuawenBooks=[];
- await Promise.all(['writer','pinyin',...cfg.books,...(junior?[]:['read'])].map(load));
+ await Promise.all(['writer','pinyin',...cfg.books,...(junior?['hanzi','hanzi-ink']:['read'])].map(load));
  books=cfg.books.map(n=>window.HuawenBooks.find(b=>b.name===n));
  units=books.flatMap(b=>b.units.map(u=>({...u,book:b.name})));
  ink=Object.assign({},...books.map(b=>b.ink));lex=Object.assign({},...books.slice().reverse().map(b=>b.lex));
+ if(junior){
+   workbook=window.JonahHanzi;
+   Object.assign(ink,window.JonahHanziInk);
+   Object.assign(window.HuawenPinyin,workbook.reading);
+ }
  stories=window.HuawenReading||{};
  if(!units.some(u=>u.id===S.unit))S.unit=units[0].id;
  if(!ink[S.focus]||!units.find(u=>u.id===S.unit)?.w.includes(S.focus))S.focus='';
@@ -148,10 +163,11 @@ function mount(){
    if(tone){speak(tone.dataset.tone);return;}
    let b=event.target.closest('[data-do]'); if(!b||b.disabled||!loaded)return;
    const k=b.dataset.do;
-   if(k==='today')resume();
-   if(k==='shelf')shelf();
+   if(k==='today'){if(!pause){preview=null;bookOnly=false;}resume();}
+   if(k==='shelf'){preview=null;bookOnly=false;shelf();}
+   if(junior&&k==='hanzi')bookShelf();
    if(k==='read')library();
-   if(k==='log')log();
+   if(k==='log'){preview=null;bookOnly=false;log();}
    if(k==='close')close();
  });
 }
@@ -173,14 +189,15 @@ function close(){
  tick();persist();flush();cancel();dialog.close();document.body.style.overflow=oldFocus;pause=false;repaint();
  document.dispatchEvent(new Event('huawen:return'));
 }
-async function open(){
+async function open(showBook=false){
  if(dialog?.open)return;
  if(!dialog)mount();
  oldFocus=document.body.style.overflow;document.body.style.overflow='hidden';
  dialog.showModal();pause=false;wasDay=day();last=activeAt=performance.now();extra=completed();
  root.querySelector('main').innerHTML='<section class="card">Opening Chinese…</section>';
  try{await ready;if(!loaded){loading??=start();await loading;}if(!dialog.open)return;
-   tick();resume();
+   tick();preview=null;bookOnly=showBook;
+   if(showBook)bookShelf();else resume();
  }catch(e){console.error(e);loading=null;root.querySelector('main').innerHTML='<section class="card">The Chinese lessons could not open. Reconnect and try again. Your saved work is still here.</section>';}
 }
 function cancel(){
@@ -194,7 +211,7 @@ const ct=(s,v)=>{const el=$(s);if(el)el.textContent=v;};
 const btn=(txt,act,cls='')=>'<button type="button" class="'+cls+'" data-do="'+act+'">'+txt+'</button>';
 function page(v,html,tab='today'){
  tick();cancel();waiting=answered=false;view=v;const main=$('main');main.innerHTML=html;main.scrollTop=0;pyMode();
- $('nav').innerHTML=pause?'':[['today','今日','Today'],['shelf','写字','Characters'],...(junior?[]:[['read','阅读','Stories']]),['log','进步','Progress']].map(([k,z,e])=>btn('<b lang="zh-Hans">'+z+'</b>'+e,k,k===tab?'on':'')).join('');
+ $('nav').innerHTML=pause?'':[['today','今日','Today'],['shelf','写字','Characters'],...(junior?[['hanzi','练习','Workbook']]:[['read','阅读','Stories']]),['log','进步','Progress']].map(([k,z,e])=>btn('<b lang="zh-Hans">'+z+'</b>'+e,k,k===tab?'on':'')).join('');
  $('#saving').hidden=!storageFail;
  tick();repaint();return token;
 }
@@ -232,11 +249,11 @@ function audioNote(){const el=$('#audio')||$('.toneStatus');if(el){el.hidden=fal
 const sound='<button id="listen" aria-label="Listen in Mandarin"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg> Listen</button>';
 const note='<small id="audio" hidden></small>';
 const row=()=>units.find(u=>u.id===S.unit)||units[0];
-const info=(u,c)=>books.find(b=>b.name===u.book).lex[c]||lex[c];
-const unitName=u=>(u.book==='early'?'Set '+u.id.slice(1):u.book==='p3'?'P3 · Lesson '+u.id.slice(1):'P'+u.id.split('.')[0]+' · Unit '+u.id.split('.')[1]);
+const info=(u,c)=>u.book==='hanzi'?workbook.lex[c]:books.find(b=>b.name===u.book).lex[c]||lex[c];
+const unitName=u=>(u.book==='hanzi'?'Book '+u.id.slice(1)+'/13':u.book==='early'?'Set '+u.id.slice(1):u.book==='p3'?'P3 · Lesson '+u.id.slice(1):'P'+u.id.split('.')[0]+' · Unit '+u.id.split('.')[1]);
 const plans=junior?['write','recognise','tone']:advanced?['write','dictate','word','tone','cloze','read','essay']:['write','recognise','tone','dictate','read','order','essay'];
 const rand=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
-const skillName={write:'Handwriting',recognise:'Recognise',tone:'Pinyin',dictate:'Dictation',word:'Word choice',read:'Reading',cloze:'Vocabulary',order:'Build a sentence',essay:'Writing'};
+const skillName={picture:'Picture',stroke:'Find the stroke',count:'Stroke count',route:'Character maze',build:'Build a character',write:'Handwriting',recognise:'Recognise',tone:'Pinyin',dictate:'Dictation',word:'Word choice',read:'Reading',cloze:'Vocabulary',order:'Build a sentence',essay:'Writing'};
 function assign(){
  const u=row(),chars=[...u.w],due=chars.filter(c=>reps(c)<50);
  if(!due.length){
@@ -251,6 +268,18 @@ function assign(){
 function resume(){
  pause=false;last=activeAt=performance.now();
  if(!extra&&completed()){finish();return;}
+ if(junior){
+   // Keep older saved rounds intact. New learners alternate one character
+   // (three prompts) with the existing early-character routine.
+   if(S.bookLeft==null)S.bookLeft=S.step||S.focus||S.batch?0:3;
+   if(preview&&!preview.task){bookShelf();return;}
+   if(preview||bookOnly||S.bookLeft>0){
+     const next=preview||workbook.next(S.hanzi);
+     if(next){bookTask(next.set,next.task);return;}
+     if(bookOnly){bookShelf();return;}
+     S.bookLeft=0;
+   }
+ }
  if(!S.focus||!ink[S.focus]||(S.step===0&&reps(S.focus)>=50&&S.batch===0)){S.focus=assign();persist();}
  const u=row(),c=S.focus,mode=plans[S.step]||'write';
  if(['read','order','cloze','essay'].includes(mode)){
@@ -267,6 +296,7 @@ function resume(){
  else question(u,c,mode);
 }
 function nextRound(){
+ if(junior)S.bookLeft=3;
  S.step=0;S.batch=0;S.round++;S.focus='';S.focus=assign();persist(true);flush();
  if(!extra&&completed()){finish();return;}
  resume();
@@ -283,8 +313,8 @@ function record(mode,topic,first,more={}){
  const d=tally(),x=S.skills[mode]??={tries:0,first:0};
  x.tries++;d.attempts++;if(first){x.first++;d.first++;}
  S.at=Date.now();S.history.push({at:S.at,day:day(),unit:S.unit,skill:mode,topic,first,...more});S.history=S.history.slice(-120);
- if(!first&&topic.length===1&&!S.queue.includes(topic))S.queue.push(topic);
- if(first)S.queue=S.queue.filter(c=>c!==topic);S.queue=S.queue.slice(-48);
+ if(!more.workbook&&!first&&topic.length===1&&!S.queue.includes(topic))S.queue.push(topic);
+ if(!more.workbook&&first)S.queue=S.queue.filter(c=>c!==topic);S.queue=S.queue.slice(-48);
  persist(true);
 }
 function reward(){
@@ -345,17 +375,17 @@ function heading(u,title){
  return '<div class="heading"><div><small>'+unitName(u)+' · '+safe(u.title)+'</small><h1>'+title+'</h1></div>'+btn('Choose set','shelf','light')+'</div>';
 }
 function dots(n,max){return '<div class="dots" aria-label="'+n+' of '+max+'">'+Array.from({length:max},(_,i)=>'<i class="'+(i<n?'fill':i===n?'next':'')+'"></i>').join('')+'</div>';}
-function write(u,c,dictation=false){
+function write(u,c,dictation=false,task=null){
  const a=info(u,c),d=stat(c),n=d.n,hidden=dictation||n>=35,soft=n>=15,outline=!hidden;
  const stage=dictation?'听写 · Dictation':hidden?'默写 · From memory':soft?'轻描 · Light trace':'描红 · Trace';
  const phrase=a[1],clue=phrase.replaceAll(c,'□'),say=(initial=false)=>speak((['为','弹','觉','倒','脏','仔','尽','漂','假','差','似','晃','量','得','数','系','着','的','了','重','谁','便','称','长'].includes(c)?'':c+'。')+phrase,'zh-CN',initial===true);
  const model=hidden?'<div class="mystery">'+safe(clue)+'</div>':'<div id="model" aria-label="Stroke demonstration"></div>';
  const title=dictation?'Fill in the missing character':junior?(hidden?'Write it!':'Follow the strokes'):'Write the character';
- const stamp=page('work',heading(u,title)+'<div class="workspace"><section class="card source"><div class="example">'+model+'<div><div class="py">'+safe(a[0])+'</div><h2 lang="zh-Hans">'+(hidden?safe(clue):annotated(phrase))+'</h2><p>'+safe(a[2])+'</p></div></div>'+
+ const stamp=page('work',(task?bookHeading(u,task,title):heading(u,title))+'<div class="workspace"><section class="card source"><div class="example">'+model+'<div><div class="py">'+safe(a[0])+'</div><h2 lang="zh-Hans">'+(hidden?safe(clue):annotated(phrase))+'</h2><p>'+safe(a[2])+'</p></div></div>'+
    '<div class="actions">'+sound+'<button id="demo">'+(hidden?'Show me':'Watch')+'</button></div>'+note+
    (!hidden&&a[4]?'<p class="sample">'+annotated(a[4])+'</p>':'')+
-   (!hidden?tones():'')+'<div class="lifetime"><div class="spread"><b>'+stage+'</b><strong id="count">'+n+' / 50</strong></div><progress max="50" value="'+n+'"></progress><small>'+(!soft?'Trace to 15':!hidden?'Lighter guide to 35':'Write from memory to 50')+' · '+ink[c].strokes.length+' stroke'+(ink[c].strokes.length===1?'':'s')+'</small></div></section>'+
-   '<section class="card padcard"><div class="spread"><b>'+(dictation?'No guide':junior?'Your turn':'This round')+'</b>'+(dictation?'':dots(S.batch,cfg.batch))+'<button id="redo" aria-label="Start this character again">↺ Retry</button></div><div id="pad" lang="zh-Hans"></div><div id="hint" role="status">'+(hidden?'Write without a guide.':'Start on the highlighted stroke.')+'</div></section></div>');
+   (task&&!hidden?'<div class="bWords" lang="zh-Hans">'+a[5].map(w=>'<button data-tone="'+w+'">'+annotated(w)+'</button>').join('')+'</div>':!hidden?tones():'')+'<div class="lifetime"><div class="spread"><b>'+stage+'</b><strong id="count">'+n+' / 50</strong></div><progress max="50" value="'+n+'"></progress><small>'+(!soft?'Trace to 15':!hidden?'Lighter guide to 35':'Write from memory to 50')+' · '+ink[c].strokes.length+' stroke'+(ink[c].strokes.length===1?'':'s')+'</small></div></section>'+
+   '<section class="card padcard"><div class="spread"><b>'+(dictation?'No guide':junior?'Your turn':'This round')+'</b>'+(dictation?'':task?dots(task.again?1:0,2):dots(S.batch,cfg.batch))+'<button id="redo" aria-label="Start this character again">↺ Retry</button></div><div id="pad" lang="zh-Hans"></div><div id="hint" role="status">'+(hidden?'Write without a guide.':'Start on the highlighted stroke.')+'</div></section></div>',task&&bookOnly?'hanzi':'today');
  let helped=false,misses=0,finished=false,playing=false;
  const loadedData=(ch,done)=>done(ink[ch]);
  const modelEl=$('#model');let demo;
@@ -384,18 +414,22 @@ function write(u,c,dictation=false){
         finished=true;tick();answered=true;const independent=hidden&&!helped&&!misses;
         const t=tally();t.writes++;if(independent)t.independent++;
         d.n=Math.min(50,d.n+1);d.last=Date.now();d.miss+=misses;if(independent)d.recall++;
-        if(!dictation)S.batch++;
+        if(!dictation&&!task)S.batch++;
         if(dictation||d.n===50){
           const days=[1,3,7,14,28];
           d.level=independent?Math.min(days.length,(d.level||0)+1):0;
           d.due=d.last+(independent?days[d.level-1]*86400000:10*60000);
         }else if(misses>0||!d.due)d.due=d.last+(misses?10*60000:86400000);
         const bonus=t.writes%5===0||n===49?reward():'';
-        record(dictation?'dictate':'write',c,!helped&&!misses,{unit:u.id,independent,guide:!hidden,misses});
+        record(dictation?'dictate':'write',c,!helped&&!misses,{unit:u.id,independent,guide:!hidden,misses,...(task?{workbook:task.id}:{})});
         ct('#count',d.n+' / 50');$('progress').value=d.n;
         ct('#hint',(n===49?'★ 50 complete!':junior?'Great! '+c:'✓ '+c+'  '+a[0])+bonus);$('#hint').className='good';
         $('#redo').disabled=true;$('#demo').disabled=true;
         if(!dictation){$('.dots')?.querySelector('.next')?.classList.add('fill');}
+        if(task){
+          bookMark(u,task,true);
+          later=setTimeout(()=>{if(stamp===token)bookContinue();},840);return;
+        }
         if(n===49||dictation||S.batch>=cfg.batch){
           // Commit the next prompt now, even if the child exits during feedback.
           S.step++;persist(true);flush();
@@ -405,6 +439,10 @@ function write(u,c,dictation=false){
       }
    });
    if(!hidden){w.highlightStroke(0);ct('#hint','Begin with stroke 1 of '+total+'.');}
+ }
+ if(task&&!hidden){
+   const sample=$('.sample');
+   if(sample)sample.innerHTML='<button class="bSample" data-tone="'+safe(a[4])+'">'+annotated(a[4])+'</button>';
  }
  on('#listen',say);
  on('#redo',()=>{if(finished)return;helped=true;again();});
@@ -513,6 +551,139 @@ function essay(u,daily){
   S.answered['draft'+u.id]=count();S.at=Date.now();persist(true);ct('#reply','Saved for a grown-up to review. No automatic grade.');ct('#submit','Next →');on('#submit',next);
  });on('#skip',next);
 }
+// A visit from Practise stays in the book. Today returns to the mixed routine.
+// Replaying a cleared set never removes credit for the first pass.
+function bookShelf(){
+ preview=null;bookOnly=false;
+ const next=workbook.next(S.hanzi);
+ const cleared=workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length;
+ page('shelf','<div class="heading"><div><small>汉字 · '+cleared+' / 13 sets cleared</small><h1>Chinese workbook</h1></div>'+
+ btn('Today','today','light')+'</div><section class="card bIndex">'+
+ (next?'<button type="button" id="bookPlay" class="primary">Continue · '+safe(next.set.title)+' →</button>':'<h2>★ All 13 sets cleared!</h2>')+
+ '<div class="bSets">'+workbook.sets.map((u,i)=>{
+   const n=u.tasks.filter(t=>S.hanzi[t.id]===1).length,done=n===u.tasks.length;
+   return '<button type="button" data-unit="'+u.id+'" class="'+(done?'met':next?.set===u?'current':'')+'">'+
+     '<small>'+(i+1)+' · '+safe(u.title)+'</small><b lang="zh-Hans">'+u.w+'</b>'+
+     '<span>'+(done?'✓ Play again':n+' / '+u.tasks.length+' ›')+'</span></button>';
+ }).join('')+'</div></section>','hanzi');
+ on('#bookPlay',()=>{bookOnly=true;extra=completed();resume();});
+ root.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{
+   const u=workbook.sets.find(s=>s.id===b.dataset.unit);
+   bookOnly=true;extra=completed();
+   preview={set:u,task:u.tasks.find(t=>!S.hanzi[t.id])||u.tasks.find(t=>S.hanzi[t.id]!==1)||u.tasks[0],
+     replay:workbook.cleared(u,S.hanzi)};
+   resume();
+ });
+}
+function bookMark(u,task,ok){
+ const review=preview?.replay;
+ if(!review&&S.hanzi[task.id]!==1)S.hanzi[task.id]=ok?1:-1;
+ if(!bookOnly)S.bookLeft=Math.max(0,S.bookLeft-1);
+ if(preview){
+   preview.task=preview.single?null:review?u.tasks[u.tasks.indexOf(task)+1]:
+     u.tasks.find(t=>!S.hanzi[t.id])||u.tasks.find(t=>S.hanzi[t.id]!==1);
+ }
+ S.at=Date.now();persist(true);flush();
+}
+function bookContinue(){
+ if(!extra&&completed()){finish();return;}
+ if(preview&&!preview.task){bookShelf();return;}
+ resume();
+}
+function bookHeading(u,task,label){
+ return '<div class="heading bHead"><div><small>'+unitName(u)+' · '+safe(u.title)+' · '+(u.tasks.indexOf(task)+1)+'/'+u.tasks.length+'</small>'+
+ '<h1>'+label+'</h1></div>'+btn('Sets','hanzi','light')+'</div>';
+}
+// The glyph, partial stroke sequences and the finger-writing pad use the same paths.
+function glyph(c,seq,highlight){
+ const paths=ink[c].strokes,indices=seq||paths.map((_,i)=>i);
+ return '<svg aria-hidden="true" viewBox="0 0 1024 1024"><g transform="translate(0 900) scale(1 -1)">'+
+ indices.map(i=>'<path fill="'+(highlight===i?'#ce4916':highlight!=null?'#aec9dc':'currentColor')+'" d="'+paths[i]+'"/>').join('')+'</g></svg>';
+}
+function sequence(c,list){
+ return list.map((v,i)=>glyph(c,list.slice(0,i+1))).join('');
+}
+function bookTask(u,task){
+ const {kind,c,line,pic,help}=task;
+ if(kind==='write'){write(u,c,false,task);return;}
+ const a=workbook.lex[c];
+ let title,body='',prompt,feedback=c,expected=c,options,caption=c,paint=safe;
+ const clue=(picture,question,text)=>'<div class="bPic" aria-hidden="true">'+picture+'</div><div class="bLine" lang="zh-Hans">'+
+ question+'</div><p>'+safe(text)+'</p>';
+ if(kind==='tone'){
+   const q=pickQuiz(u,c,'tone');
+   title='Which pinyin fits?';prompt=c+'。'+a[1];feedback=prompt;
+   body=clue(a[3],'<b>'+c+'</b>',a[2]);options=q.choices;expected=a[0];
+   caption=c+' · '+a[1];
+ }else if(kind==='stroke'){
+   title='Find stroke '+task.n;prompt=c+'。找出第'+task.n+'笔。';
+   expected=task.n;options=task.options;caption=c+' · Stroke '+task.n;
+   body='<div class="bGlyph">'+glyph(c)+'</div><p>Which orange stroke is number '+task.n+'?</p>';
+   paint=x=>glyph(c,null,x-1);feedback=c+'。第'+task.n+'笔。';
+ }else if(kind==='count'){
+   title='How many strokes?';prompt=c+'。一共有几画？';
+   expected=ink[c].strokes.length;options=[expected-1,expected,expected+1];
+   body='<div class="bGlyph">'+glyph(c)+'</div>';feedback=c+'。一共'+expected+'画。';caption=c+' · '+expected+' strokes';
+ }else if(kind==='order'){
+   title='Choose the stroke order';prompt=c+'。哪个笔顺是对的？';
+   expected=ink[c].strokes.map((_,i)=>i);
+   const wrong=expected.slice(),[i,j]=task.swap;
+   [wrong[i],wrong[j]]=[wrong[j],wrong[i]];
+   options=[expected,wrong];paint=x=>sequence(c,x);
+   body='<div class="bGlyph">'+glyph(c)+'</div>';feedback=c+'。笔顺对了。';
+ }else if(kind==='route'){
+   title='Follow '+c+' to the flag';prompt='从小鱼出发。沿着'+c+'字走，走到小旗。';
+   body='<div class="bMaze" lang="zh-Hans">'+task.map.join('').split('').map((s,i)=>
+     '<button type="button" data-cell="'+i+'">'+(i===0?'🐟 ':'')+s+(i===11?' 🚩':'')+'</button>').join('')+'</div>';
+   feedback='到啦！'+c+'。'+a[1];caption=c+' · '+a[1];
+ }else{
+   title=kind==='build'?'Build the character':kind==='picture'?'Match the picture':'Fill the gap';
+   options=[...task.options];
+   const full=line.replaceAll('□',c);
+   caption=kind==='build'?full:kind==='picture'?c+' · '+a[1]:full;
+   prompt=kind==='build'?(c==='舌'?'千和口合起来是什么字？':'舌。找出'+(c==='千'?'上':'下')+'面的字。'):
+     kind==='picture'?'听一听，找一找。'+c+'。':'填一填。'+full.replace(' · ','。');
+   feedback=kind==='build'?'千加口，舌。':kind==='picture'?c+'。'+a[1]:full.replace(' · ','。');
+   body=clue(pic,kind==='build'?safe(line):annotated(line),help);
+ }
+ const choices=options?rand(options):[];
+ const stamp=page('question',bookHeading(u,task,title)+'<section class="card centre bQuiz">'+body+
+   '<div>'+sound+note+'</div>'+(options?'<div lang="zh-Hans" class="choices b-'+kind+'">'+choices.map((x,i)=>
+   '<button type="button" data-book-choice="'+i+'"'+(['stroke','order'].includes(kind)?' aria-label="Option '+(i+1)+'"':'')+'>'+paint(x)+'</button>').join('')+'</div>':'')+
+   '<div id="reply" role="status"></div></section>',bookOnly?'hanzi':'today');
+ let missed=false,locked=false;
+ function check(b,ok,answer){
+   if(locked||stamp!==token||b.disabled)return;
+   if(!missed)record(kind,c,ok,{unit:u.id,workbook:task.id,selected:answer,answer:kind==='order'?c:expected});
+   if(!ok){
+     missed=true;b.disabled=true;b.classList.add('miss');
+     ct('#reply','Listen and try again.');speak('再试一次。'+prompt);return;
+   }
+   locked=true;tick();answered=true;b.classList.add('right');
+   bookMark(u,task,!missed);
+   $('#reply').innerHTML='<p>✓ '+annotated(caption)+'</p><button class="primary" id="go">Next →</button>';
+   if(!$('#pyToggle'))pyMode();speak(feedback);on('#go',bookContinue);
+   $('#go').focus({preventScroll:true});$('#go').scrollIntoView({block:'nearest'});
+ }
+ if(kind==='route'){
+   let at=-1;
+   const cells=[...root.querySelectorAll('[data-cell]')];
+   const adjacent=i=>at<0?i===0:Math.abs(i%4-at%4)+Math.abs(Math.floor(i/4)-Math.floor(at/4))===1;
+   const update=()=>cells.forEach((b,i)=>{
+     b.disabled=!adjacent(i)||b.classList.contains('right')||b.classList.contains('miss');
+   });
+   update();
+   cells.forEach((b,i)=>b.onclick=()=>{
+     if(b.disabled||locked||stamp!==token)return;
+     const s=task.map[Math.floor(i/4)][i%4];
+     if(s!==c||i===cells.length-1){check(b,s===c,s);return;}
+     at=i;b.classList.add('right');ct('#reply','');update();speak(c);
+   });
+ }else{
+   root.querySelectorAll('[data-book-choice]').forEach((b,i)=>b.onclick=()=>check(b,choices[i]===expected,choices[i]));
+ }
+ on('#listen',()=>speak(prompt));speak(prompt,'zh-CN',true);
+}
 function shelf(chosen){
  const u=units.find(t=>t.id===chosen)||row();
  const rows=units.filter(t=>t.book===u.book),complete=x=>[...x.w].filter(c=>reps(c)>=50).length;
@@ -524,6 +695,7 @@ function shelf(chosen){
  $('#book').onchange=e=>shelf(units.find(t=>t.book===e.target.value).id);
  $('#set').onchange=e=>shelf(e.target.value);
  function choose(c){
+   if(junior){preview=null;bookOnly=false;S.bookLeft=0;}
    S.unit=u.id;S.focus=c;S.step=0;S.batch=0;S.cursor=0;S.round=0;extra=completed();persist(true);
    if(c&&reps(c)>=50){write(u,c);return;}resume();
  }
@@ -537,12 +709,13 @@ function shelf(chosen){
  });
 }
 function log(){
- const d=today(),all=Object.values(S.chars),pool=new Set(units.flatMap(u=>[...u.w]));
+ const d=today(),all=Object.values(S.chars),pool=new Set([...units,...(workbook?.sets||[])].flatMap(u=>[...u.w]));
  const old=read('hw-profiles',[]),profile=Array.isArray(old)?old.filter(p=>!p.del&&String(p.name).trim().toLowerCase()===kid):[];
  const last=S.history.slice(-7).reverse();
  page('log','<div class="heading"><h1>进步 · My progress</h1>'+btn('Resume','today','primary')+'</div><section class="card"><h2>'+name+' · '+cfg.title+'</h2>'+
  '<p>Today · '+Math.floor(d.ms/60000)+' of '+cfg.minutes+' minutes · '+d.writes+' written · '+d.independent+' from memory</p>'+
  '<p>'+all.filter(x=>x.n>=50).length+' of '+pool.size+' characters at 50. Earn one '+cfg.prize+' every five writes or when a character reaches 50, up to ten a day.</p>'+
+ (junior?'<p>Chinese workbook · '+workbook.sets.filter(u=>workbook.cleared(u,S.hanzi)).length+' / 13 sets cleared. '+btn('Open workbook','hanzi')+'</p>':'')+
  '<h2>Writing stages</h2><p>1–15 · Trace &nbsp; 16–35 · Faint guide &nbsp; 36–50 · Memory</p><p>Every complete character counts. A memory success needs a first try with no help.</p>'+
  '<div class="tiles">'+Object.keys(S.chars).filter(c=>ink[c]&&reps(c)).sort((a,b)=>S.chars[b].last-S.chars[a].last).map(c=>'<button data-again="'+c+'"><strong>'+c+'</strong><small>'+reps(c)+'/50</small><small>'+stat(c).recall+' recalled</small></button>').join('')+'</div>'+
  '<h2>Recent practice</h2>'+last.map(x=>'<p class="spread"><b>'+safe(skillName[x.skill])+' · '+safe(x.topic)+'</b><span>'+(x.independent?'From memory':!x.first?'With help':x.guide?'Traced':'First try')+'</span></p>').join('')+
@@ -550,7 +723,14 @@ function log(){
  (profile.length===1?'<details><summary>Bring in my earlier 华文馆 writing</summary><p>Keep the higher count for each matching character. The old profile stays unchanged.</p>'+(profile[0].pin?'<input id="pin" type="password" inputmode="numeric" placeholder="华文馆 PIN" maxlength="4" autocomplete="off">':'')+'<button id="bring">Import my counts</button><p id="result"></p></details>':'')+
  '</section>','log');
  root.querySelectorAll('[data-again]').forEach(b=>b.onclick=()=>{
-   const c=b.dataset.again;S.focus=c;S.unit=units.find(u=>u.w.includes(c)).id;S.step=S.batch=S.round=0;persist();extra=completed();write(row(),c);
+   const c=b.dataset.again;
+   if(junior&&workbook.lex[c]){
+     const set=workbook.sets.find(u=>u.w.includes(c));
+     bookOnly=true;preview={set,task:set.tasks.find(t=>t.c===c),replay:true,single:true};
+     extra=completed();resume();return;
+   }
+   if(junior)S.bookLeft=0;
+   S.focus=c;S.unit=units.find(u=>u.w.includes(c)).id;S.step=S.batch=S.round=0;persist();extra=completed();write(row(),c);
  });
  on('#bring',()=>{
    const p=profile[0];if(p.pin&&$('#pin').value!==p.pin){ct('#result','Check your earlier PIN.');return;}
@@ -562,7 +742,7 @@ function log(){
 document.addEventListener('click',event=>{if(event.target.closest?.('[data-hw-open]'))open();});
 window.addEventListener('storage',event=>{if(event.key===KEY&&event.newValue){
  const incoming=read(KEY,null);if(!incoming||(storage&&storage.newer(S,incoming)))return;
- if(dialog?.open){tick();pause=true;cancel();S=incoming;pauseView();}else S=incoming;repaint();
+ if(dialog?.open){tick();pause=true;cancel();preview=null;bookOnly=false;S=Object.assign(fresh(),incoming);pauseView();}else S=Object.assign(fresh(),incoming);repaint();
 }});
 document.addEventListener('visibilitychange',()=>{if(!dialog?.open)return;if(document.hidden){tick();speech?.end();persist();flush();}last=activeAt=performance.now();});
 window.addEventListener('pagehide',()=>{if(dialog?.open){tick();persist();flush();}});
